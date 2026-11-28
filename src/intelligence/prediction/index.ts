@@ -46,6 +46,7 @@ export interface PredictiveRiskAssessment {
       priority: string | null;
       complexity: string | null;
     };
+    caseIds?: string[];
   };
   thresholds: {
     medianWaitMs: number | null;
@@ -67,7 +68,7 @@ export interface PredictiveRiskOptions {
   p90RiskMultiplier?: number;
   mandatoryActivities?: string[];
   terminalActivities?: string[];
-  sopSteps?: SOPStep[];
+  sopSteps?: readonly SOPStep[] | SOPStep[];
 }
 
 const DEFAULT_MIN_COHORT_SIZE = 5;
@@ -529,6 +530,7 @@ export function estimateHistoricalPredictiveRisk(
           priority: targetPriority !== 'unknown' ? targetPriority : null,
           complexity: targetComplexity !== 'unknown' ? targetComplexity : null,
         },
+        caseIds: matchedCohort.map((c) => c.caseId),
       },
       thresholds: {
         medianWaitMs: null,
@@ -594,6 +596,7 @@ export function estimateHistoricalPredictiveRisk(
         priority: targetPriority !== 'unknown' ? targetPriority : null,
         complexity: targetComplexity !== 'unknown' ? targetComplexity : null,
       },
+      caseIds: matchedCohort.map((c) => c.caseId),
     },
     thresholds: {
       medianWaitMs,
@@ -616,7 +619,7 @@ export function estimateHistoricalPredictiveRisk(
  */
 export function toCanonicalRisk(
   assessment: PredictiveRiskAssessment,
-  historicalCaseIds: string[] = []
+  historicalCaseIds?: string[]
 ): Risk {
   let level: 'normal' | 'watch' | 'high' | 'unknown' = 'unknown';
   if (assessment.riskLevel === 'insufficient_evidence') {
@@ -662,7 +665,7 @@ export function toCanonicalRisk(
     p90,
     sampleSize: assessment.cohort.sampleSize,
     cohort: `${assessment.cohort.matchingCriteria.activity || 'All'} | ${assessment.cohort.matchingCriteria.priority || 'All'} / ${assessment.cohort.matchingCriteria.complexity || 'All'}`,
-    historicalCaseIds,
+    historicalCaseIds: historicalCaseIds ?? assessment.cohort.caseIds ?? [],
     eventIds: assessment.evidenceIds,
     limitations: assessment.limitations,
   };
