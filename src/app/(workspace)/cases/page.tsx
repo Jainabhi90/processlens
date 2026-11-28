@@ -1,5 +1,10 @@
-import { CaseListView } from '@/components/workspace/cases';
+import { Suspense } from 'react';
+import { CaseListView, LiveCaseList } from '@/components/workspace/cases';
 
 export default function CasesPage() {
-  return <CaseListView state={{ status: 'empty' }} />;
+  return (
+    <Suspense fallback={<CaseListView state={{ status: 'loading' }} />}>
+      <LiveCaseList />
+    </Suspense>
+  );
 }

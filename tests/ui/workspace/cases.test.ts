@@ -1,16 +1,23 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CaseResult } from '../../../src/contracts';
 import { syntheticSnapshot } from '../../../src/fixtures/synthetic';
 import {
   CaseDetailView,
   CaseListView,
+  buildCaseListSearchParams,
+  clampCasePageSize,
+  deriveExpectedPathFromSop,
+  fetchCaseDetailRecord,
+  fetchCaseListPage,
   formatCaseCount,
   formatCaseMinutes,
   formatDataQuality,
   formatElapsedKind,
   formatIstTimestamp,
+  getDatasetScopedCaseHref,
+  parseCaseListSearchParams,
 } from '../../../src/components/workspace/cases';
 
 describe('case formatters', () => {
@@ -186,5 +193,174 @@ describe('CaseDetailView', () => {
     expect(html).toContain('Missing evidence');
     // Expected path omitted when not supplied
     expect(html).not.toContain('Expected Path');
+  });
+});
+
+describe('W4 case query, API helpers, and extended CaseDetail rendering', () => {
+  it('builds and parses supported filters and clamps pageSize to 25 default / 100 max', () => {
+    expect(clampCasePageSize(undefined)).toBe(25);
+    expect(clampCasePageSize(250)).toBe(100);
+    expect(clampCasePageSize(0)).toBe(1);
+
+    const params = buildCaseListSearchParams({
+      q: 'CASE-1',
+      status: 'Completed',
+      priority: 'High',
+      site: 'Oslo',
+      page: 2,
+      pageSize: 50,
+    });
+    expect(params.toString()).toContain('q=CASE-1');
+    expect(params.toString()).toContain('status=Completed');
+    expect(params.toString()).toContain('page=2');
+    expect(params.toString()).toContain('pageSize=50');
+
+    const parsed = parseCaseListSearchParams(params);
+    expect(parsed.q).toBe('CASE-1');
+    expect(parsed.status).toBe('Completed');
+    expect(parsed.page).toBe(2);
+    expect(parsed.pageSize).toBe(50);
+
+    expect(getDatasetScopedCaseHref('CASE/1', 'ds-alpha')).toBe(
+      '/cases/CASE%2F1?datasetId=ds-alpha',
+    );
+  });
+
+  it('derives expected SOP path ordered by sequence', () => {
+    const expected = deriveExpectedPathFromSop(
+      [
+        { route: 'Standard', sequence: 2, activity: 'Approve', control: 'Mandatory' },
+        { route: 'Standard', sequence: 1, activity: 'Intake', control: 'Mandatory' },
+      ],
+      'Standard',
+    );
+    expect(expected).toEqual(['Intake', 'Approve']);
+  });
+
+  it('fetches case list and case detail with AbortSignal and handles errors', async () => {
+    const controller = new AbortController();
+    const listFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          rows: [syntheticSnapshot.cases[0]],
+          total: 30,
+          page: 1,
+          pageSize: 25,
+          filter: {},
+        },
+      }),
+    });
+
+    const listRes = await fetchCaseListPage(
+      'ds-1',
+      { page: 1, pageSize: 25, status: 'Completed' },
+      listFetch as unknown as typeof fetch,
+      controller.signal,
+    );
+    expect(listRes.ok).toBe(true);
+    expect(listFetch).toHaveBeenCalledWith(
+      '/api/v1/datasets/ds-1/cases?status=Completed&page=1&pageSize=25',
+      expect.objectContaining({ signal: controller.signal }),
+    );
+
+    const detailFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({
+        error: { code: 'CASE_NOT_FOUND', message: 'Case not found.' },
+      }),
+    });
+    const detailRes = await fetchCaseDetailRecord(
+      'ds-1',
+      'MISSING',
+      detailFetch as unknown as typeof fetch,
+    );
+    expect(detailRes).toEqual({
+      ok: false,
+      code: 'CASE_NOT_FOUND',
+      message: 'Case not found.',
+    });
+  });
+
+  it('renders filter bar, pagination, and full CaseDetail evidence (SOP, issues, source rows)', () => {
+    const listHtml = renderToStaticMarkup(
+      createElement(CaseListView, {
+        state: {
+          status: 'ready',
+          rows: [syntheticSnapshot.cases[0]],
+          total: 30,
+          page: 1,
+          pageSize: 25,
+        },
+        controls: {
+          query: { page: 1, pageSize: 25, status: 'Completed' },
+          total: 30,
+          onQueryChange: vi.fn(),
+          onPageChange: vi.fn(),
+          onResetFilters: vi.fn(),
+        },
+      }),
+    );
+    expect(listHtml).toContain('Search Case ID');
+    expect(listHtml).toContain('Page 1 of 2');
+    expect(listHtml).toContain('30 total');
+
+    const detailHtml = renderToStaticMarkup(
+      createElement(CaseDetailView, {
+        state: {
+          status: 'ready',
+          caseData: syntheticSnapshot.cases[0],
+          expectedPath: ['Request'],
+          caseInput: {
+            caseId: 'SYN-1',
+            openedAtMs: Date.UTC(2026, 0, 1, 4, 30),
+            status: 'Completed',
+            routeAuthorization: 'Standard',
+            priority: 'High',
+            complexity: 'Low',
+            channel: 'Web',
+            site: 'Oslo',
+          },
+          sop: [
+            { route: 'Standard', sequence: 1, activity: 'Request', control: 'Mandatory' },
+          ],
+          issues: [
+            {
+              code: 'MINOR_WARN',
+              severity: 'warning',
+              sheet: 'Cases',
+              row: 2,
+              caseId: 'SYN-1',
+              eventIds: ['SYN-E1'],
+              message: 'Synthetic warning note.',
+            },
+          ],
+          events: [
+            {
+              eventId: 'SYN-E1',
+              caseId: 'SYN-1',
+              activity: 'Request',
+              lifecycle: 'Start',
+              tsMs: Date.UTC(2026, 0, 1, 4, 31),
+              actorId: 'u1',
+              department: 'Ops',
+              system: 'ERP',
+              stepInstance: '1',
+              sourceRow: 7,
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(detailHtml).toContain('Case Attributes');
+    expect(detailHtml).toContain('Oslo');
+    expect(detailHtml).toContain('Applicable SOP');
+    expect(detailHtml).toContain('Case Issues');
+    expect(detailHtml).toContain('Synthetic warning note.');
+    expect(detailHtml).toContain('Source Event Rows');
+    expect(detailHtml).toContain('Row 7');
   });
 });

@@ -1,5 +1,12 @@
 import Link from 'next/link';
-import type { Activity, CaseResult } from '@/contracts';
+import type {
+  Activity,
+  CaseInput,
+  CaseResult,
+  Event,
+  Issue,
+  SOPStep,
+} from '@/contracts';
 import { ActionPanel } from '../ActionPanel';
 import { AnalysisPanel } from '../AnalysisPanel';
 import { ErrorState } from '../ErrorState';
@@ -157,10 +164,18 @@ function ActivityTimelineItem({
 function PopulatedCaseDetail({
   caseData,
   expectedPath,
+  caseInput,
+  events,
+  sop,
+  issues,
   datasetLabel,
 }: {
   caseData: CaseResult;
   expectedPath?: readonly string[] | null;
+  caseInput?: CaseInput | null;
+  events?: readonly Event[] | null;
+  sop?: readonly SOPStep[] | null;
+  issues?: readonly Issue[] | null;
   datasetLabel?: string | null;
 }) {
   const statusMeta = formatCaseStatus(caseData.status);
@@ -308,6 +323,16 @@ function PopulatedCaseDetail({
                 <PathSequence steps={caseData.path} variant="observed" />
               </div>
 
+              {caseData.completedPath.length > 0 ? (
+                <div className={styles.pathGroupDivider}>
+                  <div className={styles.pathHeader}>
+                    <p className={styles.pathLabel}>Completed Path</p>
+                    <StatusLabel label="Completed" tone="success" size="sm" />
+                  </div>
+                  <PathSequence steps={caseData.completedPath} variant="observed" />
+                </div>
+              ) : null}
+
               {expectedPath !== undefined ? (
                 <div className={styles.pathGroupDivider}>
                   <div className={styles.pathHeader}>
@@ -392,6 +417,155 @@ function PopulatedCaseDetail({
               </div>
             </div>
           </AnalysisPanel>
+
+          {caseInput ? (
+            <AnalysisPanel
+              title="Case Attributes"
+              subtitle="Normalized case metadata and opening timestamp"
+            >
+              <dl className={styles.timelineGrid}>
+                <div className={styles.timelineField}>
+                  <dt className={styles.timelineTerm}>Opened (IST)</dt>
+                  <dd className={styles.timelineValue}>
+                    {formatIstTimestamp(caseInput.openedAtMs)}
+                  </dd>
+                </div>
+                <div className={styles.timelineField}>
+                  <dt className={styles.timelineTerm}>Priority</dt>
+                  <dd className={styles.timelineValue}>
+                    {formatCaseText(caseInput.priority)}
+                  </dd>
+                </div>
+                <div className={styles.timelineField}>
+                  <dt className={styles.timelineTerm}>Complexity</dt>
+                  <dd className={styles.timelineValue}>
+                    {formatCaseText(caseInput.complexity)}
+                  </dd>
+                </div>
+                <div className={styles.timelineField}>
+                  <dt className={styles.timelineTerm}>Site</dt>
+                  <dd className={styles.timelineValue}>
+                    {formatCaseText(caseInput.site)}
+                  </dd>
+                </div>
+                <div className={styles.timelineField}>
+                  <dt className={styles.timelineTerm}>Channel</dt>
+                  <dd className={styles.timelineValue}>
+                    {formatCaseText(caseInput.channel)}
+                  </dd>
+                </div>
+                <div className={styles.timelineField}>
+                  <dt className={styles.timelineTerm}>Route Auth</dt>
+                  <dd className={styles.timelineValue}>
+                    {formatCaseText(caseInput.routeAuthorization)}
+                  </dd>
+                </div>
+              </dl>
+            </AnalysisPanel>
+          ) : null}
+
+          {sop ? (
+            <AnalysisPanel
+              title="Applicable SOP"
+              subtitle="Expected route sequence and control requirements"
+              headerMeta={
+                <StatusLabel
+                  label={`${formatCaseCount(sop.length)} steps`}
+                  tone="info"
+                  size="sm"
+                />
+              }
+            >
+              {sop.length === 0 ? (
+                <p className={styles.mutedNote}>0 SOP steps supplied.</p>
+              ) : (
+                <ol className={styles.pathList}>
+                  {sop.map((step) => (
+                    <li
+                      key={`${step.route}-${step.sequence}-${step.activity}`}
+                      className={styles.pathStep}
+                    >
+                      <span className={styles.pathIndex}>{step.sequence}</span>
+                      <span>
+                        {formatCaseText(step.activity)} ({step.control} ·{' '}
+                        {step.route})
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </AnalysisPanel>
+          ) : null}
+
+          {issues ? (
+            <AnalysisPanel
+              title="Case Issues"
+              subtitle="Validation and conformance issues recorded for this case"
+              headerMeta={
+                <StatusLabel
+                  label={`${formatCaseCount(issues.length)} ${
+                    issues.length === 1 ? 'issue' : 'issues'
+                  }`}
+                  tone={issues.length === 0 ? 'success' : 'warning'}
+                  size="sm"
+                />
+              }
+            >
+              {issues.length === 0 ? (
+                <p className={styles.mutedNote}>0 issues reported.</p>
+              ) : (
+                <ul className={styles.pathList}>
+                  {issues.map((issue, idx) => (
+                    <li key={`${issue.code}-${idx}`} className={styles.pathStep}>
+                      <StatusLabel
+                        label={issue.severity === 'fatal' ? 'Error' : 'Warning'}
+                        tone={issue.severity === 'fatal' ? 'danger' : 'warning'}
+                        size="sm"
+                      />
+                      <span>
+                        {formatCaseText(issue.sheet)} row{' '}
+                        {formatCaseCount(issue.row)} · {issue.code}:{' '}
+                        {formatCaseText(issue.message)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </AnalysisPanel>
+          ) : null}
+
+          {events ? (
+            <AnalysisPanel
+              title="Source Event Rows"
+              subtitle="Workbook event rows linked to this case"
+              headerMeta={
+                <StatusLabel
+                  label={`${formatCaseCount(events.length)} events`}
+                  tone="info"
+                  size="sm"
+                />
+              }
+            >
+              {events.length === 0 ? (
+                <p className={styles.mutedNote}>
+                  {CASE_MISSING_EVIDENCE_LABEL}: 0 source events supplied.
+                </p>
+              ) : (
+                <ul className={styles.pathList}>
+                  {events.map((ev) => (
+                    <li key={ev.eventId} className={styles.pathStep}>
+                      <span className={styles.codePill}>{ev.eventId}</span>
+                      <span>
+                        {formatCaseText(ev.activity)} ({ev.lifecycle}) ·{' '}
+                        {formatIstTimestamp(ev.tsMs)} · Row{' '}
+                        {formatCaseCount(ev.sourceRow)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </AnalysisPanel>
+          ) : null}
         </aside>
       </div>
     </div>
@@ -478,6 +652,10 @@ export function CaseDetailView({
         <PopulatedCaseDetail
           caseData={state.caseData}
           expectedPath={state.expectedPath}
+          caseInput={state.caseInput}
+          events={state.events}
+          sop={state.sop}
+          issues={state.issues}
           datasetLabel={state.datasetLabel}
         />
       ) : null}

@@ -48,12 +48,27 @@ function getHeaderStatus(state: CaseListViewProps['state']): {
  */
 export function CaseListView({
   state,
+  controls,
   importHref = '/imports',
   getCaseHref = getDefaultCaseHref,
   className,
 }: CaseListViewProps) {
   const headerStatus = getHeaderStatus(state);
   const rootClassName = [styles.page, className].filter(Boolean).join(' ');
+  const totalCount =
+    state.status === 'ready'
+      ? (state.total ?? state.rows.length)
+      : undefined;
+  const currentPage =
+    state.status === 'ready' ? (state.page ?? controls?.query.page ?? 1) : 1;
+  const currentPageSize =
+    state.status === 'ready'
+      ? (state.pageSize ?? controls?.query.pageSize ?? 25)
+      : 25;
+  const totalPages =
+    totalCount !== undefined
+      ? Math.max(1, Math.ceil(totalCount / Math.max(1, currentPageSize)))
+      : 1;
 
   return (
     <div className={rootClassName}>
@@ -74,6 +89,107 @@ export function CaseListView({
           />
         </div>
       </header>
+
+      {controls ? (
+        <section className={styles.filterBar} aria-label="Case filters">
+          <div className={styles.filterField}>
+            <label htmlFor="case-filter-q" className={styles.filterLabel}>
+              Search Case ID
+            </label>
+            <input
+              id="case-filter-q"
+              type="search"
+              className={styles.filterInput}
+              placeholder="Search case ID…"
+              value={controls.query.q ?? ''}
+              onChange={(e) =>
+                controls.onQueryChange({ q: e.target.value || undefined })
+              }
+            />
+          </div>
+
+          <div className={styles.filterField}>
+            <label htmlFor="case-filter-status" className={styles.filterLabel}>
+              Status
+            </label>
+            <select
+              id="case-filter-status"
+              className={styles.filterSelect}
+              value={controls.query.status ?? ''}
+              onChange={(e) =>
+                controls.onQueryChange({ status: e.target.value || undefined })
+              }
+            >
+              <option value="">All statuses</option>
+              <option value="Completed">Completed</option>
+              <option value="In progress">In progress</option>
+              <option value="Unknown">Unknown</option>
+            </select>
+          </div>
+
+          <div className={styles.filterField}>
+            <label htmlFor="case-filter-priority" className={styles.filterLabel}>
+              Priority
+            </label>
+            <input
+              id="case-filter-priority"
+              type="text"
+              className={styles.filterInput}
+              placeholder="e.g. High"
+              value={controls.query.priority ?? ''}
+              onChange={(e) =>
+                controls.onQueryChange({ priority: e.target.value || undefined })
+              }
+            />
+          </div>
+
+          <div className={styles.filterField}>
+            <label htmlFor="case-filter-site" className={styles.filterLabel}>
+              Site
+            </label>
+            <input
+              id="case-filter-site"
+              type="text"
+              className={styles.filterInput}
+              placeholder="e.g. Oslo"
+              value={controls.query.site ?? ''}
+              onChange={(e) =>
+                controls.onQueryChange({ site: e.target.value || undefined })
+              }
+            />
+          </div>
+
+          <div className={styles.filterField}>
+            <label htmlFor="case-filter-pagesize" className={styles.filterLabel}>
+              Per page
+            </label>
+            <select
+              id="case-filter-pagesize"
+              className={styles.filterSelect}
+              value={String(controls.query.pageSize)}
+              onChange={(e) =>
+                controls.onQueryChange({
+                  pageSize: Number(e.target.value),
+                })
+              }
+            >
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </div>
+
+          <div className={styles.filterActions}>
+            <button
+              type="button"
+              className={styles.resetButton}
+              onClick={controls.onResetFilters}
+            >
+              Reset filters
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       {state.status === 'empty' ? (
         <ActionPanel
@@ -126,8 +242,8 @@ export function CaseListView({
             subtitle="Select a Case ID to inspect ordered IST activity evidence and conformance paths."
             headerMeta={
               <StatusLabel
-                label={`${formatCaseCount(state.rows.length)} ${
-                  state.rows.length === 1 ? 'case' : 'cases'
+                label={`${formatCaseCount(totalCount)} ${
+                  totalCount === 1 ? 'case' : 'cases'
                 }`}
                 tone="info"
                 size="sm"
@@ -230,6 +346,34 @@ export function CaseListView({
                 </tbody>
               </table>
             </div>
+
+            {controls ? (
+              <nav className={styles.paginationBar} aria-label="Case pagination">
+                <span className={styles.paginationSummary}>
+                  Page {formatCaseCount(currentPage)} of{' '}
+                  {formatCaseCount(totalPages)} ·{' '}
+                  {formatCaseCount(totalCount)} total
+                </span>
+                <div className={styles.paginationButtons}>
+                  <button
+                    type="button"
+                    className={styles.pageButton}
+                    disabled={currentPage <= 1}
+                    onClick={() => controls.onPageChange(currentPage - 1)}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.pageButton}
+                    disabled={currentPage >= totalPages}
+                    onClick={() => controls.onPageChange(currentPage + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              </nav>
+            ) : null}
           </AnalysisPanel>
         )
       ) : null}
