@@ -1,5 +1,12 @@
 # Engineering ledger
 
+## Pending deliveries reviewed, 28 November 2026 IST
+
+PR #21 f7a7819 has green exact-head CI but no submitted independent approval; not merged. Preserved AG-03 31f315a (330 local tests/build pass, no PR/remote CI at intake), but eight independent probes expose six safety failures. Actual persisted HTTP reproduces reversed delta (+104.585 vs -104.585) and unsupported intervention HTTP 200; 0% identity/source immutability pass. Browser simulator remains blocked by the unavailable workspace selector. Production remains Arya-owned; superseded feature delivery stays HOLD/unmerged.
+
+Preserved AG-05 2098874 (341 local tests; 22 added, no PR/remote CI at intake). Its old Q labels are mapped to canonical Q1–Q8 in docs/pending-delivery-review.md, with service/handler/SSR evidence separated from actual HTTP/browser acceptance. Two independent historical probes reproduce premature completion and shuffled replay differences. Only nonduplicated full-snapshot database-reopen and complete filter/export service parity are reconciled onto approved f7a7819, exclusively under AG-01 tests/acceptance/core-security/**; no production changes. Other useful source remains on the preserved original branch, not silently accepted. Raw evidence: output/pending-deliveries/. A3 and Q1–Q8 remain unchecked.
+
+
 ## Final acceptance reassignment, 28 November 2026 IST
 
 New human coordination decision supersedes the previous feature-worktree launch: Arya personally retains I1–I7 and Goral W1–W7. Five existing worktrees are reassigned to independent acceptance only, with exact nonoverlapping test/support/evidence paths in docs/final-agent-launch.md. All production code, existing accepted tests, shared helpers/configuration and Notion are read-only to these agents. No workers launched.
