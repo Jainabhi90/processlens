@@ -182,7 +182,7 @@ export function analyzeDepartmentHandoffs(
 
     let caseWaitTotal = 0;
     let hasValidWait = false;
-    for (const act of c.activities) {
+    for (const act of (c.activities ?? [])) {
       if (typeof act.waitMin === 'number' && act.waitMin >= 0) {
         caseWaitTotal += act.waitMin;
         hasValidWait = true;
