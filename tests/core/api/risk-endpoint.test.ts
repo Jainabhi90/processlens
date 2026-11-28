@@ -44,6 +44,32 @@ describe('AR-06: Risk Endpoint Integration (GET /api/v1/datasets/:id/risk)', () 
     expect(res2.status).toBe(400);
   });
 
+  it('returns 400 when asOfMs is repeated', async () => {
+    const req = createMockRequest('http://localhost:3000/api/v1/datasets/ds-1/risk?asOfMs=1000&asOfMs=2000');
+    const res = await getRisk(req, { params: Promise.resolve({ id: 'ds-1' }) });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe('BAD_REQUEST');
+  });
+
+  it('returns 400 when unexpected query parameters are present', async () => {
+    const req = createMockRequest('http://localhost:3000/api/v1/datasets/ds-1/risk?asOfMs=1000&unknownParam=val');
+    const res = await getRisk(req, { params: Promise.resolve({ id: 'ds-1' }) });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe('BAD_REQUEST');
+  });
+
+  it('returns 400 when asOfMs is non-integer or zero', async () => {
+    const req1 = createMockRequest('http://localhost:3000/api/v1/datasets/ds-1/risk?asOfMs=0');
+    const res1 = await getRisk(req1, { params: Promise.resolve({ id: 'ds-1' }) });
+    expect(res1.status).toBe(400);
+
+    const req2 = createMockRequest('http://localhost:3000/api/v1/datasets/ds-1/risk?asOfMs=123.45');
+    const res2 = await getRisk(req2, { params: Promise.resolve({ id: 'ds-1' }) });
+    expect(res2.status).toBe(400);
+  });
+
   it('returns 404 for unknown dataset ID', async () => {
     const req = createMockRequest('http://localhost:3000/api/v1/datasets/unknown-ds/risk?asOfMs=10000');
     const res = await getRisk(req, { params: Promise.resolve({ id: 'unknown-ds' }) });

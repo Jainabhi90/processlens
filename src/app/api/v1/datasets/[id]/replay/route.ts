@@ -1,12 +1,17 @@
 import type { NextRequest } from 'next/server';
 import type { Event, CaseInput } from '@/contracts';
-import { replayQuerySchema } from '@/contracts/handoff';
+import {
+  replayQuerySchema,
+  replaySnapshotSchema,
+  replayTimelineSchema,
+} from '@/contracts/handoff';
 import { ok, failure, internalFailure, parseQuery } from '@/server/http';
 import { defaultDatasetService } from '@/server/datasets';
 import {
   buildCanonicalReplaySnapshot,
   buildCanonicalReplayTimeline,
 } from '@/intelligence/replay';
+import { z } from 'zod';
 
 export async function GET(
   request: NextRequest,
@@ -14,20 +19,25 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
-    if (!id || typeof id !== 'string' || id.trim().length === 0) {
-      return failure(400, 'BAD_REQUEST', 'Dataset ID is required.');
+    if (!id || id.trim().length === 0) {
+      return failure(400, 'BAD_REQUEST', 'Dataset ID parameter is required.');
     }
 
     const { searchParams } = new URL(request.url);
     let cursor: number | null = null;
+
     if (searchParams.toString().length > 0) {
       let parsed: { cursor?: number };
       try {
         parsed = parseQuery(searchParams, replayQuerySchema);
       } catch (err: unknown) {
+        if (err instanceof z.ZodError) {
+          return failure(400, 'BAD_REQUEST', 'Invalid query parameters.', err.issues);
+        }
         const message = err instanceof Error ? err.message : 'Invalid query parameters.';
         return failure(400, 'BAD_REQUEST', message);
       }
+
       if (parsed.cursor !== undefined) {
         if (!Number.isFinite(parsed.cursor) || !Number.isInteger(parsed.cursor) || parsed.cursor < 0) {
           return failure(400, 'BAD_REQUEST', 'Query parameter cursor must be a non-negative safe integer.');
@@ -38,7 +48,7 @@ export async function GET(
 
     const data = await defaultDatasetService.getDatasetSnapshot(id);
     if (!data) {
-      return failure(404, 'DATASET_NOT_FOUND', `Dataset or snapshot '${id}' not found.`);
+      return failure(404, 'DATASET_NOT_FOUND', `Dataset '${id}' not found.`);
     }
 
     const { dataset, metadata } = data;
@@ -50,14 +60,15 @@ export async function GET(
         dataset.cases as CaseInput[],
         cursor,
         {
-          riskOptions: {
-            sopSteps: dataset.sop,
-          },
+          includeRiskAssessment: true,
+          riskOptions: { sopSteps: dataset.sop },
         }
       );
 
+      const validated = replaySnapshotSchema.parse(snapshot);
+
       return ok(
-        snapshot,
+        validated,
         {
           datasetId: metadata.datasetId,
           schemaVersion: metadata.schemaVersion,
@@ -66,25 +77,22 @@ export async function GET(
       );
     }
 
-    // Default: build full deterministic timeline
     const timeline = buildCanonicalReplayTimeline(
-      id,
       dataset.events as Event[],
       dataset.cases as CaseInput[]
     );
 
+    const validated = replayTimelineSchema.parse(timeline);
+
     return ok(
-      timeline,
+      validated,
       {
         datasetId: metadata.datasetId,
         schemaVersion: metadata.schemaVersion,
         engineVersion: metadata.engineVersion,
       }
     );
-  } catch (error) {
-    if (process.env.NODE_ENV !== 'production') {
-      console.error('Unexpected failure in GET /api/v1/datasets/[id]/replay:', error);
-    }
-    return internalFailure();
+  } catch (error: unknown) {
+    return internalFailure(error, 'Failed to compute replay timeline/snapshot.');
   }
 }
