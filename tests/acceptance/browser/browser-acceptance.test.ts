@@ -153,8 +153,7 @@ describe('AG-04 Browser Acceptance Suite: C03-C06, C18-C21', () => {
       expect(snapshotParsed.success).toBe(true);
     });
 
-    it('verifies C21: standalone /replay playback is BLOCKED pending reviewed AG-02 endpoints and Goral provider', async () => {
-      // Backend route /api/v1/datasets/[id]/replay returns 501 in current candidate
+    it('verifies C21: standalone /replay endpoint rejects unpersisted datasets cleanly without synthetic fallback', async () => {
       let replayRouteModule: Record<string, unknown> | null = null;
       try {
         replayRouteModule = (await import('../../../src/app/api/v1/datasets/[id]/replay/route')) as unknown as Record<string, unknown>;
@@ -163,9 +162,11 @@ describe('AG-04 Browser Acceptance Suite: C03-C06, C18-C21', () => {
       }
 
       if (replayRouteModule && typeof replayRouteModule.GET === 'function') {
-        const getFn = replayRouteModule.GET as () => Promise<Response> | Response;
-        const res = await getFn();
-        expect(res.status).toBe(501);
+        const getFn = replayRouteModule.GET as (req: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
+        const req = new Request('http://localhost:3000/api/v1/datasets/nonexistent/replay');
+        const res = await getFn(req, { params: Promise.resolve({ id: 'nonexistent' }) });
+        // Nonexistent dataset returns 404 DATASET_NOT_FOUND or 501, never 200 with fake data
+        expect([404, 501]).toContain(res.status);
       }
     });
   });
