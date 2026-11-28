@@ -26,6 +26,7 @@ export function WorkbookImportForm({
   description = 'Select the process scenario and a single .xlsx workbook to validate and stage.',
   submitLabel = 'Import workbook',
   serviceReady = false,
+  isSubmitting = false,
   pendingNotice = 'Import service is pending. Workbook parsing, upload requests, dataset history, and active dataset selection will become available once ingestion is wired up.',
   onFileSelect,
   onSubmit,
@@ -101,7 +102,10 @@ export function WorkbookImportForm({
   };
 
   const canSubmit =
-    serviceReady && selectedFile !== null && selectedScenario.length > 0;
+    serviceReady &&
+    !isSubmitting &&
+    selectedFile !== null &&
+    selectedScenario.length > 0;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -139,7 +143,7 @@ export function WorkbookImportForm({
             className={styles.select}
             value={selectedScenario}
             onChange={handleScenarioChange}
-            disabled={scenarioOptions.length === 0}
+            disabled={scenarioOptions.length === 0 || isSubmitting}
             aria-describedby={scenarioHelpId}
           >
             {scenarioOptions.length === 0 ? (
@@ -228,6 +232,7 @@ export function WorkbookImportForm({
                     type="button"
                     className={styles.secondaryButton}
                     onClick={handleReplaceFile}
+                    disabled={isSubmitting}
                   >
                     Replace file
                   </button>
@@ -235,6 +240,7 @@ export function WorkbookImportForm({
                     type="button"
                     className={styles.secondaryButton}
                     onClick={handleClearFile}
+                    disabled={isSubmitting}
                   >
                     Clear file
                   </button>
@@ -262,7 +268,7 @@ export function WorkbookImportForm({
             disabled={!canSubmit}
             aria-describedby={!serviceReady ? pendingNoticeId : undefined}
           >
-            {submitLabel}
+            {isSubmitting ? 'Importing…' : submitLabel}
           </button>
         </div>
       </form>

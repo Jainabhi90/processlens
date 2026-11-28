@@ -25,6 +25,8 @@ function getReportStatusMeta(status: ImportValidationStatus): {
       return { label: 'Ready', tone: 'success' };
     case 'partial':
       return { label: 'Partial', tone: 'warning' };
+    case 'rejected':
+      return { label: 'Rejected', tone: 'danger' };
     case 'invalid':
       return { label: 'Invalid', tone: 'danger' };
     case 'pending':
@@ -122,28 +124,60 @@ export function ImportValidationReport({
       >
         <div className={styles.countsBand}>
           <div className={styles.countsGrid}>
-            <KpiCard
-              label="Total Rows"
-              value={formatImportCount(counts.totalRows)}
-              surface="hero"
-            />
-            {counts.validRows !== undefined ? (
-              <KpiCard
-                label="Valid Rows"
-                value={formatImportCount(counts.validRows)}
-                surface="mint"
-              />
-            ) : null}
-            <KpiCard
-              label="Warnings"
-              value={formatImportCount(counts.warnings)}
-              surface="peach"
-            />
-            <KpiCard
-              label="Errors"
-              value={formatImportCount(counts.errors)}
-              surface="lavender"
-            />
+            {counts.rawEvents !== undefined ? (
+              <>
+                <KpiCard
+                  label="Raw Events"
+                  value={formatImportCount(counts.rawEvents)}
+                  surface="hero"
+                />
+                <KpiCard
+                  label="Accepted"
+                  value={formatImportCount(counts.accepted)}
+                  surface="mint"
+                />
+                <KpiCard
+                  label="Ignored"
+                  value={formatImportCount(counts.ignored)}
+                  surface="ice"
+                />
+                <KpiCard
+                  label="Quarantined"
+                  value={formatImportCount(counts.quarantined)}
+                  surface="peach"
+                />
+                <KpiCard
+                  label="Cases"
+                  value={formatImportCount(counts.cases)}
+                  surface="lavender"
+                />
+              </>
+            ) : (
+              <>
+                <KpiCard
+                  label="Total Rows"
+                  value={formatImportCount(counts.totalRows)}
+                  surface="hero"
+                />
+                {counts.validRows !== undefined ? (
+                  <KpiCard
+                    label="Valid Rows"
+                    value={formatImportCount(counts.validRows)}
+                    surface="mint"
+                  />
+                ) : null}
+                <KpiCard
+                  label="Warnings"
+                  value={formatImportCount(counts.warnings)}
+                  surface="peach"
+                />
+                <KpiCard
+                  label="Errors"
+                  value={formatImportCount(counts.errors)}
+                  surface="lavender"
+                />
+              </>
+            )}
           </div>
         </div>
 

@@ -31,6 +31,7 @@ export interface WorkbookImportFormProps {
   submitLabel?: string;
   /** Keep false until backend upload/import integration is wired up. */
   serviceReady?: boolean;
+  isSubmitting?: boolean;
   pendingNotice?: string;
   onFileSelect?: (file: File | null) => void;
   onSubmit?: (payload: { scenario: string; file: File }) => void;
@@ -40,6 +41,7 @@ export interface WorkbookImportFormProps {
 export type ImportValidationStatus =
   | 'ready'
   | 'partial'
+  | 'rejected'
   | 'invalid'
   | 'pending'
   | 'unknown';
@@ -49,6 +51,11 @@ export interface ImportValidationCounts {
   validRows?: number | null;
   warnings: number | null;
   errors: number | null;
+  rawEvents?: number | null;
+  accepted?: number | null;
+  ignored?: number | null;
+  quarantined?: number | null;
+  cases?: number | null;
 }
 
 export interface ImportValidationIssueItem {
@@ -61,6 +68,7 @@ export interface ImportValidationIssueItem {
 }
 
 export interface ImportValidationReportData {
+  datasetId?: string | null;
   status: ImportValidationStatus;
   fileName?: string | null;
   scenario?: string | null;

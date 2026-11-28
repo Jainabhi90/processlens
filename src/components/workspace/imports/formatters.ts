@@ -1,14 +1,29 @@
+import type { ImportResult } from '../../../contracts';
 import type {
   ImportScenarioOption,
+  ImportValidationIssueItem,
+  ImportValidationReportData,
   SelectedWorkbookMeta,
   WorkbookValidationResult,
 } from './types';
 
-/** Verified from src/fixtures/synthetic.ts (`scenario: 'procurement'`). */
+/** Verified from src/contracts/handoff.ts (`scenarioSchema`). */
 export const DEFAULT_IMPORT_SCENARIO_OPTIONS: readonly ImportScenarioOption[] = [
   {
     value: 'procurement',
     label: 'Procurement',
+  },
+  {
+    value: 'client-delivery',
+    label: 'Client Delivery',
+  },
+  {
+    value: 'it-incident',
+    label: 'IT Incident',
+  },
+  {
+    value: 'onboarding',
+    label: 'Onboarding',
   },
 ] as const;
 
@@ -114,5 +129,192 @@ export function validateWorkbookFileSelection(
   return {
     valid: true,
     error: null,
+  };
+}
+
+export interface UploadWorkbookError {
+  kind: 'error';
+  httpStatus: number | null;
+  code: string;
+  message: string;
+}
+
+export type UploadWorkbookOutcome =
+  | {
+      kind: 'accepted';
+      report: ImportValidationReportData;
+    }
+  | {
+      kind: 'rejected';
+      report: ImportValidationReportData;
+      message: string;
+    }
+  | UploadWorkbookError;
+
+function isImportResultPayload(value: unknown): value is ImportResult {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const candidate = value as Partial<ImportResult>;
+  return (
+    (candidate.status === 'ready' ||
+      candidate.status === 'partial' ||
+      candidate.status === 'rejected') &&
+    candidate.counts !== undefined &&
+    typeof candidate.counts === 'object' &&
+    Array.isArray(candidate.issues)
+  );
+}
+
+/**
+ * Maps a canonical ImportResult payload to ImportValidationReportData,
+ * preserving raw/accepted/ignored/quarantined/cases counts and sheet/row/reason issues.
+ */
+export function importResultToReportData(
+  result: ImportResult,
+  meta?: { fileName?: string | null; scenario?: string | null },
+): ImportValidationReportData {
+  const warnings = result.issues.filter((i) => i.severity === 'warning').length;
+  const errors = result.issues.filter((i) => i.severity === 'fatal').length;
+
+  const issues: ImportValidationIssueItem[] = result.issues.map(
+    (issue, idx) => ({
+      id: `${issue.code}-${issue.sheet}-${issue.row ?? 'none'}-${idx}`,
+      sheet: issue.sheet,
+      row: issue.row,
+      reason: issue.message,
+      severity: issue.severity === 'fatal' ? 'error' : 'warning',
+      code: issue.code,
+    }),
+  );
+
+  return {
+    datasetId: result.datasetId,
+    status: result.status,
+    fileName: meta?.fileName ?? null,
+    scenario: meta?.scenario ?? null,
+    counts: {
+      totalRows: result.counts.rawEvents,
+      validRows: result.counts.accepted,
+      warnings,
+      errors,
+      rawEvents: result.counts.rawEvents,
+      accepted: result.counts.accepted,
+      ignored: result.counts.ignored,
+      quarantined: result.counts.quarantined,
+      cases: result.counts.cases,
+    },
+    issues,
+  };
+}
+
+/**
+ * Uploads a single .xlsx workbook and scenario to POST /api/v1/datasets,
+ * handling 201 (ready/partial), 422 (rejected with ImportResult details),
+ * 400, 413, and sanitized 500 responses.
+ */
+export async function uploadWorkbookToApi(
+  payload: { scenario: string; file: File },
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<UploadWorkbookOutcome> {
+  const formData = new FormData();
+  formData.append('scenario', payload.scenario);
+  formData.append('file', payload.file, payload.file.name);
+
+  let response: Response;
+  try {
+    response = await fetchImpl('/api/v1/datasets', {
+      method: 'POST',
+      body: formData,
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw error;
+    }
+    return {
+      kind: 'error',
+      httpStatus: null,
+      code: 'NETWORK_ERROR',
+      message: 'Network error while uploading workbook.',
+    };
+  }
+
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+
+  if (response.ok) {
+    const data =
+      body && typeof body === 'object' ? (body as { data?: unknown }).data : null;
+    if (isImportResultPayload(data)) {
+      return {
+        kind: 'accepted',
+        report: importResultToReportData(data, {
+          fileName: payload.file.name,
+          scenario: payload.scenario,
+        }),
+      };
+    }
+    return {
+      kind: 'error',
+      httpStatus: response.status,
+      code: 'INVALID_RESPONSE',
+      message: 'Unexpected response format from POST /api/v1/datasets.',
+    };
+  }
+
+  const errorObj =
+    body && typeof body === 'object'
+      ? (body as { error?: { code?: unknown; message?: unknown; details?: unknown } })
+          .error
+      : undefined;
+
+  const code =
+    typeof errorObj?.code === 'string' && errorObj.code.length > 0
+      ? errorObj.code
+      : `HTTP_${response.status}`;
+
+  const rawMessage =
+    typeof errorObj?.message === 'string' && errorObj.message.trim().length > 0
+      ? errorObj.message
+      : null;
+
+  if (response.status === 422 && isImportResultPayload(errorObj?.details)) {
+    return {
+      kind: 'rejected',
+      report: importResultToReportData(errorObj.details, {
+        fileName: payload.file.name,
+        scenario: payload.scenario,
+      }),
+      message: rawMessage ?? 'Workbook validation failed.',
+    };
+  }
+
+  if (response.status >= 500) {
+    return {
+      kind: 'error',
+      httpStatus: response.status,
+      code,
+      message:
+        rawMessage && !rawMessage.includes('\n') && rawMessage.length <= 200
+          ? rawMessage
+          : 'Import service encountered an internal error. Please try again.',
+    };
+  }
+
+  return {
+    kind: 'error',
+    httpStatus: response.status,
+    code,
+    message:
+      rawMessage ??
+      (response.status === 413
+        ? 'Upload exceeds size limit.'
+        : 'Workbook upload request was rejected.'),
   };
 }
