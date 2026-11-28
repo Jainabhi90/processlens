@@ -1,5 +1,13 @@
 # Engineering ledger
 
+## Correction planning checkpoint: 28 November 2026 IST
+
+Current main is 9167f6968a84fe5020a4c805f43ddd8a1e767895: Arya externally merged #25 (399bfdc) and #24 (6501102). Exact-head CI for both and current main passes, but #21/#24/#25 each have zero submitted independent reviews. Historical entries below describe earlier checkpoints; external merges do not satisfy the review gate. No merge was performed by Codex.
+
+PR #25 improves physical overlap rejection but does not consume canonical conformance. Exact-head targeted optimization/compliance run: 52 pass, 2 fail (54 total), including a passing independent overlap probe and failing canonical review/REQUIRED_STEP_GAP and control-gap probes. Its delta does not fix the original AG-03 simulation failures. Original delivery branches are preserved.
+
+See docs/correction-packets.md for C01–C27 reproductions, expected results, affected files, regression tests, ownership and dependencies. Goral owns workspace corrections; Arya owns intelligence corrections; Codex owns shared schemas and integration control. Acceptance agents may prepare only exclusive tests against this base; no feature reassignment or worker launch. Request recorded independent retrospective review of #21/#24 and review of #25/correction through the documentation review PR. A3/Q1–Q8 remain open; no release.
+
 ## Review state change: 28 November 2026 IST
 
 PR #21 was externally merged by Arya into main bec4c0152ced3130efb4022726c3a51272f005a3 during pending-delivery review. Main CI 46167756519 passes, but no submitted independent review is recorded. A3 remains open; Codex did not merge without approval. Reconciled AG-05 service-only evidence is PR #24, synchronized to that accepted foundation, with 323 local tests/build passing. Original AG-03/AG-05 branches stay preserved and HOLD; no Q gate accepted.
