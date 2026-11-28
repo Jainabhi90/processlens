@@ -234,6 +234,180 @@ export function BottleneckDashboard({
           </table>
         </div>
       </div>
+
+      {/* Root Cause & Delay Investigation Section (AR-03) */}
+      {analytics.rootCause && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginTop: '0.5rem' }}>
+          <div>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: '0 0 4px', color: '#0f172a' }}>
+              Root Cause & Empirical Delay Investigation
+            </h3>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
+              Statistical handoff analysis, rework detection, and non-causal delay hypotheses based on recorded timeline evidence.
+            </p>
+          </div>
+
+          {/* Investigation Summary Badges */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+            <div style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+              <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>DELAY THRESHOLD</span>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
+                {analytics.rootCause.delayThresholdMin !== null ? `${analytics.rootCause.delayThresholdMin} min` : 'N/A'}
+              </div>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>P75 benchmark cutoff</span>
+            </div>
+
+            <div style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+              <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>DELAYED CASES</span>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#dc2626' }}>
+                {analytics.rootCause.delayedCasesCount}
+              </div>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Cases exceeding threshold</span>
+            </div>
+
+            <div style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+              <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>BASELINE COHORT</span>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#16a34a' }}>
+                {analytics.rootCause.baselineCasesCount}
+              </div>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Normal elapsed cases</span>
+            </div>
+
+            <div style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+              <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>HYPOTHESES GENERATED</span>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0284c7' }}>
+                {analytics.rootCause.hypotheses.length}
+              </div>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Empirical findings</span>
+            </div>
+          </div>
+
+          {/* Department Handoff Impact */}
+          {analytics.rootCause.handoffReport && analytics.rootCause.handoffReport.handoffsByPair.length > 0 && (
+            <div style={{ background: '#ffffff', borderRadius: 8, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+              <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                <h4 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
+                  Department Cross-Handoff Wait Times & Rework
+                </h4>
+              </div>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', textAlign: 'left' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid #e2e8f0', background: '#f1f5f9' }}>
+                      <th style={{ padding: '6px 12px' }}>From Department</th>
+                      <th style={{ padding: '6px 12px' }}>To Department</th>
+                      <th style={{ padding: '6px 12px' }}>Transitions</th>
+                      <th style={{ padding: '6px 12px' }}>Cases</th>
+                      <th style={{ padding: '6px 12px' }}>Avg Wait</th>
+                      <th style={{ padding: '6px 12px' }}>Median Wait</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {analytics.rootCause.handoffReport.handoffsByPair.slice(0, 10).map((h, idx) => (
+                      <tr key={`h-${idx}`} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                        <td style={{ padding: '6px 12px', fontWeight: 600 }}>{h.fromDepartment}</td>
+                        <td style={{ padding: '6px 12px', fontWeight: 600 }}>{h.toDepartment}</td>
+                        <td style={{ padding: '6px 12px' }}>{h.transitionCount}</td>
+                        <td style={{ padding: '6px 12px' }}>{h.caseCount}</td>
+                        <td style={{ padding: '6px 12px' }}>{h.averageWaitMin !== null ? `${h.averageWaitMin} min` : 'N/A'}</td>
+                        <td style={{ padding: '6px 12px' }}>{h.medianWaitMin !== null ? `${h.medianWaitMin} min` : 'N/A'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Root Cause Hypotheses Cards */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {analytics.rootCause.hypotheses.map((hyp) => (
+              <div
+                key={hyp.id}
+                style={{
+                  background: '#ffffff',
+                  borderRadius: 8,
+                  border: '1px solid #e2e8f0',
+                  padding: '1rem 1.25rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.75rem',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        background:
+                          hyp.category === 'department_handoff'
+                            ? '#e0e7ff'
+                            : hyp.category === 'rework_loop'
+                              ? '#fee2e2'
+                              : hyp.category === 'route_deviation'
+                                ? '#fef3c7'
+                                : '#e0f2fe',
+                        color:
+                          hyp.category === 'department_handoff'
+                            ? '#3730a3'
+                            : hyp.category === 'rework_loop'
+                              ? '#991b1b'
+                              : hyp.category === 'route_deviation'
+                                ? '#92400e'
+                                : '#075985',
+                      }}
+                    >
+                      {hyp.category}
+                    </span>
+                    <h4 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
+                      {hyp.title}
+                    </h4>
+                  </div>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                    Affected Cases: {hyp.sourceCaseIds.length}
+                  </span>
+                </div>
+
+                {/* Observation vs Hypothesis distinction */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.75rem' }}>
+                  <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: 6, border: '1px solid #f1f5f9' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', display: 'block', marginBottom: '2px' }}>
+                      Observable Finding (Fact)
+                    </span>
+                    <p style={{ margin: 0, fontSize: '0.85rem', color: '#334155' }}>{hyp.observedFinding}</p>
+                  </div>
+
+                  <div style={{ background: '#eff6ff', padding: '0.75rem', borderRadius: 6, border: '1px solid #dbeafe' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1e40af', textTransform: 'uppercase', display: 'block', marginBottom: '2px' }}>
+                      Working Hypothesis (Non-Causal)
+                    </span>
+                    <p style={{ margin: 0, fontSize: '0.85rem', color: '#1e3a8a' }}>{hyp.hypothesis}</p>
+                  </div>
+                </div>
+
+                {/* Statistical Details & Recommendations */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.8rem', color: '#475569' }}>
+                  <div>
+                    <strong>Human Investigation Recommendation:</strong> {hyp.recommendedHumanInvestigation}
+                  </div>
+                  <div>
+                    <strong>Methodology Limitations:</strong> {hyp.limitation}
+                  </div>
+                  {hyp.supportingStatistics && (
+                    <div style={{ color: '#64748b', fontSize: '0.75rem' }}>
+                      Metric: {hyp.supportingStatistics.metricName} | p-value: {hyp.supportingStatistics.pValue !== null ? hyp.supportingStatistics.pValue : 'N/A'} | Effect Size: {hyp.supportingStatistics.effectSize !== null ? hyp.supportingStatistics.effectSize : 'N/A'}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
