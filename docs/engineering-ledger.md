@@ -1,0 +1,66 @@
+# Engineering ledger
+
+## Current correction round: 28 November 2026 IST
+
+**No core module has been merged. Foundation acceptance and release remain blocked.** This update supersedes the historical checkpoint below.
+
+- Published shared helper/XML dependency base: `f2e44e28de005c725d0209438063a3bba5ebcdf7`. Lead-owned `src/contracts/filters.ts` is re-exported by `src/contracts`; exact signatures and usage are in docs/shared-filter-interface.md. Consumers select a complete cohort before pagination. AG-04/05/Arya received the exact SHA/path on their existing PRs/issue. No owner implementation files were edited by the lead.
+- `saxes@6.0.0` is a justified approved direct dependency for AG-01 strict namespace-aware XML validation. DOCTYPE/parser errors must reject. Local frozen install, typecheck, lint, 16 tests and build pass. Dependency audit reports zero known advisories. Standalone exact-head CI for f2e44e2 passes.
+- Foundation PR #1 is independently scoped to AB-01 and shared integration infrastructure, with no incomplete core feature modules. It is ready for review and Arya (`aryunewaskar77-art`) is explicitly requested. There are no submitted reviews. Branch protection GET returns 404 and active main branch rules are empty, so no enforceable remote review policy was verified; the PRD independent-review requirement still applies.
+- Foundation merge-candidate CI FAILS: current main workspace compliance view uses old Finding.code/caseId/message/evidenceIds, producing 11 TypeScript errors with canonical Finding. Goral correction is assigned in [Issue #13](https://github.com/Jainabhi90/processlens/issues/13). Keep frozen semantics and guard; do not merge on standalone CI alone.
+- Current main observed: `8a960cdccace3e16f684ddcb01be04715f9bd4a9`, including external Goral workspace PR #12. Child PR targets remain feat/abhi-core-engine.
+
+| Module | Exact verified remote head | PR | Correction status | Merge |
+| --- | --- | --- | --- | --- |
+| AG-01 | `ae95fe9202cea608d4a59d3d9f76533fddb6f253` | [#4](https://github.com/Jainabhi90/processlens/pull/4) | Awaiting pushed corrections; local drafts were preserved | NOT MERGED |
+| AG-02 | `a26a68864b06b8fc6f608d211bfa13612cdf3024` | [#5](https://github.com/Jainabhi90/processlens/pull/5) | Awaiting pushed corrections; unpublished reconstruction edits in live candidate are not acceptance evidence | NOT MERGED |
+| AG-03 | `da9ff7565e9ddc934e489e08364f758319d5ee13` | [#6](https://github.com/Jainabhi90/processlens/pull/6) | 41 submitted tests pass; 5 prior independent failures fixed; 2 conservative-guard checks fail | NOT MERGED |
+| AG-04 | `e9e093ba1831748785002ddece032b55d1fc2e6d` | [#7](https://github.com/Jainabhi90/processlens/pull/7) | Awaiting canonical service/runtime/request-boundary correction push | NOT MERGED |
+| AG-05 | `117f5f8b098769e2664df3ba95d940371ecc0f84` | [#8](https://github.com/Jainabhi90/processlens/pull/8) | Awaiting canonical shared-filter/service/export correction push | NOT MERGED |
+
+- Previous 24 failing candidate tests: 5 original AG-03 failures are independently resolved; the remaining 19 await correction verification from authoritative pushed heads. Do not claim a new combined-suite result by adding isolated counts. AG-03 has two additional failing safety checks: partial-quality records can pass isSafeConforming, and a retained MISSING_MANDATORY can coexist with a conforming verdict. A focused follow-up is posted on PR #6. Its existing exact-head CI passes but is insufficient for acceptance.
+- Arya Issue #11 remains open. Goral has an activeDatasetId context, but intelligence still requires that context and canonical DatasetService rather than first-dataset/raw-SQL access. Current workspace imports are explicitly serviceReady=false and case views are empty/unavailable; real API readiness is not accepted.
+- Targeted PR #9 compatibility review reproduces 3 unsafe optimization eligibility failures: mandatory-order gaps, evidence gaps and SOP-membership-as-authorization. Assigned to Arya in [Issue #14](https://github.com/Jainabhi90/processlens/issues/14). Do not duplicate or bypass corrected compliance guards.
+- Original candidate worktree and old evidence were not overwritten. A later unpublished reconstruction change was detected in that evolving candidate. Reproducible historical evidence is therefore rebuilt from exact immutable Git layers, with per-file SHA-256 provenance, in output/correction-round/review-candidate-bundle.tar.gz. Scratch-only output paths protect old diagnostics; reproduction instructions and AG-03 probes are alongside it.
+- Four official domain-stage baselines from the previous round are retained. Full production pipeline, persisted official/unseen HTTP import, restart, end-to-end filter/export/evidence acceptance and full-analysis performance remain NOT RUN/blocked. No performance or release claim.
+
+Next: owners push corrected heads after merging the approved shared base without overwriting work; review only correction diffs and previous failures; integrate eligible PRs in dependency order after required review/CI. Foundation separately awaits Issue #13, clean merge-candidate checks and independent review. No release tag.
+
+---
+
+## Historical integration review (retained evidence; superseded by current statuses above)
+
+Checkpoint: 28 November 2026 IST. **Core integration and release are BLOCKED.** No implementation branch has been merged by this review. The accepted code remains the verified foundation; the new checkpoint commit adds review documentation only. Exact checkpoint SHA is available from `git rev-parse HEAD` and the external report.
+
+Latest main observed: `abd103a19201a0e69811503daaadbea56a27c231`. It advanced externally again via optimization PR #9 during this review. That later intelligence work is preserved and unaccepted by this core review. The fixture-boundary checks below used main at `82bd6ca54fecf6de1f7de6cc3a29a83579bb1ec5`. Foundation: `aaafcfd9ff7064c2634d56e802b7f83cd57eb7de`.
+
+| Module | Exact implementation head | PR | Review | Test evidence | Merge | Remaining blocker |
+| --- | --- | --- | --- | --- | --- | --- |
+| AG-01 | `ae95fe9202cea608d4a59d3d9f76533fddb6f253` | [#4](https://github.com/Jainabhi90/processlens/pull/4) | CHANGES REQUIRED | See independent failures below; no acceptance claimed | NOT MERGED | P0: malformed/formula/external/date1904 input accepted; rejection counts and non-portable tests |
+| AG-02 | `a26a68864b06b8fc6f608d211bfa13612cdf3024` | [#5](https://github.com/Jainabhi90/processlens/pull/5) | CHANGES REQUIRED | See independent failures below; no acceptance claimed | NOT MERGED | P0: frozen function signature incompatible; ingestion issue propagation and timing/evidence semantics |
+| AG-03 | `3bc60079828bbaa05554898973ac4f07ae472b6c` | [#6](https://github.com/Jainabhi90/processlens/pull/6) | CHANGES REQUIRED | See independent failures below; no acceptance claimed | NOT MERGED | P0: cross-case evidence, unknown-status violations, unsafe candidate guard, finding IDs and repeated controls |
+| AG-04 | `e9e093ba1831748785002ddece032b55d1fc2e6d` | [#7](https://github.com/Jainabhi90/processlens/pull/7) | CHANGES REQUIRED | See independent failures below; no acceptance claimed | NOT MERGED | P0: stale contracts, disconnected pipeline, unbounded body handling, SQLite runtime import failure |
+| AG-05 | `117f5f8b098769e2664df3ba95d940371ecc0f84` | [#8](https://github.com/Jainabhi90/processlens/pull/8) | CHANGES REQUIRED | See independent failures below; no acceptance claimed | NOT MERGED | P1: canonical types/service, filter parity, string escaping; reference-only tests are not pipeline acceptance |
+| Arya fixture correction | `f0a76def17f657a1ac314f85f5cd2da088323b23` | [#3](https://github.com/Jainabhi90/processlens/pull/3) | Fixture leakage verified fixed; full service/selection acceptance incomplete | Original 6 foundation checks PASS against candidate containing current main | Already merged externally into main | [Follow-up](https://github.com/Jainabhi90/processlens/issues/11): selected dataset and canonical service |
+| Goral workspace | `d3e8d5f4c7057d6d55ed31442b7eb6a280ed2e4e` | No accepted PR verified | Branch now contains UI and dataset context; full review NOT RUN | Full API integration NOT RUN | NOT MERGED by this lead | Production API contract unavailable until AG-04 correction; ownership/shared type review needed |
+
+## Verified results
+
+- PASS: exact remote heads, local uncommitted work preservation, incremental ownership review and creation of child draft PRs #4-#8 with base feat/abhi-core-engine. Corrective requests are posted on each PR. No force push or direct main push.
+- PASS: four official files through actual ingestion -> legacy reconstruction -> conformance domain functions match the public case/event/pair/completion/path/missing-control/approved-alternative/median expectations. Procurement payment-approval wait: 177.4160583941606 minutes across 137 instances. These are diagnostic stage checks, not production pipeline or persisted HTTP acceptance.
+- FAIL: provisional candidate has 39 TypeScript diagnostics before added contract probes, and six of the 165 submitted/foundation tests fail under frozen contracts. After including current main intelligence tests and 22 independent probes: 207 unique tests, 183 PASS, 24 FAIL. Eighteen independent negative probes fail; four official domain-stage checks pass.
+- FAIL: candidate production build fails typecheck. Runtime diagnostic: GET datasets, official multipart upload and invalid multipart upload return HTTP 500; SQLite createRequire(import.meta.url) fails under Next development runtime. Oversized request diagnostic ended with transport BrokenPipe after import failure. Server stopped safely.
+- PASS: original fixture-boundary guard remains unchanged and all six foundation checks pass with current main intelligence files. Issue #2 is closed; PR #3 is already merged. No unrelated AR-04 changes in the correction diff.
+- NOT RUN: connected real production import, immutable canonical snapshot transaction, valid-upload 201, persisted official/unseen regression, restart persistence, case/export HTTP parity, full runtime CSV/JSON acceptance and full-analysis performance. None can be accepted while upstream corrections and the runtime pipeline are blocked.
+- No accepted integrated core test count exists yet. The accepted foundation has nine tests; 207 is the provisional review-candidate count, not an acceptance count.
+
+The review harness lives at `/Users/abhijain/Documents/ChatGPT/hackathon/work/core-acceptance`. It contains copies of the exact implementation blobs plus independent probes and current main intelligence code. It is deliberately unaccepted and is not the integration checkout. Logs, JSON results, workbook mutations and exact corrective prompts are under `/Users/abhijain/Documents/ChatGPT/hackathon/output/core-integration`.
+
+## Next actions
+
+1. AG-01/02/03/04 correct the blocking defects in their own existing branches. AG-05 completes its contract/filter/acceptance corrections. No branch rewrite.
+2. Re-fetch and review new heads, rerun independent negative probes and exact-head CI, then integrate eligible PRs in the required order. Do not merge an unsafe module merely because normal public totals match.
+3. Lead wires the actual handlers after those modules are accepted; injection-only 201 tests are not production wiring. Run official and unseen files through SQLite and real HTTP, then benchmark the full pipeline.
+4. Arya consumes the selected dataset and canonical service, Goral consumes real base APIs, and required peer reviews precede final main integration. No release tag.
+
+The user-reported full AG-03 and AG-05 SHAs differ from the actual pushed heads. The verified remote implementation heads in this ledger, rather than those reported hashes, are authoritative.
