@@ -1,10 +1,10 @@
 import type { NextRequest } from 'next/server';
-import type { CaseResult, CaseInput } from '@/contracts';
+import type { CaseResult, CaseInput, ConformanceResult, SOPStep } from '@/contracts';
 import { selectCaseCohort } from '@/contracts/filters';
 import { simulationRequestSchema } from '@/contracts/handoff';
 import { ok, failure, internalFailure } from '@/server/http';
 import { defaultDatasetService } from '@/server/datasets';
-import { simulateInterventions, simulateReduceWait } from '@/intelligence/simulation';
+import { executeSimulation, simulateReduceWait } from '@/intelligence/simulation';
 
 export async function POST(
   request: NextRequest,
@@ -62,6 +62,17 @@ export async function POST(
 
     const simRequest = parseResult.data;
 
+    // Check for unsupported intervention kinds (C16)
+    for (const intervention of simRequest.interventions) {
+      if (intervention.kind !== 'reduceWait') {
+        return failure(
+          400,
+          'BAD_REQUEST',
+          `Unsupported intervention kind: "${intervention.kind}". Only "reduceWait" is currently supported.`
+        );
+      }
+    }
+
     const data = await defaultDatasetService.getDatasetSnapshot(id);
     if (!data) {
       return failure(404, 'DATASET_NOT_FOUND', `Dataset or snapshot '${id}' not found.`);
@@ -70,13 +81,20 @@ export async function POST(
     const { snapshot, dataset, metadata } = data;
     const cases = structuredClone(snapshot.cases) as CaseResult[];
     const inputs = structuredClone(dataset.cases) as CaseInput[];
+    const conformanceResults = (snapshot as unknown as { conformance?: ConformanceResult[] }).conformance || [];
 
     // Apply canonical cohort filter before simulation projection using selectCaseCohort
     const filteredCases = simRequest.filter
       ? selectCaseCohort(cases, inputs, simRequest.filter)
       : cases;
 
-    const canonicalResult = simulateInterventions(filteredCases, simRequest);
+    const canonicalResult = executeSimulation(
+      filteredCases,
+      simRequest,
+      inputs,
+      (dataset.sop || []) as SOPStep[],
+      conformanceResults
+    );
 
     let enrichedResult: Record<string, unknown> = { ...canonicalResult };
     if (
@@ -84,10 +102,14 @@ export async function POST(
       simRequest.interventions[0].kind === 'reduceWait' &&
       simRequest.interventions[0].activity
     ) {
-      const singleRes = simulateReduceWait(filteredCases, {
-        activity: simRequest.interventions[0].activity,
-        fraction: simRequest.interventions[0].fraction,
-      });
+      const singleRes = simulateReduceWait(
+        filteredCases,
+        {
+          activity: simRequest.interventions[0].activity,
+          fraction: simRequest.interventions[0].fraction,
+        },
+        conformanceResults
+      );
       enrichedResult = {
         ...canonicalResult,
         eligibleCaseCount: singleRes.eligibleCaseCount,
