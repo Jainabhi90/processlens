@@ -20,5 +20,10 @@ export type {
   ComplianceViewState,
 } from './types';
 
-export { toComplianceFindingRecord } from './adapter';
+export {
+  toComplianceFindingRecord,
+  categorizeFinding,
+  adaptFindingToRecord,
+  adaptConformanceToComplianceData,
+} from './adapter';
 export type { CompliancePresentation } from './adapter';
