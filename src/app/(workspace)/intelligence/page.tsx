@@ -2,10 +2,14 @@
 
 import React, { useEffect, useState, useTransition } from 'react';
 import type { ProcessAnalyticsSummary } from '@/intelligence/analytics';
+import type { OptimizationAnalysisResult } from '@/intelligence/optimization';
 import { BottleneckDashboard } from '@/components/intelligence/analytics';
+import { RouteOptimizationPanel } from '@/components/intelligence/optimization';
 
 export default function IntelligencePage() {
+  const [activeTab, setActiveTab] = useState<'analytics' | 'optimization'>('analytics');
   const [analytics, setAnalytics] = useState<ProcessAnalyticsSummary | null>(null);
+  const [optimization, setOptimization] = useState<OptimizationAnalysisResult | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [sourceLabel, setSourceLabel] = useState<string>('');
@@ -14,7 +18,6 @@ export default function IntelligencePage() {
   useEffect(() => {
     let cancelled = false;
 
-    // Check if an actual dataset exists in the database/API first
     fetch('/api/v1/datasets')
       .then((res) => {
         if (!res.ok) {
@@ -26,31 +29,34 @@ export default function IntelligencePage() {
         if (cancelled) return;
         const firstDataset = body.data && body.data.length > 0 ? body.data[0].id : null;
         if (firstDataset) {
-          // Fetch real dataset analytics
-          return fetch(`/api/v1/datasets/${firstDataset}/analytics`)
-            .then((r) => r.json())
-            .then((resBody) => {
-              if (cancelled) return;
-              if (resBody.data) {
-                setAnalytics(resBody.data);
-                setSourceLabel(`Production API (Dataset: ${firstDataset})`);
-                setLoading(false);
-              } else {
-                throw new Error('Analytics not found on dataset');
-              }
-            });
+          return Promise.all([
+            fetch(`/api/v1/datasets/${firstDataset}/analytics`).then((r) => r.json()),
+            fetch(`/api/v1/datasets/${firstDataset}/alternatives`).then((r) => r.json()),
+          ]).then(([analyticsRes, optRes]) => {
+            if (cancelled) return;
+            if (analyticsRes.data) {
+              setAnalytics(analyticsRes.data);
+            }
+            if (optRes.data) {
+              setOptimization(optRes.data);
+            }
+            setSourceLabel(`Production API (Dataset: ${firstDataset})`);
+            setLoading(false);
+          });
         } else {
           setAnalytics(null);
+          setOptimization(null);
           setSourceLabel('No persisted dataset selected');
-          setError('Upload and select a dataset to view analytics.');
+          setError('Upload and select a dataset to view intelligence insights.');
           setLoading(false);
         }
       })
       .catch(() => {
         if (cancelled) return;
         setAnalytics(null);
+        setOptimization(null);
         setSourceLabel('Dataset API unavailable');
-        setError('Analytics are unavailable until a persisted dataset can be loaded.');
+        setError('Intelligence insights are unavailable until a persisted dataset can be loaded.');
         setLoading(false);
       });
 
@@ -63,29 +69,30 @@ export default function IntelligencePage() {
     startTransition(() => {
       setLoading(true);
       setError(null);
-      // re-trigger effect-like reload
       fetch('/api/v1/datasets')
         .then((res) => (res.ok ? res.json() : null))
         .then((body) => {
           const first = body?.data?.[0]?.id;
           if (first) {
-            return fetch(`/api/v1/datasets/${first}/analytics`)
-              .then((r) => r.json())
-              .then((b) => {
-                if (b.data) {
-                  setAnalytics(b.data);
-                  setSourceLabel(`Production API (Dataset: ${first})`);
-                }
-              });
+            return Promise.all([
+              fetch(`/api/v1/datasets/${first}/analytics`).then((r) => r.json()),
+              fetch(`/api/v1/datasets/${first}/alternatives`).then((r) => r.json()),
+            ]).then(([analyticsRes, optRes]) => {
+              if (analyticsRes.data) setAnalytics(analyticsRes.data);
+              if (optRes.data) setOptimization(optRes.data);
+              setSourceLabel(`Production API (Dataset: ${first})`);
+            });
           }
           setAnalytics(null);
+          setOptimization(null);
           setSourceLabel('No persisted dataset selected');
-          setError('Upload and select a dataset to view analytics.');
+          setError('Upload and select a dataset to view intelligence insights.');
         })
         .catch(() => {
           setAnalytics(null);
+          setOptimization(null);
           setSourceLabel('Dataset API unavailable');
-          setError('Analytics are unavailable until a persisted dataset can be loaded.');
+          setError('Intelligence insights are unavailable until a persisted dataset can be loaded.');
         })
         .finally(() => setLoading(false));
     });
@@ -96,10 +103,10 @@ export default function IntelligencePage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-            Bottleneck & Performance Analytics
+            Process Intelligence & Optimization
           </h1>
           <p style={{ margin: '6px 0 0 0', fontSize: '0.95rem', color: '#64748b' }}>
-            Accurate waiting and processing time distributions, independent bottleneck rankings, rework frequencies, and cohort aggregations.
+            Bottleneck diagnostics, performance distributions, and compliance-aware route optimization.
           </p>
         </div>
 
@@ -121,20 +128,63 @@ export default function IntelligencePage() {
         </button>
       </div>
 
+      {/* Navigation Tabs */}
+      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.5rem' }}>
+        <button
+          type="button"
+          onClick={() => setActiveTab('analytics')}
+          style={{
+            padding: '8px 16px',
+            fontSize: '0.9rem',
+            fontWeight: 600,
+            borderRadius: 6,
+            border: 'none',
+            background: activeTab === 'analytics' ? '#0f172a' : 'transparent',
+            color: activeTab === 'analytics' ? '#ffffff' : '#64748b',
+            cursor: 'pointer',
+          }}
+        >
+          Bottlenecks & Timing
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('optimization')}
+          style={{
+            padding: '8px 16px',
+            fontSize: '0.9rem',
+            fontWeight: 600,
+            borderRadius: 6,
+            border: 'none',
+            background: activeTab === 'optimization' ? '#0f172a' : 'transparent',
+            color: activeTab === 'optimization' ? '#ffffff' : '#64748b',
+            cursor: 'pointer',
+          }}
+        >
+          Route Optimization & Alternatives
+        </button>
+      </div>
+
       {loading && (
         <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b', background: '#f8fafc', borderRadius: 8 }}>
-          Loading performance analytics...
+          Loading intelligence insights...
         </div>
       )}
 
       {error && (
         <div style={{ padding: '1.5rem', color: '#dc2626', background: '#fef2f2', borderRadius: 8, border: '1px solid #fecaca' }}>
-          <strong>Error loading analytics:</strong> {error}
+          <strong>Notice:</strong> {error}
         </div>
       )}
 
-      {!loading && !error && analytics && (
-        <BottleneckDashboard analytics={analytics} datasetLabel={sourceLabel} />
+      {!loading && !error && (
+        <>
+          {activeTab === 'analytics' && analytics && (
+            <BottleneckDashboard analytics={analytics} datasetLabel={sourceLabel} />
+          )}
+          {activeTab === 'optimization' && optimization && (
+            <RouteOptimizationPanel optimization={optimization} />
+          )}
+        </>
       )}
     </div>
   );
