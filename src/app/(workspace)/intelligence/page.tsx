@@ -5,96 +5,105 @@ import type { ProcessAnalyticsSummary } from '@/intelligence/analytics';
 import type { OptimizationAnalysisResult } from '@/intelligence/optimization';
 import { BottleneckDashboard } from '@/components/intelligence/analytics';
 import { RouteOptimizationPanel } from '@/components/intelligence/optimization';
+import { useOptionalWorkspaceDataset } from '@/components/workspace/navigation/DatasetContext';
 
 export default function IntelligencePage() {
+  const workspace = useOptionalWorkspaceDataset();
+  const activeDatasetId = workspace?.activeDatasetId ?? null;
+  const workspaceStatus = workspace?.status ?? 'ready';
+
   const [activeTab, setActiveTab] = useState<'analytics' | 'optimization'>('analytics');
-  const [analytics, setAnalytics] = useState<ProcessAnalyticsSummary | null>(null);
-  const [optimization, setOptimization] = useState<OptimizationAnalysisResult | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [sourceLabel, setSourceLabel] = useState<string>('');
+  const [loadedState, setLoadedState] = useState<{
+    datasetId: string | null;
+    analytics: ProcessAnalyticsSummary | null;
+    optimization: OptimizationAnalysisResult | null;
+    sourceLabel: string;
+    error: string | null;
+  }>({
+    datasetId: null,
+    analytics: null,
+    optimization: null,
+    sourceLabel: '',
+    error: null,
+  });
+
+  const [refreshCount, setRefreshCount] = useState(0);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
-    let cancelled = false;
+    if (!activeDatasetId || workspaceStatus !== 'ready') {
+      return;
+    }
 
-    fetch('/api/v1/datasets')
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`API returned ${res.status}`);
+    const controller = new AbortController();
+    const currentDatasetId = activeDatasetId;
+
+    Promise.all([
+      fetch(`/api/v1/datasets/${activeDatasetId}/analytics`, { signal: controller.signal }),
+      fetch(`/api/v1/datasets/${activeDatasetId}/alternatives`, { signal: controller.signal }),
+    ])
+      .then(async ([analyticsRes, optRes]) => {
+        if (!analyticsRes.ok) {
+          throw new Error(`Analytics API returned ${analyticsRes.status}`);
         }
-        return res.json();
-      })
-      .then((body: { data?: { id: string }[] }) => {
-        if (cancelled) return;
-        const firstDataset = body.data && body.data.length > 0 ? body.data[0].id : null;
-        if (firstDataset) {
-          return Promise.all([
-            fetch(`/api/v1/datasets/${firstDataset}/analytics`).then((r) => r.json()),
-            fetch(`/api/v1/datasets/${firstDataset}/alternatives`).then((r) => r.json()),
-          ]).then(([analyticsRes, optRes]) => {
-            if (cancelled) return;
-            if (analyticsRes.data) {
-              setAnalytics(analyticsRes.data);
-            }
-            if (optRes.data) {
-              setOptimization(optRes.data);
-            }
-            setSourceLabel(`Production API (Dataset: ${firstDataset})`);
-            setLoading(false);
-          });
-        } else {
-          setAnalytics(null);
-          setOptimization(null);
-          setSourceLabel('No persisted dataset selected');
-          setError('Upload and select a dataset to view intelligence insights.');
-          setLoading(false);
+        const analyticsJson = await analyticsRes.json();
+        const optJson = optRes.ok ? await optRes.json() : { data: null };
+
+        if (controller.signal.aborted || currentDatasetId !== activeDatasetId) {
+          return;
         }
+
+        setLoadedState({
+          datasetId: currentDatasetId,
+          analytics: analyticsJson.data ?? null,
+          optimization: optJson.data ?? null,
+          sourceLabel: `Production API (Dataset: ${currentDatasetId})`,
+          error: null,
+        });
       })
-      .catch(() => {
-        if (cancelled) return;
-        setAnalytics(null);
-        setOptimization(null);
-        setSourceLabel('Dataset API unavailable');
-        setError('Intelligence insights are unavailable until a persisted dataset can be loaded.');
-        setLoading(false);
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted || currentDatasetId !== activeDatasetId) {
+          return;
+        }
+        setLoadedState({
+          datasetId: currentDatasetId,
+          analytics: null,
+          optimization: null,
+          sourceLabel: '',
+          error:
+            reason instanceof Error
+              ? reason.message
+              : 'Intelligence insights are unavailable until a persisted dataset can be loaded.',
+        });
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, []);
+  }, [activeDatasetId, workspaceStatus, refreshCount]);
+
+  // Derived state based on current workspace selection
+  const isMatchingDataset = loadedState.datasetId === activeDatasetId;
+  const analytics = isMatchingDataset ? loadedState.analytics : null;
+  const optimization = isMatchingDataset ? loadedState.optimization : null;
+  const sourceLabel = isMatchingDataset ? loadedState.sourceLabel : '';
+
+  let error: string | null = null;
+  let loading = false;
+
+  if (workspaceStatus === 'unavailable') {
+    error = 'Intelligence insights are unavailable until a persisted dataset can be loaded.';
+  } else if (workspaceStatus === 'empty' || !activeDatasetId) {
+    error = 'Upload and select a dataset to view intelligence insights.';
+  } else if (!isMatchingDataset) {
+    loading = true;
+  } else {
+    error = loadedState.error;
+  }
 
   const handleRefresh = () => {
     startTransition(() => {
-      setLoading(true);
-      setError(null);
-      fetch('/api/v1/datasets')
-        .then((res) => (res.ok ? res.json() : null))
-        .then((body) => {
-          const first = body?.data?.[0]?.id;
-          if (first) {
-            return Promise.all([
-              fetch(`/api/v1/datasets/${first}/analytics`).then((r) => r.json()),
-              fetch(`/api/v1/datasets/${first}/alternatives`).then((r) => r.json()),
-            ]).then(([analyticsRes, optRes]) => {
-              if (analyticsRes.data) setAnalytics(analyticsRes.data);
-              if (optRes.data) setOptimization(optRes.data);
-              setSourceLabel(`Production API (Dataset: ${first})`);
-            });
-          }
-          setAnalytics(null);
-          setOptimization(null);
-          setSourceLabel('No persisted dataset selected');
-          setError('Upload and select a dataset to view intelligence insights.');
-        })
-        .catch(() => {
-          setAnalytics(null);
-          setOptimization(null);
-          setSourceLabel('Dataset API unavailable');
-          setError('Intelligence insights are unavailable until a persisted dataset can be loaded.');
-        })
-        .finally(() => setLoading(false));
+      setRefreshCount((c) => c + 1);
     });
   };
 

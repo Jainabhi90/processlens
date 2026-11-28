@@ -231,4 +231,74 @@ describe('AR-04: Compliance-Aware Route Optimization', () => {
     expect(result.processOwnerReviewItems).toEqual([]);
     expect(result.excludedRoutes).toEqual([]);
   });
+
+  it('excludes a complete standard cohort with MANDATORY_ORDER_GAP', () => {
+    const orderGapCases: CaseResult[] = [];
+    const orderGapInputs: CaseInput[] = [];
+    for (let i = 1; i <= 5; i++) {
+      orderGapCases.push(
+        createMockCase(
+          `STD-GAP-${i}`,
+          'Standard',
+          20,
+          25,
+          ['Intake', 'Execution', 'Approval'], // Execution before Approval violates order!
+          'Completed',
+          'complete',
+          ['MANDATORY_ORDER_GAP']
+        )
+      );
+      orderGapInputs.push(createMockInput(`STD-GAP-${i}`, 'High', 'Low', 'Approved'));
+    }
+
+    const metrics = evaluateRouteMetrics('Standard', orderGapCases, orderGapInputs, sop);
+    expect(metrics.isEligibleForComparison).toBe(false);
+    expect(metrics.complianceStatus).toBe('non_compliant');
+    expect(
+      metrics.reasonsExcludedFromComparison.some((r) => r.includes('MANDATORY_ORDER_GAP'))
+    ).toBe(true);
+  });
+
+  it('excludes a complete cohort with EVIDENCE_GAP', () => {
+    const evidenceGapCases: CaseResult[] = [];
+    const evidenceGapInputs: CaseInput[] = [];
+    for (let i = 1; i <= 5; i++) {
+      evidenceGapCases.push(
+        createMockCase(
+          `FT-EV-${i}`,
+          'FastTrack',
+          5,
+          10,
+          ['Intake', 'Approval', 'Execution'],
+          'Completed',
+          'complete',
+          ['EVIDENCE_GAP']
+        )
+      );
+      evidenceGapInputs.push(createMockInput(`FT-EV-${i}`, 'High', 'Low', 'Approved'));
+    }
+
+    const metrics = evaluateRouteMetrics('FastTrack', evidenceGapCases, evidenceGapInputs, sop);
+    expect(metrics.isEligibleForComparison).toBe(false);
+    expect(metrics.evidenceQuality).toBe('partial');
+    expect(
+      metrics.reasonsExcludedFromComparison.some((r) => r.includes('EVIDENCE_GAP'))
+    ).toBe(true);
+  });
+
+  it('does not treat distinct alternative route with routeAuthorization = "Standard" as approved merely because in SOP', () => {
+    const cases: CaseResult[] = [];
+    const inputs: CaseInput[] = [];
+    for (let i = 1; i <= 5; i++) {
+      cases.push(createMockCase(`FT-STD-${i}`, 'FastTrack', 5, 10));
+      inputs.push(createMockInput(`FT-STD-${i}`, 'High', 'Low', 'Standard'));
+    }
+
+    const metrics = evaluateRouteMetrics('FastTrack', cases, inputs, sop);
+    expect(metrics.isEligibleForComparison).toBe(false);
+    expect(metrics.classification).toBe('unauthorized');
+    expect(metrics.reasonsExcludedFromComparison).toContain(
+      'Unauthorized alternative route rejected by policy.'
+    );
+  });
 });
