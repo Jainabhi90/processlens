@@ -146,7 +146,7 @@ export function CycleTimeChart({
         hasChartSeries ? (
           <div
             className={styles.pillTabs}
-            role="tablist"
+            role="group"
             aria-label="Inspect prepared variant duration"
           >
             {coords.map((pt, index) => {
@@ -155,8 +155,7 @@ export function CycleTimeChart({
                 <button
                   key={pt.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isSelected}
+                  aria-pressed={isSelected}
                   className={
                     isSelected
                       ? `${styles.pillTab} ${styles.pillTabActive}`
@@ -214,18 +213,9 @@ export function CycleTimeChart({
               role="img"
               aria-label={`Cycle time chart showing prepared median durations across ${coords.length} variants`}
             >
-              <defs>
-                <linearGradient
-                  id="plCycleArea"
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop offset="0%" stopColor="#2458db" stopOpacity="0.18" />
-                  <stop offset="100%" stopColor="#2458db" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
+              {areaPath ? (
+                <path d={areaPath} fill="var(--pl-cobalt-50, #ecf2f7)" />
+              ) : null}
 
               {yTicks.map((tick) => (
                 <g key={tick.val}>
@@ -265,10 +255,6 @@ export function CycleTimeChart({
                   y2={waitY}
                   className={styles.waitRefLine}
                 />
-              ) : null}
-
-              {areaPath ? (
-                <path d={areaPath} fill="url(#plCycleArea)" />
               ) : null}
 
               {linePath ? (

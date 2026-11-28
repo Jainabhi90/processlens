@@ -24,9 +24,9 @@
 
 .title {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: var(--pl-page-title);
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.05em;
   line-height: 1.18;
   color: var(--pl-ink, #101828);
 }
@@ -48,12 +48,6 @@
 .formColumn,
 .reportColumn {
   min-width: 0;
-}
-
-@media (min-width: 640px) {
-  .title {
-    font-size: 1.75rem;
-  }
 }
 
 @media (min-width: 1024px) {

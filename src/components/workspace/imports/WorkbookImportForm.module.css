@@ -268,8 +268,8 @@
   min-height: 2.625rem;
   padding: 0.5625rem 1.375rem;
   border-radius: var(--pl-radius-md, 0.75rem);
-  border: 1px solid var(--pl-cobalt-600, #2458db);
-  background-color: var(--pl-cobalt-600, #2458db);
+  border: 1px solid var(--pl-primary-bg, #2563eb);
+  background-color: var(--pl-primary-bg, #2563eb);
   color: #ffffff;
   font-family: inherit;
   font-size: 0.875rem;
@@ -282,7 +282,8 @@
 }
 
 .submitButton:hover:not(:disabled) {
-  background-color: var(--pl-cobalt-700, #1b46b8);
+  background-color: var(--pl-primary-hover, #1d4ed8);
+  border-color: var(--pl-primary-hover, #1d4ed8);
 }
 
 .submitButton:active:not(:disabled) {

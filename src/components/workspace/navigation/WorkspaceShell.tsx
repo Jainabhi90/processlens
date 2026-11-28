@@ -48,11 +48,14 @@ function WorkspaceNavGroups({ pathname, onNavigate }: NavGroupsProps) {
             <p className={styles.navGroupLabel}>{group.label}</p>
             <ul className={styles.navList}>
               {groupItems.map((item) => {
-                const active = isWorkspaceRouteActive(pathname, item);
+                const href = item.id === 'overview' && pathname === '/preview/overview'
+                  ? pathname
+                  : item.href;
+                const active = isWorkspaceRouteActive(pathname, { href, match: item.match });
                 return (
                   <li key={item.id}>
                     <Link
-                      href={item.href}
+                      href={href}
                       aria-current={active ? 'page' : undefined}
                       className={
                         active
@@ -227,7 +230,7 @@ function WorkspaceShellContent({
 
   return (
     <div className={`${tokens.theme} ${styles.shell}`}>
-      <a href="#workspace-main" className={styles.skipLink}>
+      <a href="#workspace-main" className={styles.skipLink} tabIndex={isMobileMenuOpen ? -1 : undefined}>
         Skip to main content
       </a>
 
@@ -251,13 +254,12 @@ function WorkspaceShellContent({
               >
                 <circle cx="11" cy="11" r="6.5" />
                 <path d="m16 16 4.5 4.5" />
-                <path d="M8.5 11h5" />
-                <path d="M11 8.5v5" />
+                <path d="m7.5 12 2-2 2 2 3-3" />
               </svg>
             </span>
             <span className={styles.brandTextGroup}>
               <span className={styles.brandTitle}>ProcessLens</span>
-              <span className={styles.brandTag}>Audit & Conformance</span>
+              <span className={styles.brandTag}>Process analytics</span>
             </span>
           </Link>
         </div>
@@ -266,23 +268,10 @@ function WorkspaceShellContent({
           <WorkspaceNavGroups pathname={pathname} />
         </nav>
 
-        <div className={styles.sidebarFooter}>
-          <div className={styles.sidebarFooterCard}>
-            <span className={styles.sidebarFooterBadge} aria-hidden="true">
-              PL
-            </span>
-            <div className={styles.sidebarFooterText}>
-              <span className={styles.sidebarFooterLabel}>Audit Workspace</span>
-              <span className={styles.sidebarFooterSub}>
-                Process telemetry &amp; SOP QA
-              </span>
-            </div>
-          </div>
-        </div>
       </aside>
 
       <div className={styles.workspaceColumn}>
-        <header className={styles.header}>
+        <header className={styles.header} inert={isMobileMenuOpen}>
           <div className={styles.headerLeft}>
             <button
               ref={menuButtonRef}
@@ -328,26 +317,21 @@ function WorkspaceShellContent({
                 >
                   <circle cx="11" cy="11" r="6.5" />
                   <path d="m16 16 4.5 4.5" />
-                  <path d="M8.5 11h5" />
-                  <path d="M11 8.5v5" />
+                  <path d="m7.5 12 2-2 2 2 3-3" />
                 </svg>
               </span>
               <span className={styles.mobileBrandTitle}>ProcessLens</span>
             </Link>
 
             <div className={styles.topBarContext}>
-              <span className={styles.topBarTitle}>ProcessLens</span>
-              <span className={styles.topBarDivider} aria-hidden="true">
-                /
-              </span>
-              <span className={styles.topBarSubtitle}>
-                Workspace Analytics &amp; Audit
-              </span>
+              <span className={styles.topBarTitle}>Workspace</span>
             </div>
           </div>
 
           <div className={styles.headerRight}>
-            <DatasetSelector onDatasetChange={handleDatasetChange} />
+            {pathname === '/preview/overview' ? (
+              <Link href="/" className={styles.liveLink}>Back to workspace</Link>
+            ) : <DatasetSelector onDatasetChange={handleDatasetChange} />}
           </div>
         </header>
 
@@ -405,7 +389,7 @@ function WorkspaceShellContent({
           </div>
         ) : null}
 
-        <main id="workspace-main" className={styles.main} tabIndex={-1}>
+        <main id="workspace-main" className={styles.main} tabIndex={-1} inert={isMobileMenuOpen}>
           <div className={styles.mainInner}>
             <div key={pathname ?? 'root'} className={styles.routeStage}>
               {children}

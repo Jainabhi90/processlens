@@ -18,6 +18,20 @@ export interface OverviewVariantSummary {
   medianElapsedMin?: number | null;
 }
 
+export interface OverviewPeriod {
+  label: string;
+  completedCases: number;
+  incompleteCases: number;
+  medianMinutes: number | null;
+  upperQuartileMinutes: number | null;
+}
+
+export interface OverviewActivitySummary {
+  label: string;
+  opened: number;
+  completed: number;
+}
+
 export interface OverviewMetricsData {
   datasetLabel?: string | null;
   totalCases: number | null;
@@ -27,6 +41,9 @@ export interface OverviewMetricsData {
   medianElapsedMin: number | null;
   leadingBottleneck: OverviewBottleneckSummary | null;
   topVariants: readonly OverviewVariantSummary[] | null;
+  periods?: readonly OverviewPeriod[];
+  bottlenecks?: readonly OverviewBottleneckSummary[];
+  activity?: readonly OverviewActivitySummary[];
 }
 
 export type OverviewViewState =

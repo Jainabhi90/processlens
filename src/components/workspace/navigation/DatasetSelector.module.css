@@ -24,9 +24,10 @@
   height: 2.125rem;
   padding: 0.25rem 0.5rem;
   border-radius: var(--pl-radius-md, 0.75rem);
-  border: 1px solid var(--pl-border, #e4e9f1);
-  background-color: var(--pl-surface-subtle, #f8fafd);
-  color: var(--pl-ink, #0f172a);
+  border: 1px solid var(--pl-nav-control-border);
+  background-color: var(--pl-nav-control-bg);
+  color: var(--pl-nav-text);
+  color-scheme: dark;
   font-family: inherit;
   font-size: 0.75rem;
   font-weight: 600;
@@ -41,20 +42,19 @@
 }
 
 .select:hover:not(:disabled) {
-  border-color: var(--pl-obsidian-950, #0b1026);
-  background-color: var(--pl-surface, #ffffff);
+  border-color: var(--pl-nav-mint);
+  background-color: var(--pl-nav-hover);
 }
 
 .select:focus-visible {
-  outline: 2px solid var(--pl-focus-ring, #2458db);
+  outline: 2px solid var(--pl-nav-mint);
   outline-offset: 2px;
-  border-color: var(--pl-cobalt-600, #2458db);
+  border-color: var(--pl-nav-mint);
 }
 
 .select:disabled {
-  background-color: var(--pl-surface-muted, #f1f4f9);
-  border-color: var(--pl-border, #e4e9f1);
-  color: var(--pl-ink-muted, #475467);
+  color: var(--pl-nav-muted);
+  opacity: 1;
   cursor: not-allowed;
 }
 
@@ -72,27 +72,27 @@
 }
 
 .statusReady {
-  background-color: var(--pl-pastel-mint, #effaf2);
-  border-color: var(--pl-pastel-mint-border, #cbead5);
-  color: var(--pl-pastel-mint-ink, #137346);
+  background-color: var(--pl-nav-active-bg);
+  border-color: #5e7e71;
+  color: var(--pl-nav-mint);
 }
 
 .statusLoading {
-  background-color: var(--pl-pastel-ice, #eef7ff);
-  border-color: var(--pl-pastel-ice-border, #cde4fb);
-  color: var(--pl-cobalt-700, #1b46b8);
+  background-color: #2c3d54;
+  border-color: #637d9d;
+  color: #d5e4f6;
 }
 
 .statusEmpty {
-  background-color: var(--pl-surface-muted, #f1f4f9);
-  border-color: var(--pl-border, #e4e9f1);
-  color: var(--pl-ink-secondary, #334155);
+  background-color: var(--pl-nav-control-bg);
+  border-color: var(--pl-nav-control-border);
+  color: var(--pl-nav-muted);
 }
 
 .statusUnavailable {
-  background-color: var(--pl-amber-bg, #fff8eb);
-  border-color: var(--pl-amber-border, #f4cb7e);
-  color: var(--pl-amber-text, #8c4f0a);
+  background-color: #3c332c;
+  border-color: #887458;
+  color: #f0d5ae;
 }
 
 .srOnly {
@@ -126,7 +126,7 @@
     clip: auto;
     font-size: 0.75rem;
     font-weight: 600;
-    color: var(--pl-ink-muted, #475467);
+    color: var(--pl-nav-muted);
   }
 
   .select {

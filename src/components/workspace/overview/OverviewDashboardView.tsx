@@ -7,6 +7,8 @@ import { ErrorState } from '../ErrorState';
 import { KpiCard } from '../KpiCard';
 import { LoadingState } from '../LoadingState';
 import { StatusLabel, type StatusTone } from '../StatusLabel';
+import { NavIcon } from '../navigation/NavIcon';
+import { ElapsedTrend } from './ElapsedTrend';
 import { CycleTimeChart } from './CycleTimeChart';
 import {
   formatOverviewCount,
@@ -135,134 +137,114 @@ function CaseHealthBars({ data }: { data: OverviewMetricsData }) {
 }
 
 function PopulatedOverview({ data }: { data: OverviewMetricsData }) {
-  const kpiHeadingId = useId();
-  const bottleneckHeadingId = useId();
-  const bottleneck = data.leadingBottleneck;
-  const variants = data.topVariants;
+  const headingId = useId();
+  const { periods, topVariants: variants, activity } = data;
+  const bottlenecks = data.bottlenecks ?? (data.leadingBottleneck ? [data.leadingBottleneck] : []);
   const mandatoryGapStatus = getMandatoryGapStatus(data.mandatoryGaps);
-
-  const variantDurationSpark =
-    variants && variants.length >= 2
-      ? variants
-          .map((v) => v.medianElapsedMin)
-          .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
-      : undefined;
+  const completionRate = data.totalCases && data.completedCases !== null
+    ? formatOverviewPercent(100 * data.completedCases / data.totalCases)
+    : null;
+  const durationInHours = data.medianElapsedMin === null ? null : data.medianElapsedMin / 60;
+  const periodMedians = periods?.map((period) => period.medianMinutes);
+  const durationSparkline = periodMedians?.every((minutes) => minutes !== null)
+    ? periodMedians
+    : undefined;
 
   return (
     <div className={styles.populatedStack}>
-      <section aria-labelledby={kpiHeadingId}>
-        <h2 id={kpiHeadingId} className={styles.sectionHeading}>
-          Key metrics
-        </h2>
-        <div className={styles.kpiGrid}>
-          <KpiCard
-            label="Total Cases"
-            value={formatOverviewCount(data.totalCases)}
-            subtitle="Cases in prepared dataset"
-            surface="hero"
-            showCornerArrow
-          />
-          <KpiCard
-            label="Completed Cases"
-            value={formatOverviewCount(data.completedCases)}
-            subtitle="Terminal completion"
-            surface="mint"
-            showCornerArrow
-            sparkline={[18, 26, 24, 38, 42]}
-          />
-          <KpiCard
-            label="Incomplete Cases"
-            value={formatOverviewCount(data.incompleteCases)}
-            subtitle="Open or in-progress"
-            surface="peach"
-            showCornerArrow
-            sparkline={[24, 18, 22, 16, 14]}
-          />
-          <KpiCard
-            label="Mandatory Gaps"
-            value={formatOverviewCount(data.mandatoryGaps)}
-            subtitle="SOP omissions"
-            status={mandatoryGapStatus}
-            surface="ice"
-          />
-          <KpiCard
-            label="Median Elapsed Time (min)"
-            value={formatOverviewNumber(data.medianElapsedMin)}
-            subtitle="Prepared duration (min)"
-            surface="lavender"
-            showCornerArrow
-            sparkline={
-              variantDurationSpark && variantDurationSpark.length >= 2
-                ? variantDurationSpark
-                : [30, 44, 36, 52, 46]
-            }
-          />
+      <section className={styles.hero} aria-labelledby={headingId}>
+        <div className={styles.heroContent}>
+          <h2 id={headingId}>Procurement summary</h2>
+          <p className={styles.heroMetric}>{formatOverviewCount(data.totalCases)}</p>
+          <p className={styles.heroLabel}>Total Cases</p>
         </div>
+        {completionRate && (
+          <div className={styles.heroContext}>
+            <span className={styles.heroIcon}><NavIcon name="compliance" /></span>
+            <div>
+              <strong>{completionRate}</strong>
+              <span>Completion rate</span>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section aria-label="Case metrics" className={styles.kpiGrid}>
+        <KpiCard label="Completed Cases" value={formatOverviewCount(data.completedCases)}
+          subtitle={periods ? 'Completed in the workbook' : 'Terminal completion'} surface="mint"
+          sparkline={periods?.map((period) => period.completedCases)} />
+        <KpiCard label="Incomplete Cases" value={formatOverviewCount(data.incompleteCases)}
+          subtitle={periods ? "Open at the end of the sample" : "Open or in progress"} surface="peach"
+          sparkline={periods?.map((period) => period.incompleteCases)} />
+        <KpiCard label={periods ? 'Median cycle time' : 'Median Elapsed Time (min)'}
+          value={periods && durationInHours !== null ? `${formatOverviewNumber(durationInHours)} h` : formatOverviewNumber(data.medianElapsedMin)}
+          subtitle={periods ? 'Opening to completed payment' : 'Prepared duration'} surface="ice"
+          sparkline={durationSparkline} />
       </section>
 
       <div className={styles.bentoGrid}>
-        <div className={styles.primaryColumn}>
-          <CycleTimeChart
-            medianElapsedMin={data.medianElapsedMin}
-            bottleneckWaitMin={bottleneck?.waitMin ?? null}
-            variants={variants}
-          />
-          <CaseHealthBars data={data} />
+        <div className={styles.column}>
+          {periods ? <ElapsedTrend periods={periods} /> : (
+            <CycleTimeChart medianElapsedMin={data.medianElapsedMin}
+              bottleneckWaitMin={data.leadingBottleneck?.waitMin ?? null} variants={variants} />
+          )}
+          {!periods && <CaseHealthBars data={data} />}
+          <AnalysisPanel title="Compliance coverage">
+            <div className={styles.coverageStack}>
+              <div className={styles.coverage}>
+                <div>
+                  <strong>Mandatory Gaps</strong>
+                  {periods && <p>Completed cases missing a mandatory SOP activity.</p>}
+                </div>
+                <StatusLabel {...mandatoryGapStatus} />
+              </div>
+              {periods && (
+                <div className={styles.coverage}>
+                  <div>
+                    <strong>SLA breaches</strong>
+                    <p>The workbook provides no SLA target.</p>
+                  </div>
+                  <StatusLabel label="Unknown" tone="neutral" />
+                </div>
+              )}
+            </div>
+          </AnalysisPanel>
         </div>
 
-        <div className={styles.secondaryColumn}>
-          {/* Bold primary focus card inspired by Wallet Shot #2 */}
-          <section
-            className={styles.bottleneckHero}
-            aria-labelledby={bottleneckHeadingId}
-          >
-            <div className={styles.bottleneckHeroTop}>
-              <div>
-                <p className={styles.bottleneckEyebrow}>Primary Constraint</p>
-                <h2 id={bottleneckHeadingId} className={styles.bottleneckHeroTitle}>
-                  Leading Bottleneck
-                </h2>
-              </div>
-              <StatusLabel
-                label={bottleneck ? 'Identified' : 'Unknown'}
-                tone={bottleneck ? 'warning' : 'neutral'}
-                size="sm"
-              />
-            </div>
-
-            {bottleneck === null ? (
-              <div className={styles.bottleneckGlass}>
-                <p className={styles.bottleneckGlassValue}>Unknown</p>
-                <p className={styles.bottleneckGlassNote}>
-                  No leading bottleneck has been prepared for this summary.
-                </p>
-              </div>
-            ) : (
-              <div className={styles.bottleneckGlass}>
-                <p className={styles.bottleneckGlassActivity}>
-                  {formatOverviewText(bottleneck.activity)}
-                </p>
-                <dl className={styles.bottleneckMetaGrid}>
-                  <div className={styles.bottleneckMetaItem}>
-                    <dt className={styles.bottleneckTerm}>Wait Time</dt>
-                    <dd className={styles.bottleneckWaitVal}>
-                      {formatOverviewMinutes(bottleneck.waitMin)}
-                    </dd>
-                  </div>
-                  {bottleneck.detail !== undefined ? (
-                    <div className={styles.bottleneckMetaItem}>
-                      <dt className={styles.bottleneckTerm}>Detail</dt>
-                      <dd className={styles.bottleneckDetailVal}>
-                        {formatOverviewText(bottleneck.detail)}
-                      </dd>
+        <div className={styles.column}>
+          <AnalysisPanel title="Bottlenecks" subtitle={periods ? 'Median queue wait by activity' : 'Leading wait in the prepared dataset'} flushBody>
+            {bottlenecks.length ? (
+              <ol className={styles.railList}>
+                {bottlenecks.map((bottleneck, i) => (
+                  <li key={bottleneck.activity ?? i}>
+                    <span className={styles.railIcon}><NavIcon name="benchmark" /></span>
+                    <div>
+                      <strong>{formatOverviewText(bottleneck.activity)}</strong>
+                      {bottleneck.detail && <small>{bottleneck.detail}</small>}
                     </div>
-                  ) : null}
-                </dl>
-              </div>
-            )}
-          </section>
+                    <b>{formatOverviewMinutes(bottleneck.waitMin)}</b>
+                  </li>
+                ))}
+              </ol>
+            ) : <p className={styles.panelMutedNote}>Unknown</p>}
+          </AnalysisPanel>
 
-          <AnalysisPanel
+          {activity ? (
+            <AnalysisPanel title="Case activity" subtitle="Opened by month and eventually completed" flushBody>
+              {activity.length ? (
+                <ul className={styles.railList}>
+                  {activity.map((month) => (
+                    <li key={month.label}>
+                      <span className={styles.railIcon}><NavIcon name="cases" /></span>
+                      <div><strong>{month.label}</strong><small>{formatOverviewCount(month.completed)} completed</small></div>
+                      <b>{formatOverviewCount(month.opened)} opened</b>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className={styles.panelMutedNote}>Unknown</p>}
+            </AnalysisPanel>
+          ) : (
+            <AnalysisPanel
             title="Top Variants"
             subtitle="Most frequent end-to-end activity paths"
             headerMeta={
@@ -333,16 +315,13 @@ function PopulatedOverview({ data }: { data: OverviewMetricsData }) {
               </ol>
             )}
           </AnalysisPanel>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-/**
- * Responsive Overview dashboard view rendering a Dribbble-inspired analytics
- * bento, bold hero hierarchy, cycle-time chart, or designed onboarding state.
- */
 export function OverviewDashboardView({
   state,
   importHref = '/imports',
@@ -350,103 +329,54 @@ export function OverviewDashboardView({
 }: OverviewDashboardViewProps) {
   const headerStatus = getHeaderStatus(state);
   const rootClassName = [styles.page, className].filter(Boolean).join(' ');
-  const datasetSubtitle =
-    state.status === 'ready' && state.data.datasetLabel?.trim()
-      ? `Active dataset: ${state.data.datasetLabel.trim()}`
-      : 'Dataset-scoped process health, compliance gaps, bottleneck, and variant summary.';
+  const ready = state.status === 'ready';
+  const trend = ready && state.data.periods !== undefined;
 
   return (
     <div className={rootClassName}>
       <header className={styles.header}>
-        <div className={styles.headerText}>
-          <h1 className={styles.title}>Overview</h1>
-          <p className={styles.subtitle}>{datasetSubtitle}</p>
+        <div>
+          <h1 className={styles.title}>{trend ? 'Procurement overview' : 'Overview'}</h1>
+          <p className={styles.subtitle}>{trend
+            ? 'Procure-to-pay case outcomes, cycle time, and queue waits.'
+            : 'Monitor process performance and investigate where cases slow down.'}
+          </p>
         </div>
-
         <div className={styles.headerActions}>
-          <StatusLabel
-            label={headerStatus.label}
-            tone={headerStatus.tone}
-            size="md"
-          />
-          {state.status === 'ready' ? (
-            <Link href={importHref} className={actionStyles.actionSecondary}>
-              Import workbook
-            </Link>
-          ) : null}
+          <StatusLabel label={headerStatus.label} tone={headerStatus.tone} size="md" />
+          {ready && (
+            <Link href={importHref} className={actionStyles.actionPrimary}>Import workbook</Link>
+          )}
         </div>
       </header>
 
-      {state.status === 'empty' ? (
+      {state.status === 'empty' && (
         <div className={styles.emptyStage}>
           <ActionPanel
             tone="hero"
-            eyebrow="Workspace Onboarding"
+            className={styles.emptyPanel}
             title={state.title ?? 'No dataset imported yet'}
-            description={
-              state.description ??
-              'Import an .xlsx event log workbook to unlock cycle-time trends, bottleneck diagnostics, top process variants, and SOP compliance findings.'
-            }
-            status={<StatusLabel label="Awaiting import" tone="neutral" />}
+            description={state.description ?? 'Import an .xlsx event log to see cycle times, bottlenecks, and case outcomes.'}
             alignActions="center"
             primaryAction={{ label: 'Import workbook', href: importHref }}
-          />
-
-          <ol className={styles.onboardingGrid}>
-            <li className={`${styles.onboardingStep} ${styles.stepIce}`}>
-              <span className={styles.onboardingNum}>Step 01</span>
-              <strong className={styles.onboardingTitle}>Select workbook</strong>
-              <p className={styles.onboardingCopy}>
-                Choose Procurement or Operations and attach a single .xlsx
-                spreadsheet.
-              </p>
-            </li>
-            <li className={`${styles.onboardingStep} ${styles.stepMint}`}>
-              <span className={styles.onboardingNum}>Step 02</span>
-              <strong className={styles.onboardingTitle}>Validate sheets</strong>
-              <p className={styles.onboardingCopy}>
-                Inspect sheet, row, and column diagnostics before dataset
-                preparation.
-              </p>
-            </li>
-            <li className={`${styles.onboardingStep} ${styles.stepLavender}`}>
-              <span className={styles.onboardingNum}>Step 03</span>
-              <strong className={styles.onboardingTitle}>Explore results</strong>
-              <p className={styles.onboardingCopy}>
-                Select the prepared dataset in the header to inspect cases,
-                paths, and benchmarks.
-              </p>
-            </li>
-          </ol>
+          >
+            <span className={styles.emptyIcon}><NavIcon name="imports" /></span>
+          </ActionPanel>
         </div>
-      ) : null}
+      )}
 
-      {state.status === 'loading' ? (
-        <LoadingState
-          variant="panel"
-          label={state.label ?? 'Loading overview metrics…'}
-          description={
-            state.description ??
-            'Preparing case totals, compliance gaps, bottleneck, and top variants.'
-          }
-          rows={4}
-        />
-      ) : null}
+      {state.status === 'loading' && (
+        <LoadingState variant="panel" label={state.label ?? 'Loading overview metrics…'}
+          description={state.description} rows={4} />
+      )}
 
-      {state.status === 'error' ? (
-        <ErrorState
-          title={state.title ?? 'Unable to load overview'}
-          message={state.message}
-          code={state.code}
-          details={state.details}
-          onRetry={state.onRetry}
-          action={{ label: 'Import workbook', href: importHref }}
-        />
-      ) : null}
+      {state.status === 'error' && (
+        <ErrorState title={state.title ?? 'Unable to load overview'} message={state.message}
+          code={state.code} details={state.details} onRetry={state.onRetry}
+          action={{ label: 'Import workbook', href: importHref }} />
+      )}
 
-      {state.status === 'ready' ? (
-        <PopulatedOverview data={state.data} />
-      ) : null}
+      {ready && <PopulatedOverview data={state.data} />}
     </div>
   );
 }

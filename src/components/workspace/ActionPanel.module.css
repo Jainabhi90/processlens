@@ -17,17 +17,15 @@
   border-top-color: var(--pl-border-strong, #cdd6e4);
 }
 
-/* Bold primary hero panel inspired by Shot 2's dark My Card anchor */
 .toneHero {
-  background: linear-gradient(145deg, #0b1026 0%, #131c3d 100%);
-  border: 1px solid #1e2a50;
-  border-top: 1px solid #2b3a6a;
+  background-color: var(--pl-hero-bg);
+  border: 1px solid var(--pl-hero-bg);
   color: #ffffff;
-  box-shadow: var(--pl-shadow-hero, 0 14px 32px rgba(11, 16, 38, 0.16));
+  box-shadow: var(--pl-shadow-hero);
 }
 
 .toneHero .eyebrow {
-  color: #93c5fd;
+  color: var(--pl-pastel-mint, #def0e5);
 }
 
 .toneHero .title {
@@ -35,7 +33,7 @@
 }
 
 .toneHero .description {
-  color: var(--pl-hero-muted, #cbd5e1);
+  color: var(--pl-hero-muted, #c8d3e8);
 }
 
 .interactive:focus-within {
@@ -69,7 +67,7 @@
 
 .title {
   margin: 0;
-  font-size: 1.1875rem;
+  font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: -0.015em;
   color: var(--pl-ink, #0f172a);
