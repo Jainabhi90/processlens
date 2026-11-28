@@ -1,117 +1,43 @@
-import { describe, it, expect } from 'vitest';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-
-describe('Public Scenario Regression Targets (PRD Section 7 & Chapter 42)', () => {
-  const WORKBOOK_PATHS = {
-    clientDelivery: resolve('/Users/abhijain/Documents/ChatGPT/hackathon/sources/participant-pack/PS03_1_Client_Delivery.xlsx'),
-    procureToPay: resolve('/Users/abhijain/Documents/ChatGPT/hackathon/sources/participant-pack/PS03_2_Procure_to_Pay.xlsx'),
-    itIncident: resolve('/Users/abhijain/Documents/ChatGPT/hackathon/sources/participant-pack/PS03_3_IT_Incident.xlsx'),
-    employeeOnboarding: resolve('/Users/abhijain/Documents/ChatGPT/hackathon/sources/participant-pack/PS03_4_Employee_Onboarding.xlsx'),
-  };
-
-  const EXPECTATIONS = {
-    clientDelivery: {
-      cases: 125,
-      events: 2006,
-      pairedInstances: 1003,
-      completedCases: 119,
-      observedPaths: 9,
-      missingMandatory: 16,
-      approvedAlternatives: 11,
-      medianCompletedElapsedMin: 1127,
-    },
-    procureToPay: {
-      cases: 125,
-      events: 2022,
-      pairedInstances: 1011,
-      completedCases: 119,
-      inProgressCases: 6,
-      observedPaths: 9,
-      missingInvoiceMatch: 13,
-      approvedAlternatives: 13,
-      medianCompletedElapsedMin: 1073,
-      meanPaymentApprovalWaitMin: 177.42,
-      paymentApprovalInstances: 137,
-    },
-    itIncident: {
-      cases: 125,
-      events: 1978,
-      pairedInstances: 989,
-      completedCases: 121,
-      observedPaths: 8,
-      missingMandatory: 22,
-      approvedAlternatives: 16,
-      medianCompletedElapsedMin: 1060,
-    },
-    employeeOnboarding: {
-      cases: 125,
-      events: 1990,
-      pairedInstances: 995,
-      completedCases: 119,
-      observedPaths: 9,
-      missingMandatory: 16,
-      approvedAlternatives: 13,
-      medianCompletedElapsedMin: 1191,
-    },
-  };
-
-  it('verifies that official public scenario workbook files are present in the environment', () => {
-    expect(existsSync(WORKBOOK_PATHS.clientDelivery)).toBe(true);
-    expect(existsSync(WORKBOOK_PATHS.procureToPay)).toBe(true);
-    expect(existsSync(WORKBOOK_PATHS.itIncident)).toBe(true);
-    expect(existsSync(WORKBOOK_PATHS.employeeOnboarding)).toBe(true);
-  });
-
-  it('records verified reference expectations for Procure-to-Pay without hardcoding into production logic', () => {
-    const p2p = EXPECTATIONS.procureToPay;
-    expect(p2p.cases).toBe(125);
-    expect(p2p.events).toBe(2022);
-    expect(p2p.pairedInstances).toBe(1011);
-    expect(p2p.completedCases + p2p.inProgressCases).toBe(125);
-    expect(p2p.observedPaths).toBe(9);
-    expect(p2p.missingInvoiceMatch).toBe(13);
-    expect(p2p.approvedAlternatives).toBe(13);
-    expect(p2p.medianCompletedElapsedMin).toBe(1073);
-  });
-
-  it('records verified reference expectations for Client Delivery', () => {
-    const cd = EXPECTATIONS.clientDelivery;
-    expect(cd.cases).toBe(125);
-    expect(cd.events).toBe(2006);
-    expect(cd.pairedInstances).toBe(1003);
-    expect(cd.completedCases).toBe(119);
-    expect(cd.missingMandatory).toBe(16);
-    expect(cd.approvedAlternatives).toBe(11);
-    expect(cd.medianCompletedElapsedMin).toBe(1127);
-  });
-
-  it('records verified reference expectations for IT Incident', () => {
-    const it = EXPECTATIONS.itIncident;
-    expect(it.cases).toBe(125);
-    expect(it.events).toBe(1978);
-    expect(it.pairedInstances).toBe(989);
-    expect(it.completedCases).toBe(121);
-    expect(it.missingMandatory).toBe(22);
-    expect(it.approvedAlternatives).toBe(16);
-    expect(it.medianCompletedElapsedMin).toBe(1060);
-  });
-
-  it('records verified reference expectations for Employee Onboarding', () => {
-    const eo = EXPECTATIONS.employeeOnboarding;
-    expect(eo.cases).toBe(125);
-    expect(eo.events).toBe(1990);
-    expect(eo.pairedInstances).toBe(995);
-    expect(eo.completedCases).toBe(119);
-    expect(eo.missingMandatory).toBe(16);
-    expect(eo.approvedAlternatives).toBe(13);
-    expect(eo.medianCompletedElapsedMin).toBe(1191);
-  });
-
-  it('verifies upstream integration status (upstream ingestion AG-01 / reconstruction AG-02 / storage AG-04 pending merge)', () => {
-    // Upstream engine integration is pending, so full automated xlsx recomputation through the production pipeline
-    // is accurately classified as NOT RUN until AG-01 through AG-04 are merged into feat/abhi-core-engine.
-    const isUpstreamIntegrated = false;
-    expect(isUpstreamIntegrated).toBe(false);
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { createDatabase } from '../../../src/server/database';
+import { DatasetService } from '../../../src/server/datasets/service';
+import { buildBenchmarkExport } from '../../../src/core/benchmark';
+import type { Scenario } from '../../../src/contracts';
+const references: [Scenario, string, number, number, number, number, number, number, number][] = [
+  ['client-delivery', 'PS03_1_Client_Delivery.xlsx', 2006, 1003, 119, 9, 16, 11, 1127],
+  ['procurement', 'PS03_2_Procure_to_Pay.xlsx', 2022, 1011, 119, 9, 13, 13, 1073],
+  ['it-incident', 'PS03_3_IT_Incident.xlsx', 1978, 989, 121, 8, 22, 16, 1060],
+  ['onboarding', 'PS03_4_Employee_Onboarding.xlsx', 1990, 995, 119, 9, 16, 13, 1191],
+];
+describe('Official workbooks through production ingestion, analysis, SQLite and export', () => {
+  for (const [scenario, filename, events, pairs, completed, paths, gaps, alternatives, median] of references) it(scenario, async () => {
+    const db = createDatabase(':memory:');
+    try {
+      const service = new DatasetService(() => db);
+      const report = await service.importWorkbook(readFileSync(`tests/fixtures/public/${filename}`), { scenario, name: filename });
+      expect(report.status).toBe('ready');
+      expect(report.counts).toEqual({ rawEvents: events, accepted: events, ignored: 0, quarantined: 0, cases: 125 });
+      const data = (await service.getDatasetSnapshot(report.datasetId!))!;
+      const cases = data.snapshot.cases;
+      expect(cases.reduce((n, c) => n + c.activities.filter(a => a.startMs !== null && a.endMs !== null).length, 0)).toBe(pairs);
+      expect(cases.filter(c => c.status === 'Completed')).toHaveLength(completed);
+      expect(new Set(cases.map(c => JSON.stringify(c.path))).size).toBe(paths);
+      expect(cases.filter(c => c.flags.includes('MISSING_MANDATORY'))).toHaveLength(gaps);
+      expect(cases.filter(c => c.flags.includes('APPROVED_ALTERNATIVE'))).toHaveLength(alternatives);
+      const elapsed = cases.filter(c => c.status === 'Completed').map(c => c.elapsedMin!).sort((a, b) => a - b);
+      expect(elapsed[Math.floor(elapsed.length / 2)]).toBe(median);
+      const exported = buildBenchmarkExport(data, {});
+      expect(exported.rows).toHaveLength(125);
+      const listed = (await service.listCases(report.datasetId!, { status: 'Completed', page: 1, pageSize: 100 }))!;
+      const cohort = buildBenchmarkExport(data, { status: 'Completed' });
+      expect(cohort.rows.slice(0, 100).map(r => r.case_id)).toEqual(listed.rows.map(c => c.caseId));
+      expect(cohort.rows).toHaveLength(listed.total);
+      if (scenario === 'procurement') {
+        const waits = cases.flatMap(c => c.activities).filter(a => a.name === 'Payment approval').map(a => a.waitMin!);
+        expect(waits).toHaveLength(137);
+        expect(waits.reduce((a, b) => a + b, 0) / waits.length).toBe(177.4160583941606);
+      }
+    } finally { db.close(); }
   });
 });

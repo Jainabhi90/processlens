@@ -1,9 +1,9 @@
+import { makeSnapshot } from '../../helpers/snapshot';
 import { describe, it, expect } from 'vitest';
 import type { CaseInput, CaseResult, SOPStep } from '../../../src/contracts';
 import {
   buildBenchmarkExport,
   serializeBenchmarkCsv,
-  type DatasetSnapshotInput,
 } from '../../../src/core/benchmark';
 
 describe('Unseen Compatible Synthetic Scenario QA (Clinical Trial SOP)', () => {
@@ -167,13 +167,12 @@ describe('Unseen Compatible Synthetic Scenario QA (Clinical Trial SOP)', () => {
     },
   ];
 
-  const unseenSnapshot: DatasetSnapshotInput = {
+  const unseenSnapshot = makeSnapshot({
     metadata: {
       datasetId: 'dataset-unseen-clinical-trial',
       schemaVersion: '1',
       engineVersion: '0.2.0',
       inputHash: 'hash-unseen-999',
-      timingPolicy: 'P1:pair_step_instance;P2:wait_opened_at_and_prior_completion',
     },
     dataset: {
       datasetId: 'dataset-unseen-clinical-trial',
@@ -186,7 +185,7 @@ describe('Unseen Compatible Synthetic Scenario QA (Clinical Trial SOP)', () => {
       engineVersion: '0.2.0',
       cases: unseenCaseResults,
     },
-  };
+  });
 
   it('processes unseen synthetic scenario without code modifications', () => {
     const exp = buildBenchmarkExport(unseenSnapshot);

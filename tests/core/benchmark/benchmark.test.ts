@@ -1,10 +1,10 @@
+import { makeSnapshot } from '../../helpers/snapshot';
 import { describe, it, expect } from 'vitest';
 import {
   buildBenchmarkExport,
   serializeBenchmarkCsv,
   escapeCsvField,
   type BenchmarkRow,
-  type DatasetSnapshotInput,
 } from '../../../src/core/benchmark';
 import {
   handleDatasetExport,
@@ -12,13 +12,12 @@ import {
 } from '../../../src/server/export';
 
 describe('Benchmark Result Engine & Safe Export', () => {
-  const sampleSnapshot: DatasetSnapshotInput = {
+  const sampleSnapshot = makeSnapshot({
     metadata: {
       datasetId: 'dataset-procurement-01',
       schemaVersion: '1',
       engineVersion: '0.2.0',
       inputHash: 'hash-abc-123',
-      timingPolicy: 'P1:pair_step_instance;P2:wait_opened_at_and_prior_completion',
     },
     dataset: {
       datasetId: 'dataset-procurement-01',
@@ -114,7 +113,7 @@ describe('Benchmark Result Engine & Safe Export', () => {
         },
       ],
     },
-  };
+  });
 
   describe('1. Transformation & Determinism', () => {
     it('sorts cases deterministically by case ID regardless of input order', () => {
@@ -139,7 +138,7 @@ describe('Benchmark Result Engine & Safe Export', () => {
     });
 
     it('preserves measured zero as number 0, not null', () => {
-      const zeroSnapshot: DatasetSnapshotInput = {
+      const zeroSnapshot = makeSnapshot({
         metadata: { datasetId: 'ds-zero' },
         snapshot: {
           cases: [
@@ -164,7 +163,7 @@ describe('Benchmark Result Engine & Safe Export', () => {
             },
           ],
         },
-      };
+      });
       const exp = buildBenchmarkExport(zeroSnapshot);
       expect(exp.rows[0].elapsed_min).toBe(0);
       expect(exp.rows[0].longest_wait_min).toBe(0);
@@ -232,10 +231,10 @@ describe('Benchmark Result Engine & Safe Export', () => {
       expect(escapeCsvField('\n=cmd')).toBe('"\'\n=cmd"');
     });
 
-    it('preserves legitimate numeric strings starting with + or -', () => {
-      expect(escapeCsvField('-123')).toBe('-123');
-      expect(escapeCsvField('+45.67')).toBe('+45.67');
-      expect(escapeCsvField('-0.005')).toBe('-0.005');
+    it('neutralizes numeric-looking identifiers while preserving actual numbers', () => {
+      expect(escapeCsvField('-123')).toBe("'-123");
+      expect(escapeCsvField('+45.67')).toBe("'+45.67");
+      expect(escapeCsvField('-0.005')).toBe("'-0.005");
     });
 
     it('neutralizes non-numeric strings starting with + or -', () => {
@@ -271,10 +270,10 @@ describe('Benchmark Result Engine & Safe Export', () => {
     });
 
     it('handles empty export gracefully with header only', () => {
-      const emptySnapshot: DatasetSnapshotInput = {
+      const emptySnapshot = makeSnapshot({
         metadata: { datasetId: 'empty-ds' },
         snapshot: { cases: [] },
-      };
+      });
       const exp = buildBenchmarkExport(emptySnapshot);
       const csv = serializeBenchmarkCsv(exp);
       const lines = csv.split('\r\n').filter((l) => l.length > 0);
@@ -407,7 +406,7 @@ describe('Benchmark Result Engine & Safe Export', () => {
     });
 
     it('enforces dataset isolation: never exposes another dataset records', async () => {
-      const otherSnapshot: DatasetSnapshotInput = {
+      const otherSnapshot = makeSnapshot({
         metadata: { datasetId: 'dataset-other' },
         snapshot: {
           cases: [
@@ -427,7 +426,7 @@ describe('Benchmark Result Engine & Safe Export', () => {
             },
           ],
         },
-      };
+      });
 
       const multiService: ExportDatasetService = {
         async getDatasetSnapshot(id: string) {

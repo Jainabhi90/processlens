@@ -1,4 +1,4 @@
-import type { BenchmarkExport, BenchmarkRow, BuildBenchmarkExport, SerializeBenchmarkCsv, DeepReadonly } from '../../contracts';
+import type { BenchmarkExport, BenchmarkRow, SerializeBenchmarkCsv, DeepReadonly, DatasetSnapshot, CohortFilter } from '../../contracts';
 import { matchesCaseFilter, selectCaseCohort } from '../../contracts/filters';
 export type { BenchmarkExport, BenchmarkRow, DeepReadonly, CohortFilter, DatasetSnapshot as DatasetSnapshotInput } from '../../contracts';
 export const matchesCohortFilter = matchesCaseFilter;
@@ -19,7 +19,7 @@ const BENCHMARK_CSV_HEADERS: readonly string[] = [
   'data_quality',
 ] as const;
 
-export const buildBenchmarkExport: BuildBenchmarkExport = (input, filter = {}) => {
+export function buildBenchmarkExport(input: DeepReadonly<DatasetSnapshot>, filter: Readonly<CohortFilter> = {}): BenchmarkExport {
   const { datasetId, schemaVersion, engineVersion, inputHash } = input.metadata;
   if (datasetId !== input.dataset.datasetId || datasetId !== input.snapshot.datasetId || inputHash !== input.dataset.inputHash || inputHash !== input.snapshot.inputHash || engineVersion !== input.snapshot.engineVersion) throw new Error('Inconsistent snapshot identity.');
   const rows: BenchmarkRow[] = selectCaseCohort(input.snapshot.cases, input.dataset.cases, filter).map(c => ({

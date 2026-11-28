@@ -1,56 +1,12 @@
-import { z } from 'zod';
+import { exportQuerySchema } from '../../contracts';
+import type { DatasetService } from '../../contracts';
+import { datasetService } from '../datasets/service';
 import type { DatasetSnapshotInput } from '../../core/benchmark';
 import { buildBenchmarkExport, serializeBenchmarkCsv } from '../../core/benchmark';
 import { failure } from '../http';
 
-export const exportQuerySchema = z.object({
-  format: z.enum(['csv', 'json']).default('json'),
-  status: z.string().min(1).max(200).optional(),
-  priority: z.string().min(1).max(200).optional(),
-  complexity: z.string().min(1).max(200).optional(),
-  site: z.string().min(1).max(200).optional(),
-  channel: z.string().min(1).max(200).optional(),
-  variant: z.string().min(1).max(4096).optional(),
-  q: z.string().min(1).max(200).optional(),
-}).strict();
-
-export type ExportQueryParams = z.infer<typeof exportQuerySchema>;
-
-export interface ExportDatasetService {
-  getDatasetSnapshot(datasetId: string): Promise<DatasetSnapshotInput | null>;
-}
-
-// Module-level dataset service holder (pluggable for tests & integration)
-let registeredDatasetService: ExportDatasetService | null = null;
-
-export function registerExportDatasetService(service: ExportDatasetService | null): void {
-  registeredDatasetService = service;
-}
-
-/**
- * Resolve active DatasetService from registration or AG-04 module.
- */
-export async function resolveDatasetService(): Promise<ExportDatasetService | null> {
-  if (registeredDatasetService) {
-    return registeredDatasetService;
-  }
-
-  try {
-    const mod = await import('@/server/datasets');
-    if (
-      mod &&
-      'datasetService' in mod &&
-      mod.datasetService &&
-      typeof (mod.datasetService as { getDatasetSnapshot?: unknown }).getDatasetSnapshot === 'function'
-    ) {
-      return mod.datasetService as ExportDatasetService;
-    }
-  } catch {
-    // Upstream dataset service not ready yet
-  }
-
-  return null;
-}
+export { exportQuerySchema } from '../../contracts';
+export type ExportDatasetService = Pick<DatasetService, 'getDatasetSnapshot'>;
 
 /**
  * Handle dataset export request with validated parameters and safe responses.
@@ -70,7 +26,11 @@ export async function handleDatasetExport(
   }
 
   // Check for rejected pagination parameters
-  const rawParams = Object.fromEntries(url.searchParams.entries());
+  const rawParams: Record<string, string> = {};
+  for (const [key, value] of url.searchParams) {
+    if (key in rawParams) return failure(400, 'INVALID_QUERY_PARAMETERS', 'Repeated query parameters are not supported.');
+    rawParams[key] = value;
+  }
   if ('page' in rawParams || 'pageSize' in rawParams || 'limit' in rawParams || 'offset' in rawParams) {
     return failure(
       400,
@@ -92,15 +52,7 @@ export async function handleDatasetExport(
 
   const { format, ...cohortFilter } = parseResult.data;
 
-  // Resolve dataset service
-  const service = injectedService ?? (await resolveDatasetService());
-  if (!service) {
-    return failure(
-      501,
-      'SERVICE_UNAVAILABLE',
-      'Dataset service from AG-04 is under development and not yet available.'
-    );
-  }
+  const service = injectedService ?? datasetService;
 
   let snapshot: DatasetSnapshotInput | null = null;
   try {

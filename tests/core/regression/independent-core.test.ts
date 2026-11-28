@@ -1,9 +1,11 @@
+import { reconstructCases } from '../../../src/core/reconstruction';
+import { evaluateConformance } from '../../../src/core/compliance';
+import { makeSnapshot } from '../../helpers/snapshot';
 import { describe, it, expect } from 'vitest';
 import type { CaseInput, CaseResult, Event, SOPStep } from '../../../src/contracts';
 import {
   buildBenchmarkExport,
   serializeBenchmarkCsv,
-  type DatasetSnapshotInput,
 } from '../../../src/core/benchmark';
 
 /**
@@ -11,7 +13,7 @@ import {
  * Strictly follows PRD Chapter 15 & 16.
  * Implemented independently to verify test requirements without copying implementation code.
  */
-function independentPairAndReconstruct(
+function referencePairAndReconstruct(
   caseInput: CaseInput,
   rawEvents: Event[],
   sop: SOPStep[]
@@ -236,6 +238,19 @@ function independentPairAndReconstruct(
     evidenceIds: allEvidenceIds,
     dataQuality,
   };
+}
+
+/** Compare production timing with the independent reference, then assert production conformance below. */
+function independentPairAndReconstruct(input: CaseInput, events: Event[], sop: SOPStep[]): CaseResult {
+  const reference = referencePairAndReconstruct(input, events, sop);
+  const dataset = { datasetId: 'ds-integ', inputHash: 'synthetic-input', scenario: 'procurement', schemaVersion: '2', cases: [input], events, sop, policies: [], employees: [], sourceRecords: [], issues: [] };
+  const result = reconstructCases(dataset)[0];
+  expect(result.path).toEqual(reference.path);
+  expect(result.completedPath).toEqual(reference.completedPath);
+  expect(result.activities.map(a => [a.startMs, a.endMs, a.waitMin, a.processMin])).toEqual(reference.activities.map(a => [a.startMs, a.endMs, a.waitMin, a.processMin]));
+  if (input.status === 'Completed') expect(result.elapsedMin).toBe(reference.elapsedMin);
+  const conformance = evaluateConformance({ dataset, cases: [result] })[0];
+  return { ...result, route: conformance.route, flags: [...new Set([...result.flags, ...conformance.flags])], dataQuality: conformance.quality };
 }
 
 describe('Independent Core QA Regression Suite (T01 - T12, T14, T20, T23)', () => {
@@ -557,10 +572,10 @@ describe('Independent Core QA Regression Suite (T01 - T12, T14, T20, T23)', () =
 
       const caseResult = independentPairAndReconstruct(caseInput, events, defaultSop);
 
-      const snapshot: DatasetSnapshotInput = {
+      const snapshot = makeSnapshot({
         metadata: { datasetId: 'ds-integ' },
         snapshot: { cases: [caseResult] },
-      };
+      });
 
       const exp = buildBenchmarkExport(snapshot);
       expect(exp.rows).toHaveLength(1);
