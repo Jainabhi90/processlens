@@ -304,6 +304,9 @@ describe('W4 case query, API helpers, and extended CaseDetail rendering', () => 
       }),
     );
     expect(listHtml).toContain('Search Case ID');
+    expect(listHtml).toContain('Complexity');
+    expect(listHtml).toContain('Channel');
+    expect(listHtml).toContain('Variant (JSON path)');
     expect(listHtml).toContain('Page 1 of 2');
     expect(listHtml).toContain('30 total');
 

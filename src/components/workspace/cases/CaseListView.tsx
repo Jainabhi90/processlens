@@ -144,6 +144,22 @@ export function CaseListView({
           </div>
 
           <div className={styles.filterField}>
+            <label htmlFor="case-filter-complexity" className={styles.filterLabel}>
+              Complexity
+            </label>
+            <input
+              id="case-filter-complexity"
+              type="text"
+              className={styles.filterInput}
+              placeholder="e.g. Low"
+              value={controls.query.complexity ?? ''}
+              onChange={(e) =>
+                controls.onQueryChange({ complexity: e.target.value || undefined })
+              }
+            />
+          </div>
+
+          <div className={styles.filterField}>
             <label htmlFor="case-filter-site" className={styles.filterLabel}>
               Site
             </label>
@@ -155,6 +171,38 @@ export function CaseListView({
               value={controls.query.site ?? ''}
               onChange={(e) =>
                 controls.onQueryChange({ site: e.target.value || undefined })
+              }
+            />
+          </div>
+
+          <div className={styles.filterField}>
+            <label htmlFor="case-filter-channel" className={styles.filterLabel}>
+              Channel
+            </label>
+            <input
+              id="case-filter-channel"
+              type="text"
+              className={styles.filterInput}
+              placeholder="e.g. Web"
+              value={controls.query.channel ?? ''}
+              onChange={(e) =>
+                controls.onQueryChange({ channel: e.target.value || undefined })
+              }
+            />
+          </div>
+
+          <div className={styles.filterField}>
+            <label htmlFor="case-filter-variant" className={styles.filterLabel}>
+              Variant (JSON path)
+            </label>
+            <input
+              id="case-filter-variant"
+              type="text"
+              className={styles.filterInput}
+              placeholder='e.g. ["Intake Review"]'
+              value={controls.query.variant ?? ''}
+              onChange={(e) =>
+                controls.onQueryChange({ variant: e.target.value || undefined })
               }
             />
           </div>

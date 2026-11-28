@@ -154,7 +154,9 @@ function PopulatedOverview({ data }: { data: OverviewMetricsData }) {
     <div className={styles.populatedStack}>
       <section className={styles.hero} aria-labelledby={headingId}>
         <div className={styles.heroContent}>
-          <h2 id={headingId}>Procurement summary</h2>
+          <h2 id={headingId}>
+            {periods ? 'Procurement summary' : 'Dataset summary'}
+          </h2>
           <p className={styles.heroMetric}>{formatOverviewCount(data.totalCases)}</p>
           <p className={styles.heroLabel}>Total Cases</p>
         </div>
@@ -172,10 +174,12 @@ function PopulatedOverview({ data }: { data: OverviewMetricsData }) {
       <section aria-label="Case metrics" className={styles.kpiGrid}>
         <KpiCard label="Completed Cases" value={formatOverviewCount(data.completedCases)}
           subtitle={periods ? 'Completed in the workbook' : 'Terminal completion'} surface="mint"
-          sparkline={periods?.map((period) => period.completedCases)} />
+          sparkline={periods?.map((period) => period.completedCases)}
+          footer={!periods ? <Link href="/cases?status=Completed">View completed cases</Link> : undefined} />
         <KpiCard label="Incomplete Cases" value={formatOverviewCount(data.incompleteCases)}
           subtitle={periods ? "Open at the end of the sample" : "Open or in progress"} surface="peach"
-          sparkline={periods?.map((period) => period.incompleteCases)} />
+          sparkline={periods?.map((period) => period.incompleteCases)}
+          footer={!periods ? <Link href="/cases?status=In%20progress">View incomplete cases</Link> : undefined} />
         <KpiCard label={periods ? 'Median cycle time' : 'Median Elapsed Time (min)'}
           value={periods && durationInHours !== null ? `${formatOverviewNumber(durationInHours)} h` : formatOverviewNumber(data.medianElapsedMin)}
           subtitle={data.elapsedSubtitle ?? (periods ? 'Opening to completed payment' : 'Prepared duration')} surface="ice"

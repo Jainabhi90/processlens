@@ -1,8 +1,10 @@
 import type { DatasetMetadata } from '../../../contracts/handoff';
 import type { ProcessAnalyticsSummary } from '../../../intelligence/analytics';
+import type { DiscoverySummary } from '../../../intelligence/discovery';
 import type {
   OverviewBottleneckSummary,
   OverviewMetricsData,
+  OverviewVariantSummary,
 } from './types';
 
 export const OVERVIEW_UNKNOWN_LABEL = 'Unknown';
@@ -77,6 +79,7 @@ export function formatOverviewText(value: string | null | undefined): string {
 export function buildOverviewMetricsFromApi(
   metadata: DatasetMetadata,
   analytics: ProcessAnalyticsSummary,
+  discovery?: DiscoverySummary | null,
 ): OverviewMetricsData {
   const finalMedian = analytics.elapsed.finalElapsed.median;
   const observedMedian = analytics.elapsed.observedElapsed.median;
@@ -102,6 +105,17 @@ export function buildOverviewMetricsFromApi(
       detail: `${formatOverviewCount(item.sampleCount)} samples · mean wait`,
     }));
 
+  const topVariants: OverviewVariantSummary[] | null =
+    discovery && Array.isArray(discovery.variants)
+      ? discovery.variants.slice(0, 5).map((variant) => ({
+          id: variant.key,
+          label: variant.path.join(' → '),
+          steps: variant.path,
+          caseCount: variant.caseCount,
+          sharePct: variant.percentage,
+        }))
+      : null;
+
   const displayName = metadata.name.trim()
     ? metadata.name
     : metadata.datasetId;
@@ -116,7 +130,7 @@ export function buildOverviewMetricsFromApi(
     elapsedSubtitle,
     leadingBottleneck: bottlenecks[0] ?? null,
     bottlenecks,
-    topVariants: null,
+    topVariants,
   };
 }
 
@@ -168,7 +182,7 @@ export async function fetchOverviewData(
   signal?: AbortSignal,
 ): Promise<OverviewFetchResult> {
   const encodedId = encodeURIComponent(datasetId);
-  const [metaRes, analyticsRes] = await Promise.all([
+  const [metaRes, analyticsRes, processRes] = await Promise.all([
     fetchImpl(`/api/v1/datasets/${encodedId}`, {
       method: 'GET',
       cache: 'no-store',
@@ -179,11 +193,24 @@ export async function fetchOverviewData(
       cache: 'no-store',
       signal,
     }),
+    fetchImpl(`/api/v1/datasets/${encodedId}/process`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal,
+    }).catch((err: unknown) => {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw err;
+      }
+      return null;
+    }),
   ]);
 
-  const [metaBody, analyticsBody] = await Promise.all([
+  const [metaBody, analyticsBody, processBody] = await Promise.all([
     metaRes.json().catch(() => null),
     analyticsRes.json().catch(() => null),
+    processRes && processRes.ok
+      ? processRes.json().catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   if (!metaRes.ok) {
@@ -207,6 +234,10 @@ export async function fetchOverviewData(
     analyticsBody && typeof analyticsBody === 'object'
       ? (analyticsBody as { data?: ProcessAnalyticsSummary }).data
       : undefined;
+  const discovery =
+    processBody && typeof processBody === 'object'
+      ? ((processBody as { data?: DiscoverySummary }).data ?? null)
+      : null;
 
   if (!metadata || !analytics) {
     return {
@@ -218,6 +249,6 @@ export async function fetchOverviewData(
 
   return {
     ok: true,
-    data: buildOverviewMetricsFromApi(metadata, analytics),
+    data: buildOverviewMetricsFromApi(metadata, analytics, discovery),
   };
 }

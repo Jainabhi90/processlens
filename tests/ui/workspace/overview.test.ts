@@ -224,15 +224,37 @@ function makeAnalytics(
 }
 
 describe('buildOverviewMetricsFromApi and fetchOverviewData', () => {
-  it('maps canonical metadata and analytics while marking missing mandatoryGaps and topVariants Unknown', () => {
-    const data = buildOverviewMetricsFromApi(makeMetadata(), makeAnalytics());
+  it('maps canonical metadata, analytics, and process variants while marking missing mandatoryGaps Unknown', () => {
+    const data = buildOverviewMetricsFromApi(makeMetadata(), makeAnalytics(), {
+      variants: [
+        {
+          key: 'v1',
+          path: ['Intake', 'Approval'],
+          caseCount: 4,
+          percentage: 80,
+          completedCaseCount: 3,
+          caseIds: ['C1', 'C2', 'C3', 'C4'],
+        },
+      ],
+      graph: { nodes: [], edges: [], totalCases: 5, totalTransitions: 1 },
+      totalCases: 5,
+      sopSteps: [],
+    });
 
     expect(data.datasetLabel).toBe('Alpha Workbook (procurement)');
     expect(data.totalCases).toBe(5);
     expect(data.completedCases).toBe(3);
     expect(data.incompleteCases).toBe(2);
     expect(data.mandatoryGaps).toBeNull();
-    expect(data.topVariants).toBeNull();
+    expect(data.topVariants).toEqual([
+      {
+        id: 'v1',
+        label: 'Intake → Approval',
+        steps: ['Intake', 'Approval'],
+        caseCount: 4,
+        sharePct: 80,
+      },
+    ]);
     expect(data.medianElapsedMin).toBe(45);
     expect(data.elapsedSubtitle).toContain('Final (completed)');
     expect(data.elapsedSubtitle).toContain('Observed: 20 min');
@@ -245,6 +267,10 @@ describe('buildOverviewMetricsFromApi and fetchOverviewData', () => {
     const html = renderOverview({ state: { status: 'ready', data } });
     expect(html).toContain('Approval');
     expect(html).toContain('18.5 min');
+    expect(html).toContain('Intake → Approval');
+    expect(html).toContain('80%');
+    expect(html).toContain('href="/cases?status=Completed"');
+    expect(html).toContain('href="/cases?status=In%20progress"');
     expect(html).toContain('Unknown');
   });
 
@@ -280,6 +306,20 @@ describe('buildOverviewMetricsFromApi and fetchOverviewData', () => {
           json: async () => ({ data: makeAnalytics() }),
         };
       }
+      if (url.endsWith('/process')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              variants: [],
+              graph: { nodes: [], edges: [], totalCases: 5, totalTransitions: 0 },
+              totalCases: 5,
+              sopSteps: [],
+            },
+          }),
+        };
+      }
       return {
         ok: true,
         status: 200,
@@ -293,7 +333,7 @@ describe('buildOverviewMetricsFromApi and fetchOverviewData', () => {
       controller.signal,
     );
     expect(okResult.ok).toBe(true);
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
 
     const failFetch = vi.fn().mockResolvedValue({
       ok: false,
