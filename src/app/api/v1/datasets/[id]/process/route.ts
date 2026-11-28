@@ -11,17 +11,13 @@ export function GET(_request: NextRequest, context: { params: Promise<{ id: stri
       const data = await defaultDatasetService.getDatasetSnapshot(id);
       if (!data) return failure(404, 'NOT_FOUND', `Dataset '${id}' not found.`);
       const { dataset, snapshot, metadata } = data;
-      return ok(
-        analyzeProcess(
-          structuredClone(snapshot.cases) as CaseResult[],
-          structuredClone(dataset.sop) as SOPStep[]
-        ),
-        {
+      const cases = structuredClone(snapshot.cases) as CaseResult[];
+      const sop = structuredClone(dataset.sop) as SOPStep[];
+      return ok(analyzeProcess(cases, sop), {
         datasetId: metadata.datasetId,
         schemaVersion: metadata.schemaVersion,
         engineVersion: metadata.engineVersion,
-        }
-      );
+      });
     } catch {
       return failure(500, 'INTERNAL_ERROR', 'Failed to retrieve process discovery data.');
     }

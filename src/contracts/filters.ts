@@ -1,6 +1,9 @@
 import type { CaseInput, CaseResult } from "./index";
 import type { CohortFilter, DeepReadonly } from "./handoff";
 
+export const CANONICAL_SCHEMA_VERSION = "2";
+export const CANONICAL_ENGINE_VERSION = "0.2.0";
+
 /** All callers validate their request with the shared filter schemas first. */
 export function matchesCaseFilter(
   result: DeepReadonly<CaseResult>,

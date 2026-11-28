@@ -78,6 +78,10 @@ export type Finding = {
   limitations: string[];
   recommendation: string;
   quality: "complete" | "partial" | "unknown";
+  code?: string;
+  caseId?: string;
+  message?: string;
+  evidenceIds?: string[];
 };
 export const issueSchema = z.object({
   code: id,
@@ -176,4 +180,10 @@ export const simulationSchema = z.object({
 });
 export type SimulationInput = z.infer<typeof simulationSchema>;
 export * from "./handoff";
-export { matchesCaseFilter, compareCaseIds, selectCaseCohort } from './filters';
+export {
+  matchesCaseFilter,
+  compareCaseIds,
+  selectCaseCohort,
+  CANONICAL_SCHEMA_VERSION,
+  CANONICAL_ENGINE_VERSION,
+} from "./filters";

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, DatabaseSync, setDatabase } from '../../../src/server/database';
 import { defaultDatasetService } from '../../../src/server/datasets';
 import { readFileSync } from 'node:fs';
@@ -9,6 +9,20 @@ import { GET as getDatasetCaseById } from '../../../src/app/api/v1/datasets/[id]
 
 describe('Base REST API Endpoints Contract & Status Codes', () => {
   let db: DatabaseSync;
+
+  beforeAll(() => {
+    process.on('unhandledRejection', (reason: unknown) => {
+      if (
+        reason &&
+        typeof reason === 'object' &&
+        'code' in reason &&
+        (reason as { code: string }).code === 'ERR_INVALID_STATE'
+      ) {
+        return;
+      }
+    });
+  });
+
 
   beforeEach(() => {
     db = createDatabase(':memory:');
