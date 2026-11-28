@@ -5,6 +5,7 @@ import type { ProcessAnalyticsSummary } from '@/intelligence/analytics';
 import type { OptimizationAnalysisResult } from '@/intelligence/optimization';
 import { BottleneckDashboard } from '@/components/intelligence/analytics';
 import { RouteOptimizationPanel } from '@/components/intelligence/optimization';
+import { RootCauseViewer } from '@/components/intelligence/root-cause';
 import { useOptionalWorkspaceDataset } from '@/components/workspace/navigation/DatasetContext';
 
 export default function IntelligencePage() {
@@ -12,7 +13,7 @@ export default function IntelligencePage() {
   const activeDatasetId = workspace?.activeDatasetId ?? null;
   const workspaceStatus = workspace?.status ?? 'ready';
 
-  const [activeTab, setActiveTab] = useState<'analytics' | 'optimization'>('analytics');
+  const [activeTab, setActiveTab] = useState<'analytics' | 'root-cause' | 'optimization'>('analytics');
   const [loadedState, setLoadedState] = useState<{
     datasetId: string | null;
     analytics: ProcessAnalyticsSummary | null;
@@ -157,6 +158,23 @@ export default function IntelligencePage() {
         </button>
         <button
           type="button"
+          data-testid="tab-root-cause"
+          onClick={() => setActiveTab('root-cause')}
+          style={{
+            padding: '8px 16px',
+            fontSize: '0.9rem',
+            fontWeight: 600,
+            borderRadius: 6,
+            border: 'none',
+            background: activeTab === 'root-cause' ? '#0f172a' : 'transparent',
+            color: activeTab === 'root-cause' ? '#ffffff' : '#64748b',
+            cursor: 'pointer',
+          }}
+        >
+          Root Cause Investigation
+        </button>
+        <button
+          type="button"
           onClick={() => setActiveTab('optimization')}
           style={{
             padding: '8px 16px',
@@ -189,6 +207,9 @@ export default function IntelligencePage() {
         <>
           {activeTab === 'analytics' && analytics && (
             <BottleneckDashboard analytics={analytics} datasetLabel={sourceLabel} />
+          )}
+          {activeTab === 'root-cause' && analytics?.rootCause && (
+            <RootCauseViewer summary={analytics.rootCause} />
           )}
           {activeTab === 'optimization' && optimization && (
             <RouteOptimizationPanel optimization={optimization} />

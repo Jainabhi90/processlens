@@ -4,6 +4,8 @@ import {
   buildReplayTimeline,
   computeReplaySnapshotAtCursor,
   ReplayController,
+  buildCanonicalReplaySnapshot,
+  buildCanonicalReplayTimeline,
 } from '../../../src/intelligence/replay';
 
 function createEvent(
@@ -103,7 +105,7 @@ describe('AR-07: Historical Digital Twin and Replay Core', () => {
 
     expect(snap1).toEqual(snap2);
     expect(snap1.cursorMs).toBe(1600);
-    expect(snap1.cases['CASE-1'].state).toBe('completed');
+    expect(snap1.cases['CASE-1'].state).toBe('waiting');
     expect(snap1.cases['CASE-2'].state).toBe('unknown');
   });
 
@@ -144,7 +146,7 @@ describe('AR-07: Historical Digital Twin and Replay Core', () => {
     expect(t1300.cases['CASE-1'].currentActivity).toBe('Intake');
 
     const t1600 = computeReplaySnapshotAtCursor('test-ds', sampleEvents, sampleCases, 1600);
-    expect(t1600.cases['CASE-1'].state).toBe('completed');
+    expect(t1600.cases['CASE-1'].state).toBe('waiting');
     expect(t1600.cases['CASE-1'].completedActivities).toEqual(['Intake']);
 
     const t2000 = computeReplaySnapshotAtCursor('test-ds', sampleEvents, sampleCases, 2000);
@@ -276,5 +278,93 @@ describe('AR-07: Historical Digital Twin and Replay Core', () => {
 
     controller.destroy();
     expect(controller.getPlaybackStatus()).toBe('stopped');
+  });
+
+  it('11. a case waiting between completed steps is waiting, not completed without terminal evidence', () => {
+    const multiStepCase: CaseInput = {
+      caseId: 'CASE-MULTI',
+      openedAtMs: 1000,
+      status: 'In progress',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Web',
+      site: 'SiteA',
+    };
+    const multiStepEvents: Event[] = [
+      createEvent('ev-m1', 'CASE-MULTI', 'StepA', 'Start', 1100, 'si-1', 1),
+      createEvent('ev-m2', 'CASE-MULTI', 'StepA', 'Complete', 1500, 'si-1', 2),
+      createEvent('ev-m3', 'CASE-MULTI', 'Review', 'Start', 2000, 'si-2', 3),
+      createEvent('ev-m4', 'CASE-MULTI', 'Review', 'Complete', 2500, 'si-2', 4),
+    ];
+
+    // Cursor between StepA and Review: Case is waiting between steps
+    const snapWaiting = computeReplaySnapshotAtCursor('ds-1', multiStepEvents, [multiStepCase], 1800);
+    expect(snapWaiting.cases['CASE-MULTI'].state).toBe('waiting');
+    expect(snapWaiting.cases['CASE-MULTI'].currentActivity).toBe('StepA');
+    expect(snapWaiting.cases['CASE-MULTI'].completedActivities).toEqual(['StepA']);
+
+    // Cursor after terminal step (Review): Case is completed
+    const snapCompleted = computeReplaySnapshotAtCursor('ds-1', multiStepEvents, [multiStepCase], 2600);
+    expect(snapCompleted.cases['CASE-MULTI'].state).toBe('completed');
+    expect(snapCompleted.cases['CASE-MULTI'].completedActivities).toEqual(['StepA', 'Review']);
+  });
+
+  it('12. shuffled events produce identical snapshot and timeline', () => {
+    const shuffled = [...sampleEvents].sort(() => Math.random() - 0.5);
+    const snapOriginal = computeReplaySnapshotAtCursor('test-ds', sampleEvents, sampleCases, 1800);
+    const snapShuffled = computeReplaySnapshotAtCursor('test-ds', shuffled, sampleCases, 1800);
+
+    expect(snapShuffled).toEqual(snapOriginal);
+
+    const timelineOriginal = buildReplayTimeline(sampleEvents, sampleCases);
+    const timelineShuffled = buildReplayTimeline(shuffled, sampleCases);
+    expect(timelineShuffled).toEqual(timelineOriginal);
+  });
+
+  it('13. empty cohorts and empty events return valid replay objects without error', () => {
+    const snapEmpty = computeReplaySnapshotAtCursor('empty-ds', [], [], 1000);
+    expect(snapEmpty.totalEventsCount).toBe(0);
+    expect(snapEmpty.activeCasesCount).toBe(0);
+    expect(snapEmpty.cases).toEqual({});
+
+    const canonicalEmpty = buildCanonicalReplaySnapshot('empty-ds', [], [], 1000);
+    expect(canonicalEmpty.cases).toEqual([]);
+    expect(canonicalEmpty.counts.waiting).toBe(0);
+    expect(canonicalEmpty.counts.processing).toBe(0);
+
+    const timelineEmpty = buildCanonicalReplayTimeline('empty-ds', [], []);
+    expect(timelineEmpty.entries).toEqual([]);
+    expect(timelineEmpty.minMs).toBeNull();
+    expect(timelineEmpty.maxMs).toBeNull();
+  });
+
+  it('14. canonical replay snapshot conforms to ReplaySnapshot contract', () => {
+    const canonical = buildCanonicalReplaySnapshot('test-ds', sampleEvents, sampleCases, 1800);
+    expect(canonical.datasetId).toBe('test-ds');
+    expect(canonical.asOfMs).toBe(1800);
+    expect(canonical.cases.length).toBe(2);
+
+    const case1 = canonical.cases.find((c) => c.caseId === 'CASE-1');
+    expect(case1).toBeDefined();
+    expect(case1?.state).toBe('processing'); // Review Start is at 1800 -> processing
+    expect(case1?.activities).toContain('Intake');
+
+    const case2 = canonical.cases.find((c) => c.caseId === 'CASE-2');
+    expect(case2).toBeDefined();
+    expect(case2?.state).toBe('unknown'); // CASE-2 opens at 2000 > 1800 -> unknown
+
+    expect(canonical.counts.processing).toBe(1);
+    expect(canonical.counts.unknown).toBe(1);
+  });
+
+  it('15. canonical replay timeline conforms to ReplayTimeline contract', () => {
+    const timeline = buildCanonicalReplayTimeline('test-ds', sampleEvents, sampleCases);
+    expect(timeline.datasetId).toBe('test-ds');
+    expect(timeline.minMs).toBe(1000);
+    expect(timeline.maxMs).toBe(2500);
+    expect(timeline.entries.length).toBe(7); // 2 case_opened + 5 lifecycle_events
+    expect(timeline.entries[0].kind).toBe('opened');
+    expect(timeline.entries[0].caseId).toBe('CASE-1');
   });
 });
