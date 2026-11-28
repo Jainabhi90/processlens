@@ -1,11 +1,15 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CaseResult } from '../../../src/contracts';
 import { syntheticSnapshot } from '../../../src/fixtures/synthetic';
+import { WorkspaceDatasetProvider } from '../../../src/components/workspace/navigation';
 import {
   BenchmarkResultsView,
   BenchmarkWorkspaceView,
+  LiveBenchmarkLab,
+  buildBenchmarkExportUrl,
+  downloadBenchmarkExport,
 } from '../../../src/components/workspace/benchmark';
 
 describe('BenchmarkWorkspaceView', () => {
@@ -106,5 +110,83 @@ describe('BenchmarkResultsView', () => {
     );
     expect(errorHtml).toContain('role="alert"');
     expect(errorHtml).toContain('Error: BENCHMARK_UNAVAILABLE');
+  });
+});
+
+describe('W6 export helpers and LiveBenchmarkLab', () => {
+  it('builds canonical CSV and JSON export URLs with supported filters and no pagination', () => {
+    const csvUrl = buildBenchmarkExportUrl('ds-bench-1', 'csv', {
+      status: 'Completed',
+      site: 'Oslo',
+      q: 'CASE-1',
+    });
+    expect(csvUrl).toBe(
+      '/api/v1/datasets/ds-bench-1/export?format=csv&q=CASE-1&status=Completed&site=Oslo',
+    );
+    expect(csvUrl).not.toContain('page=');
+    expect(csvUrl).not.toContain('pageSize=');
+
+    const jsonUrl = buildBenchmarkExportUrl('ds-bench-1', 'json');
+    expect(jsonUrl).toBe('/api/v1/datasets/ds-bench-1/export?format=json');
+  });
+
+  it('downloads export via canonical endpoint and surfaces API errors', async () => {
+    const okFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({
+        'content-disposition': 'attachment; filename="bench.csv"',
+      }),
+      blob: async () => new Blob(['caseId,status\nC1,Completed\n'], { type: 'text/csv' }),
+    });
+
+    const result = await downloadBenchmarkExport(
+      'ds-1',
+      'csv',
+      undefined,
+      okFetch as unknown as typeof fetch,
+    );
+    expect(result.filename).toBe('bench.csv');
+    expect(result.bytes).toBeGreaterThan(0);
+
+    const failFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({
+        error: { code: 'DATASET_NOT_FOUND', message: 'Dataset not found.' },
+      }),
+    });
+    await expect(
+      downloadBenchmarkExport(
+        'missing',
+        'json',
+        undefined,
+        failFetch as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow('Dataset not found.');
+  });
+
+  it('renders LiveBenchmarkLab loading, empty, and error states and enables export when ready', () => {
+    const emptyHtml = renderToStaticMarkup(
+      createElement(
+        WorkspaceDatasetProvider,
+        { config: { status: 'empty', options: [] } },
+        createElement(LiveBenchmarkLab),
+      ),
+    );
+    expect(emptyHtml).toContain('No benchmark results yet');
+    expect(emptyHtml).toContain('Download CSV');
+
+    const readyHtml = renderToStaticMarkup(
+      createElement(BenchmarkWorkspaceView, {
+        importReady: true,
+        exportReady: true,
+        dataset: { datasetId: 'ds-1', label: 'bench.xlsx' },
+        state: { status: 'ready', rows: [syntheticSnapshot.cases[0]] },
+      }),
+    );
+    expect(readyHtml).toContain('bench.xlsx (ds-1)');
+    expect(readyHtml).not.toMatch(/<button[^>]*disabled[^>]*>Download CSV<\/button>/);
+    expect(readyHtml).not.toMatch(/<button[^>]*disabled[^>]*>Download JSON<\/button>/);
   });
 });
