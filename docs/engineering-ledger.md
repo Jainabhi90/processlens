@@ -1,5 +1,38 @@
 # Engineering ledger
 
+## Emergency takeover: 28 November 2026 IST
+
+This checkpoint supersedes the owner-waiting status below. The lead recovered unpublished corrections and implemented remaining Abhi-owned fixes with original owner ancestry preserved. No delegated agents, force pushes, main pushes or release tags.
+
+| Module | Reviewed correction head | Internal merge commit | Verification |
+| --- | --- | --- | --- |
+| AG-01 / PR #4 | `43b7359354f2ec79aa9923824623193e22ebea60` | `e686f0430c9c86a552d527eb8e2722fd9748cd8a` | Strict SAX/ZIP security, 57 tests, five retained negative probes, portable official fixtures, build and exact-head CI pass |
+| AG-02 / PR #5 | `ec4d8f432239d6e1bffa46e2e26d7b1e737132e3` | `bc4063ca7590c46351f624f5a152083e736554df` | Canonical interface, evidence boundaries, null timing and isolation; 79 synchronized tests and exact-head CI pass |
+| AG-03 / PR #6 | `618c0abf9aef731906f9f5b2fa49631503d52132` | `420d48f3934566d2486dccbec28f26d41f90c389` | Two remaining guard/verdict defects fixed; 118 tests, build and exact-head CI pass |
+| AG-04 / PR #7 | `3c4f3d57d58b2fb3cdbca3e27e2f7fcbf03d933a` | `fc1237d7c8cac9382633d3816525d22bd6d755d4` | 146 tests, build and exact-head CI pass; real production/Turbopack requests and production process restart verified |
+| AG-05 / PR #8 | Local takeover correction under verification | Pending | Canonical export, shared filters, safe numeric-looking strings and actual workbook regressions implemented; no CI acceptance claimed yet |
+
+Production pipeline is explicitly composed: ingestWorkbook -> validateDataset -> reconstructCases -> evaluateConformance -> merged immutable snapshot -> SQLite transaction. Missing handlers reject new imports. Full health reports, sourceRecords, dataset names and conformance persist. Schema migration preserves existing rows; historical snapshots remain immutable. Request streams are bounded before multipart parsing, including absent Content-Length.
+
+All four public workbooks were uploaded using actual multipart HTTP to next start. Independent results matched:
+
+| Scenario | Cases / events / pairs | Completed / paths | Mandatory gaps / approved alternatives | Median elapsed (minutes) | Local HTTP import-to-persistence |
+| --- | --- | --- | --- | --- | --- |
+| Client delivery | 125 / 2006 / 1003 | 119 / 9 | 16 / 11 | 1127 | 0.209 s |
+| Procurement | 125 / 2022 / 1011 | 119 / 9 | 13 / 13 | 1073 | 0.117 s |
+| IT incident | 125 / 1978 / 989 | 121 / 8 | 22 / 16 | 1060 | 0.122 s |
+| Onboarding | 125 / 1990 / 995 | 119 / 9 | 16 / 13 | 1191 | 0.137 s |
+
+Payment approval average wait is 177.4160583941606 minutes across 137 instances. These are measured local API times, not a deployment SLA. After stopping and restarting production, all four dataset identities, health and case counts were retained. Turbopack development also read the persisted dataset list, case list and isolated case evidence successfully. Evidence: output/takeover/production-http-imports.json and restart-persistence.json. Recovery patches and source inventories remain under output/takeover; original worktrees remain preserved.
+
+Arya fixture correction `f0a76def17f657a1ac314f85f5cd2da088323b23` was previously verified and merged in PR #3; Issue #2 is closed. The original foundation guard is unchanged. Latest-main merge-candidate verification will run after AG-05 integration.
+
+Main PR #1 still has no submitted independent review. Arya Issue #11 selected-dataset/service integration and Issue #14 unsafe optimization remain external gates; Goral Issue #13 and current product wiring require latest-main verification. The canonical service checkpoint has been published on Issue #11 and PR #7. Main integration and release remain blocked until independent review and all product gates pass.
+
+---
+
+## Superseded correction-round checkpoint
+
 ## Current correction round: 28 November 2026 IST
 
 **No core module has been merged. Foundation acceptance and release remain blocked.** This update supersedes the historical checkpoint below.

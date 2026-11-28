@@ -10,28 +10,28 @@ Persistent storage is located at `DATA_DIR` (`.data/processlens.sqlite`), with d
 
 ### `datasets`
 Stores normalized, immutable source datasets:
-- `id`: `TEXT PRIMARY KEY` — Unique dataset identifier (`ds_<timestamp>_<random>`).
+- `id`: `TEXT PRIMARY KEY` — Unique dataset identifier (`ds_<uuid>`).
 - `sha256`: `TEXT NOT NULL` — SHA-256 cryptographic digest of the raw source workbook.
 - `scenario`: `TEXT NOT NULL` — Scenario name (`procurement`, `client-delivery`, `it-incident`, `onboarding`).
 - `imported_at`: `INTEGER NOT NULL` — Epoch milliseconds when the dataset was successfully imported.
-- `schema_version`: `TEXT NOT NULL` — Contract schema version (`1`).
+- `schema_version`: `TEXT NOT NULL` — Contract schema version (`2`).
 - `input_json`: `TEXT NOT NULL` — Canonical immutable `NormalizedDataset` serialized as JSON.
-- `status`: `TEXT NOT NULL` — Import status (`ready`, `partial`, `invalid`).
+- `status`: `TEXT NOT NULL` — Import status (`ready`, `partial`, `rejected`).
 
 ### `snapshots`
 Stores derived engine analysis results independently:
 - `dataset_id`: `TEXT NOT NULL REFERENCES datasets(id) ON DELETE CASCADE`
-- `engine_version`: `TEXT NOT NULL` — Engine version producing this snapshot (`0.1.0`).
+- `engine_version`: `TEXT NOT NULL` — Engine version producing this snapshot (`0.2.0`).
 - `result_json`: `TEXT NOT NULL` — Computed `Snapshot` (canonical `CaseResult[]` and `Finding[]`).
 - `computed_at`: `INTEGER NOT NULL` — Epoch milliseconds of computation.
 - **Composite Primary Key**: `(dataset_id, engine_version)`.
 
 ### `imports`
 Tracks import attempts, validation issues, and failure reports:
-- `id`: `TEXT PRIMARY KEY` — Import tracking ID (`imp_<timestamp>_<random>`).
+- `id`: `TEXT PRIMARY KEY` — Import tracking ID (`imp_<uuid>`).
 - `dataset_id`: `TEXT REFERENCES datasets(id) ON DELETE CASCADE` — Nullable when upload is rejected before dataset creation.
 - `validation_json`: `TEXT NOT NULL` — Serialized `ImportIssue[]`.
-- `state`: `TEXT NOT NULL` — Import state (`ready`, `partial`, `invalid`).
+- `state`: `TEXT NOT NULL` — Import state (`ready`, `partial`, `rejected`).
 
 ### Indices
 - `idx_datasets_sha256` ON `datasets(sha256)`
@@ -61,3 +61,12 @@ All mutative operations execute within immediate transaction boundaries:
 - **Parameterized SQL**: All queries use parameterized statements (`stmt.run(...)`, `stmt.get(...)`, `stmt.all(...)`), eliminating SQL injection vulnerabilities.
 - **Sanitized Errors**: API responses never leak internal filesystem paths, stack traces, or database internals. Unexpected failures return a clean `500 INTERNAL_ERROR`.
 - **Upload Protection**: File uploads are strictly size-capped at `MAX_UPLOAD_MB` (default 10MB) before processing.
+
+
+## Canonical runtime correction
+
+The production service is exported as datasetService from src/server/datasets/service.ts and implements src/contracts/handoff.ts. getCase replaces the obsolete getCaseDetail API; metadata is obtained from getDatasetSnapshot(id).metadata. The database uses a direct node:sqlite import, verified under next start and Turbopack.
+
+Migrations add datasets.name, snapshots.conformance_json and imports.report_json after inspecting table_info. report_json stores the complete ImportResult with original counters. Legacy health without retained counters is explicitly labeled partial with a limitation. New snapshots merge conformance route, flags, evidence and quality into reconstructed cases before persistence. Only the current engine can recompute a missing version; historical versions remain read-only. The production pipeline is statically wired and does not need injected registration.
+
+Multipart request streams are bounded to MAX_UPLOAD_MB plus 64 KiB envelope overhead before formData parsing. File bytes are separately bounded; scenario identifiers and repeated query fields are validated. Shared src/contracts/filters.ts selects the full cohort before pagination.
