@@ -1,6 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { WorkbookGuide } from '../onboarding/WorkbookGuide';
+import actions from '../ActionControl.module.css';
 import { StatusLabel } from '../StatusLabel';
 import { useOptionalWorkspaceDataset } from '../navigation/DatasetContext';
 import { ImportValidationReport } from './ImportValidationReport';
@@ -28,7 +31,8 @@ export function ImportsWorkspaceView({
   report: initialReport = null,
 }: ImportsWorkspaceViewProps) {
   const workspace = useOptionalWorkspaceDataset();
-  const [serviceReady, setServiceReady] = useState(true);
+  const [serviceReady, setServiceReady] = useState(false);
+  const [maxUploadBytes, setMaxUploadBytes] = useState(DEFAULT_MAX_UPLOAD_BYTES);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [report, setReport] = useState<ImportValidationReportData | null>(
     initialReport,
@@ -46,9 +50,11 @@ export function ImportsWorkspaceView({
       cache: 'no-store',
       signal: controller.signal,
     })
-      .then((res) => {
+      .then(async (res) => {
+        const body = await res.json();
         if (!controller.signal.aborted) {
           setServiceReady(res.ok);
+          if (typeof body.data?.maxUploadBytes === 'number') setMaxUploadBytes(body.data.maxUploadBytes);
         }
       })
       .catch(() => {
@@ -135,8 +141,7 @@ export function ImportsWorkspaceView({
         <div className={styles.headerText}>
           <h1 className={styles.title}>Imports</h1>
           <p className={styles.subtitle}>
-            Select a scenario, stage a single .xlsx process workbook, and review
-            sheet-level validation diagnostics.
+            Bring your event log into ProcessLens. Validate the source, then investigate where work slows down.
           </p>
         </div>
         <StatusLabel
@@ -146,12 +151,14 @@ export function ImportsWorkspaceView({
         />
       </header>
 
+      <WorkbookGuide />
+      {report?.datasetId ? <div className={styles.successActions}><Link className={actions.actionPrimary} href="/">Open overview</Link><Link className={actions.actionSecondary} href="/cases">Investigate cases</Link></div> : null}
       <div className={styles.twoPane}>
         <div className={styles.formColumn}>
           <WorkbookImportForm
-            title="1. Select Scenario & Workbook"
+            title="Import your workbook"
             scenarioOptions={DEFAULT_IMPORT_SCENARIO_OPTIONS}
-            maxUploadBytes={DEFAULT_MAX_UPLOAD_BYTES}
+            maxUploadBytes={maxUploadBytes}
             serviceReady={serviceReady}
             isSubmitting={isSubmitting}
             onSubmit={handleSubmit}
@@ -160,7 +167,7 @@ export function ImportsWorkspaceView({
 
         <div className={styles.reportColumn}>
           <ImportValidationReport
-            title="2. Validation Report"
+            title="Validation report"
             report={report}
             isLoading={isSubmitting}
             error={uploadError}

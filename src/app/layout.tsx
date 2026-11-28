@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import './globals.css';
-export const metadata = { title: 'ProcessLens' };
+export const metadata = { title: { default: 'ProcessLens · Understand how work flows', template: '%s · ProcessLens' }, description: 'Discover process delays, inspect case evidence, and test improvements from your event log.' };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return <html lang="en"><body>{children}</body></html>;
 }

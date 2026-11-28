@@ -1,5 +1,10 @@
 'use client';
 
+import Link from 'next/link';
+import { getDatasetScopedCaseHref } from '@/components/workspace/cases';
+import { DatasetGate } from '@/components/workspace/onboarding/DatasetGate';
+import { PageHeader } from '@/components/workspace/PageHeader';
+import pageStyles from '@/components/workspace/IntelligencePage.module.css';
 import React, { useEffect, useState } from 'react';
 import type { DiscoverySummary } from '@/intelligence/discovery';
 import { ProcessGraphViewer } from '@/components/intelligence/graph';
@@ -90,16 +95,17 @@ export default function ProcessPage() {
     error = loadedState.error;
   }
 
+  if (workspaceStatus !== 'ready' || !activeDatasetId) {
+    return <DatasetGate title="Process discovery" description="See the paths your cases actually take, and where they wait.">{null}</DatasetGate>;
+  }
+
   return (
-    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>Process Discovery</h1>
-        <p style={{ margin: '6px 0 0', fontSize: '0.95rem', color: '#64748b' }}>Discover empirical process variants and directly-follows transition graphs from the selected dataset.</p>
-      </div>
+    <div className={pageStyles.page}>
+      <PageHeader title="Process discovery" description="See the paths your cases actually take, and where they wait." />
       {loading && <div role="status" style={{ padding: '3rem', textAlign: 'center', color: '#64748b', background: '#f8fafc', borderRadius: 8 }}>Loading process discovery...</div>}
       {!loading && error && <div role="alert" style={{ padding: '1.5rem', color: '#92400e', background: '#fffbeb', borderRadius: 8, border: '1px solid #fcd34d' }}>{error}</div>}
-      {!loading && !error && discovery && <ProcessGraphViewer graph={discovery.graph} variants={discovery.variants} sopSteps={discovery.sopSteps} onSelectCohort={setSelectedCohortCases} />}
-      {!loading && !error && selectedCohortCases.length > 0 && <p>{selectedCohortCases.length} cases selected.</p>}
+      {!loading && !error && discovery && <ProcessGraphViewer key={activeDatasetId} graph={discovery.graph} variants={discovery.variants} sopSteps={discovery.sopSteps} onSelectCohort={setSelectedCohortCases} />}
+      {!loading && !error && selectedCohortCases.length > 0 && <section className={pageStyles.selection}><h2>{selectedCohortCases.length} cases selected</h2><p>Open a case to inspect its activity timeline and source evidence.</p><div>{selectedCohortCases.slice(0, 10).map(caseId => <Link key={caseId} href={getDatasetScopedCaseHref(caseId, activeDatasetId)}>{caseId}</Link>)}</div>{selectedCohortCases.length > 10 && <p>Showing the first 10 selected cases.</p>}</section>}
     </div>
   );
 }

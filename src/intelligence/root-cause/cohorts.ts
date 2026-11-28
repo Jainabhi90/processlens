@@ -192,7 +192,7 @@ export function analyzeCohortComparisons(
           ? `${meanDiff} min higher`
           : meanDiff !== null && meanDiff < 0
             ? `${Math.abs(meanDiff)} min lower`
-            : 'identical to';
+            : meanDiff === null ? 'not measurable' : '0 min';
 
       const hypothesisItem: RootCauseHypothesis = {
         id: `HYP-COHORT-${dim.toUpperCase()}-${groupKey.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase()}`,
@@ -201,9 +201,15 @@ export function analyzeCohortComparisons(
         status,
         observedFinding: `Cohort "${groupKey}" (N = ${stats.delayedSampleSize}) demonstrated an average elapsed duration of ${stats.delayedCohortMean ?? 'N/A'} min compared to ${stats.baselineCohortMean ?? 'N/A'} min across other cohorts (N = ${stats.baselineSampleSize}), an observed difference of ${diffDescription} (median: ${stats.delayedCohortMedian ?? 'N/A'} min vs ${stats.baselineCohortMedian ?? 'N/A'} min; delay threshold: ${delayThresholdMin ?? 'N/A'} min).`,
         supportingStatistics: stats,
-        hypothesis: `Cases associated with ${dim} "${groupKey}" correlate with longer elapsed cycles. Observational metrics indicate potential workflow overhead in this operating segment.`,
+        hypothesis: !hasSufficient
+          ? `There is insufficient comparison evidence to establish a duration difference for ${dim} "${groupKey}".`
+          : status !== 'sufficient_evidence'
+            ? `The observed duration difference for ${dim} "${groupKey}" does not meet the configured statistical threshold.`
+            : `Cases associated with ${dim} "${groupKey}" have ${meanDiff !== null && meanDiff < 0 ? 'shorter' : 'longer'} observed elapsed durations than the comparison cohort. This association does not establish its cause.`,
         limitation: `Observed timing variance does not establish causality. Confounding variables such as varying client complexity, seasonal volume fluctuations, or external regulatory checks may account for the duration disparity. No individual operator or worker performance conclusions are drawn.`,
-        recommendedHumanInvestigation: `Review process flow diagrams and resourcing allocations for ${dim} "${groupKey}" to determine if specific validation checkpoints or handoff queues explain the extended duration.`,
+        recommendedHumanInvestigation: !hasSufficient
+          ? `Collect more comparable cases before drawing a conclusion about ${dim} "${groupKey}".`
+          : `Review process paths and case attributes for ${dim} "${groupKey}" to understand the observed difference before making operational changes.`,
         sourceCaseIds: sourceCases,
         activityNames,
         evidenceIds,

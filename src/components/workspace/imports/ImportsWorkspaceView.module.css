@@ -55,3 +55,4 @@
     grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.24fr);
   }
 }
+.successActions { display:flex; flex-wrap:wrap; gap:.75rem; padding:1rem; background:var(--pl-green-bg); border:1px solid var(--pl-green-border); border-radius:.75rem; }

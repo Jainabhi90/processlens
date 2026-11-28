@@ -1,5 +1,7 @@
 'use client';
 
+import { DatasetGate } from '@/components/workspace/onboarding/DatasetGate';
+import pageStyles from '@/components/workspace/IntelligencePage.module.css';
 import React, { useEffect, useState, useTransition, useMemo, useRef } from 'react';
 import type { ProcessAnalyticsSummary } from '@/intelligence/analytics';
 import type { OptimizationAnalysisResult } from '@/intelligence/optimization';
@@ -90,7 +92,7 @@ export default function IntelligencePage() {
           fetch(`/api/v1/datasets/${currentDatasetId}/analytics${filterQueryString}`, {
             signal: controller.signal,
           }),
-          fetch(`/api/v1/datasets/${currentDatasetId}/alternatives`, {
+          fetch(`/api/v1/datasets/${currentDatasetId}/alternatives${filterQueryString}`, {
             signal: controller.signal,
           }),
           fetch(`/api/v1/datasets/${currentDatasetId}/replay`, {
@@ -222,16 +224,20 @@ export default function IntelligencePage() {
     filters.q.trim()
   );
 
+  if (workspaceStatus !== 'ready' || !activeDatasetId) {
+    return <DatasetGate title="Intelligence" description="Find delays, investigate contributing factors, and compare process routes.">{null}</DatasetGate>;
+  }
+
   return (
-    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div className={pageStyles.page}>
       {/* Header bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-            Process Intelligence & Optimization
+          <h1 style={{ fontSize: '1.75rem', fontWeight: 650, margin: 0, color: '#172338' }}>
+            Intelligence
           </h1>
           <p style={{ margin: '6px 0 0 0', fontSize: '0.95rem', color: '#64748b' }}>
-            Bottleneck diagnostics, root-cause investigation, route optimization, and evidence-backed predictive risk warnings.
+            Find delays, investigate contributing factors, and compare process routes.
           </p>
         </div>
 
@@ -254,7 +260,7 @@ export default function IntelligencePage() {
       </div>
 
       {/* Canonical Cohort Filter Bar */}
-      <div
+      {activeTab !== 'risk' && <div
         role="search"
         aria-label="Cohort filters"
         style={{
@@ -354,7 +360,7 @@ export default function IntelligencePage() {
             />
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Navigation Tabs */}
       <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.5rem', flexWrap: 'wrap' }}>
@@ -451,6 +457,7 @@ export default function IntelligencePage() {
           )}
           {activeTab === 'risk' && (
             <div>
+              <p className={pageStyles.scopeNote}>Risk warnings cover the full dataset at its last recorded event. Cohort filters apply to the other analysis views.</p>
               {riskNotice && (
                 <div role="alert" style={{ padding: '1rem', background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 8, color: '#92400e', marginBottom: '1rem', fontSize: '0.85rem' }}>
                   <strong>Risk Assessment Notice:</strong> {riskNotice}

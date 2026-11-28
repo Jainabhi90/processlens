@@ -1,6 +1,7 @@
 import type { CaseResult, SOPStep } from '../../contracts';
 
 export interface ProcessVariant {
+  medianElapsedMin?: number | null;
   key: string;
   path: string[];
   caseCount: number;
@@ -40,6 +41,7 @@ export interface ProcessGraph {
 }
 
 export interface DiscoverySummary {
+  mandatoryGaps?: number;
   variants: ProcessVariant[];
   graph: ProcessGraph;
   totalCases: number;

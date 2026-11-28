@@ -208,9 +208,9 @@ export function ReplayDashboard({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
+            <h2 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
               Historical Digital Twin & Timeline Replay
-            </h1>
+            </h2>
             <span
               style={{
                 fontSize: '0.75rem',
@@ -326,6 +326,7 @@ export function ReplayDashboard({
               </div>
               <input
                 type="range"
+                aria-label="Historical replay position"
                 min={timeline.minMs ?? 0}
                 max={timeline.maxMs ?? 0}
                 value={cursorMs}

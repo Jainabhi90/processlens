@@ -1,6 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import { DatasetGate } from '@/components/workspace/onboarding/DatasetGate';
+import pageStyles from '@/components/workspace/IntelligencePage.module.css';
+import React, { useEffect, useRef, useState } from 'react';
+import type { DiscoverySummary } from '@/intelligence/discovery';
+import { formatOverviewNumber } from '@/components/workspace/overview/formatters';
 import type { SimulationResult } from '@/contracts/handoff';
 import { useOptionalWorkspaceDataset } from '@/components/workspace/navigation/DatasetContext';
 
@@ -9,30 +13,47 @@ export default function SimulatorPage() {
   const activeDatasetId = workspace?.activeDatasetId ?? null;
   const workspaceStatus = workspace?.status ?? 'ready';
 
-  const [activity, setActivity] = useState('Approval');
+  if (workspaceStatus !== 'ready' || !activeDatasetId) {
+    return <DatasetGate title="Simulator" description="Test how reducing a queue could change completion time.">{null}</DatasetGate>;
+  }
+  return <SimulatorWorkspace key={activeDatasetId} activeDatasetId={activeDatasetId} />;
+}
+
+function SimulatorWorkspace({ activeDatasetId }: { activeDatasetId: string }) {
+  const [activity, setActivity] = useState('');
   const [fraction, setFraction] = useState(0.3);
   const [simulating, setSimulating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [lastSimulatedDatasetId, setLastSimulatedDatasetId] = useState<string | null>(null);
 
-  const [prevDatasetId, setPrevDatasetId] = useState(activeDatasetId);
-
-  // Reset state on dataset change
-  if (prevDatasetId !== activeDatasetId) {
-    setPrevDatasetId(activeDatasetId);
-    setResult(null);
-    setError(null);
-  }
+  const [activities, setActivities] = useState<string[]>([]);
+  const [activityLoading, setActivityLoading] = useState(true);
+  const requestRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch(`/api/v1/datasets/${encodeURIComponent(activeDatasetId)}/process`, { signal: controller.signal })
+      .then(async res => { if (!res.ok) throw new Error('Activities could not be loaded. Please reopen the simulator.'); return res.json() as Promise<{ data: DiscoverySummary }>; })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        const names = [...new Set(data.graph.nodes.map(node => node.activity))];
+        setActivities(names); setActivity(names.find(name => /approval/i.test(name)) ?? names[0] ?? '');
+      })
+      .catch(error => { if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Activities could not be loaded.'); })
+      .finally(() => { if (!controller.signal.aborted) setActivityLoading(false); });
+    return () => { controller.abort(); requestRef.current?.abort(); };
+  }, [activeDatasetId]);
 
   const handleRunSimulation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeDatasetId || workspaceStatus !== 'ready') return;
+    if (!activeDatasetId || !activity || simulating) return;
 
     setSimulating(true);
     setError(null);
 
+    requestRef.current?.abort();
     const controller = new AbortController();
+    requestRef.current = controller;
     const currentDatasetId = activeDatasetId;
 
     try {
@@ -59,50 +80,29 @@ export default function SimulatorPage() {
       }
 
       const body = (await response.json()) as { data: SimulationResult };
-      if (currentDatasetId === activeDatasetId) {
+      if (!controller.signal.aborted && currentDatasetId === activeDatasetId) {
         setResult(body.data);
         setLastSimulatedDatasetId(currentDatasetId);
       }
     } catch (err: unknown) {
-      if (currentDatasetId === activeDatasetId) {
+      if (!controller.signal.aborted && currentDatasetId === activeDatasetId) {
         setError(err instanceof Error ? err.message : 'Simulation failed unexpectedly.');
       }
     } finally {
-      if (currentDatasetId === activeDatasetId) {
+      if (!controller.signal.aborted && currentDatasetId === activeDatasetId) {
         setSimulating(false);
       }
     }
   };
 
-  if (workspaceStatus === 'unavailable') {
-    return (
-      <div style={{ maxWidth: 1000, margin: '0 auto', padding: '1.5rem' }}>
-        <div role="alert" style={{ padding: '1.5rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, color: '#dc2626' }}>
-          <strong>Unavailable:</strong> Dataset service is unavailable.
-        </div>
-      </div>
-    );
-  }
-
-  if (workspaceStatus === 'empty' || !activeDatasetId) {
-    return (
-      <div style={{ maxWidth: 1000, margin: '0 auto', padding: '1.5rem' }}>
-        <div style={{ padding: '2.5rem', textAlign: 'center', background: '#f8fafc', borderRadius: 8, color: '#64748b' }}>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.5rem', color: '#0f172a' }}>Process Simulation</h2>
-          <p style={{ margin: 0 }}>Upload and select a dataset to run queue-reduction and workflow sensitivity simulations.</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div style={{ maxWidth: 1000, margin: '0 auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div className={pageStyles.page}>
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-          Process Simulator & Sensitivity Analysis
+        <h1 style={{ fontSize: '1.75rem', fontWeight: 650, margin: 0, color: '#172338' }}>
+          Simulator
         </h1>
         <p style={{ margin: '6px 0 0', fontSize: '0.95rem', color: '#64748b' }}>
-          Evaluate bounded queue-reduction interventions while enforcing compliance boundaries and source immutability.
+          Test how reducing a queue could change completion time. Your source data stays unchanged.
         </p>
       </div>
 
@@ -128,21 +128,11 @@ export default function SimulatorPage() {
             <label htmlFor="target-activity" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
               Target Activity
             </label>
-            <input
-              id="target-activity"
-              type="text"
-              value={activity}
-              onChange={(e) => setActivity(e.target.value)}
-              placeholder="e.g. Approval"
-              required
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: 6,
-                border: '1px solid #cbd5e1',
-                fontSize: '0.9rem',
-              }}
-            />
+            <select id="target-activity" value={activity} onChange={event => { setActivity(event.target.value); setResult(null); }}
+              disabled={activityLoading || simulating || !activities.length} required
+              style={{ width:'100%', padding:'8px 12px', borderRadius:6, border:'1px solid #cbd5e1' }}>
+              {activityLoading ? <option value="">Loading activities…</option> : activities.length ? activities.map(name => <option key={name}>{name}</option>) : <option value="">No activities available</option>}
+            </select>
           </div>
 
           <div>
@@ -156,7 +146,8 @@ export default function SimulatorPage() {
               max="1"
               step="0.05"
               value={fraction}
-              onChange={(e) => setFraction(Number(e.target.value))}
+              onChange={(e) => { setFraction(Number(e.target.value)); setResult(null); }}
+              disabled={simulating}
               style={{ width: '100%', marginTop: '6px' }}
             />
           </div>
@@ -165,7 +156,7 @@ export default function SimulatorPage() {
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', alignItems: 'center' }}>
           <button
             type="submit"
-            disabled={simulating}
+            disabled={simulating || activityLoading || !activity}
             style={{
               padding: '8px 18px',
               borderRadius: 6,
@@ -206,13 +197,13 @@ export default function SimulatorPage() {
             <div style={{ background: '#f8fafc', padding: '1rem', borderRadius: 8, border: '1px solid #e2e8f0' }}>
               <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>TOTAL QUEUE TIME</span>
               <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>
-                {result.projected.totalQueueMin !== null ? `${result.projected.totalQueueMin} min` : 'N/A'}
+                {result.projected.totalQueueMin !== null ? `${formatOverviewNumber(result.projected.totalQueueMin)} min` : 'N/A'}
               </div>
               <span style={{ fontSize: '0.8rem', color: result.delta.queueMin && result.delta.queueMin < 0 ? '#16a34a' : '#64748b' }}>
                 {result.delta.queueMin !== null
                   ? result.delta.queueMin < 0
-                    ? `Saved ${Math.abs(result.delta.queueMin)} min`
-                    : `+${result.delta.queueMin} min`
+                    ? `Saved ${formatOverviewNumber(Math.abs(result.delta.queueMin))} min`
+                    : `+${formatOverviewNumber(result.delta.queueMin)} min`
                   : 'No reduction'}
               </span>
             </div>
@@ -220,10 +211,10 @@ export default function SimulatorPage() {
             <div style={{ background: '#f8fafc', padding: '1rem', borderRadius: 8, border: '1px solid #e2e8f0' }}>
               <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>MEDIAN ELAPSED</span>
               <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>
-                {result.projected.elapsed.median !== null ? `${result.projected.elapsed.median} min` : 'N/A'}
+                {result.projected.elapsed.median !== null ? `${formatOverviewNumber(result.projected.elapsed.median)} min` : 'N/A'}
               </div>
               <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                Baseline: {result.baseline.elapsed.median !== null ? `${result.baseline.elapsed.median} min` : 'N/A'}
+                Baseline: {result.baseline.elapsed.median !== null ? `${formatOverviewNumber(result.baseline.elapsed.median)} min` : 'N/A'}
               </span>
             </div>
           </div>

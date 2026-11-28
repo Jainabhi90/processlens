@@ -31,7 +31,7 @@ export function ErrorState({
 }: ErrorStateProps) {
   const Heading = headingLevel;
   const rootClassName = [styles.container, className].filter(Boolean).join(' ');
-  const statusText = code ? `Error: ${code}` : 'Error';
+  const statusText = 'Connection problem';
 
   return (
     <section className={rootClassName} role="alert">
@@ -40,9 +40,9 @@ export function ErrorState({
         <Heading className={styles.title}>{title}</Heading>
       </div>
 
-      <p className={styles.message}>{message}</p>
+      <p className={styles.message}>{message === 'An unexpected error occurred.' ? 'We couldn’t load this view. Please try again in a moment.' : message}</p>
 
-      {details ? <pre className={styles.details}>{details}</pre> : null}
+      {code || details ? <details className={styles.diagnostics}><summary>Technical details</summary><pre className={styles.details}>{[code ? `Error: ${code}` : null, details].filter(Boolean).join('\n')}</pre></details> : null}
 
       {onRetry || action ? (
         <div className={styles.actions}>

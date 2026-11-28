@@ -126,6 +126,7 @@ export function ProcessGraphViewer({
         {viewMode === 'graph' ? (
           <InteractiveGraphCanvas
             nodes={graph.nodes}
+            activityOrder={variants[0]?.path}
             edges={graph.edges}
             selectedNodeId={selectedNodeId}
             selectedEdgeId={selectedEdgeId}

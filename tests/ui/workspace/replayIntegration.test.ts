@@ -19,7 +19,7 @@ describe('AR-07: Replay Screen UI Integration', () => {
     });
 
     const html = renderToStaticMarkup(createElement(ReplayPage));
-    expect(html).toContain('Upload and select a dataset to inspect as-of process states and historical lifecycle replays.');
+    expect(html).toContain('Turn your event log into a clearer next step.');
   });
 
   it('renders unavailable state when dataset service is unavailable', () => {
@@ -36,7 +36,9 @@ describe('AR-07: Replay Screen UI Integration', () => {
     });
 
     const html = renderToStaticMarkup(createElement(ReplayPage));
-    expect(html).toContain('Dataset service is unavailable.');
+    expect(html).toContain('We couldn’t connect to your workspace');
+    expect(html).toContain('Try again');
+    expect(html).not.toContain('Run Simulation');
   });
 
   it('renders historical clock, controls, speeds, and historical-only label for active dataset', () => {

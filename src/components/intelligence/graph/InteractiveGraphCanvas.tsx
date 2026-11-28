@@ -5,6 +5,7 @@ import type { TransitionNode, TransitionEdge } from '@/intelligence/discovery';
 
 interface InteractiveGraphCanvasProps {
   nodes: TransitionNode[];
+  activityOrder?: string[];
   edges: TransitionEdge[];
   selectedNodeId: string | null;
   selectedEdgeId: string | null;
@@ -14,6 +15,7 @@ interface InteractiveGraphCanvasProps {
 
 export function InteractiveGraphCanvas({
   nodes,
+  activityOrder = [],
   edges,
   selectedNodeId,
   selectedEdgeId,
@@ -39,50 +41,17 @@ export function InteractiveGraphCanvas({
     );
   }
 
-  // Calculate layout coordinates for nodes
-  // Layout nodes along columns/ranks based on start/end or degree
-  const startNodes = nodes.filter((n) => n.isStart);
-  const endNodes = nodes.filter((n) => n.isEnd && !n.isStart);
-  const intermediateNodes = nodes.filter((n) => !n.isStart && !n.isEnd);
-
-  const ranks: TransitionNode[][] = [];
-  if (startNodes.length > 0) ranks.push(startNodes);
-  if (intermediateNodes.length > 0) {
-    // split into chunks of up to 3 per column for aesthetic distribution
-    const chunkSize = 3;
-    for (let i = 0; i < intermediateNodes.length; i += chunkSize) {
-      ranks.push(intermediateNodes.slice(i, i + chunkSize));
-    }
-  }
-  if (endNodes.length > 0) ranks.push(endNodes);
-
-  // If no start or end nodes were marked (e.g. single node or loops)
-  if (ranks.length === 0) {
-    ranks.push(nodes);
-  }
-
+  // Use the most frequent observed path as a reading order. Extra activities
+  // remain visible after it; no event order or process metric is changed.
+  const activityRank = new Map([...new Set(activityOrder)].map((name, i) => [name, i]));
+  const ordered = [...nodes].sort((a, b) => (activityRank.get(a.activity) ?? nodes.length) - (activityRank.get(b.activity) ?? nodes.length) || a.activity.localeCompare(b.activity));
   const nodePositions = new Map<string, { x: number; y: number; width: number; height: number }>();
-  const colSpacing = 220;
-  const rowSpacing = 90;
-  const nodeWidth = 140;
-  const nodeHeight = 50;
-
-  ranks.forEach((rank, colIdx) => {
-    const totalHeight = rank.length * rowSpacing;
-    const startY = Math.max(50, 200 - totalHeight / 2);
-    rank.forEach((node, rowIdx) => {
-      nodePositions.set(node.id, {
-        x: 60 + colIdx * colSpacing,
-        y: startY + rowIdx * rowSpacing,
-        width: nodeWidth,
-        height: nodeHeight,
-      });
-    });
-  });
-
-  const canvasWidth = Math.max(700, ranks.length * colSpacing + 120);
-  const maxRankLength = Math.max(...ranks.map((r) => r.length), 1);
-  const canvasHeight = Math.max(400, maxRankLength * rowSpacing + 120);
+  const colSpacing = 250;
+  const nodeWidth = 190;
+  const nodeHeight = 76;
+  ordered.forEach((node, index) => nodePositions.set(node.id, { x: 40 + index * colSpacing, y: 110, width: nodeWidth, height: nodeHeight }));
+  const canvasWidth = Math.max(700, ordered.length * colSpacing + 40);
+  const canvasHeight = 300;
 
   // Max traversal for edge thickness scaling
   const maxTraversal = Math.max(...edges.map((e) => e.traversalCount), 1);
@@ -108,33 +77,36 @@ export function InteractiveGraphCanvas({
         <defs>
           <marker
             id="arrowhead-sop"
-            markerWidth="10"
-            markerHeight="7"
-            refX="9"
-            refY="3.5"
+            markerUnits="userSpaceOnUse"
+            markerWidth="8"
+            markerHeight="8"
+            refX="7"
+            refY="4"
             orient="auto"
           >
-            <polygon points="0 0, 10 3.5, 0 7" fill="#0284c7" />
+            <polygon points="0 0, 8 4, 0 8" fill="#0284c7" />
           </marker>
           <marker
             id="arrowhead-non-sop"
-            markerWidth="10"
-            markerHeight="7"
-            refX="9"
-            refY="3.5"
+            markerUnits="userSpaceOnUse"
+            markerWidth="8"
+            markerHeight="8"
+            refX="7"
+            refY="4"
             orient="auto"
           >
-            <polygon points="0 0, 10 3.5, 0 7" fill="#f59e0b" />
+            <polygon points="0 0, 8 4, 0 8" fill="#f59e0b" />
           </marker>
           <marker
             id="arrowhead-selected"
-            markerWidth="10"
-            markerHeight="7"
-            refX="9"
-            refY="3.5"
+            markerUnits="userSpaceOnUse"
+            markerWidth="8"
+            markerHeight="8"
+            refX="7"
+            refY="4"
             orient="auto"
           >
-            <polygon points="0 0, 10 3.5, 0 7" fill="#2563eb" />
+            <polygon points="0 0, 8 4, 0 8" fill="#2563eb" />
           </marker>
         </defs>
 
@@ -145,7 +117,7 @@ export function InteractiveGraphCanvas({
           if (!srcPos || !tgtPos) return null;
 
           const isSelected = selectedEdgeId === edge.id;
-          const strokeWidth = Math.min(6, Math.max(1.5, (edge.traversalCount / maxTraversal) * 5));
+          const strokeWidth = Math.min(3, Math.max(1.5, (edge.traversalCount / maxTraversal) * 3));
           const color = isSelected ? '#2563eb' : edge.inSop ? '#0284c7' : '#f59e0b';
           const markerId = isSelected
             ? 'url(#arrowhead-selected)'
@@ -175,7 +147,7 @@ export function InteractiveGraphCanvas({
                   x={loopX}
                   y={loopY - 48}
                   textAnchor="middle"
-                  fontSize="10"
+                  fontSize="12"
                   fontWeight="600"
                   fill={color}
                 >
@@ -197,7 +169,11 @@ export function InteractiveGraphCanvas({
           let labelX: number;
           let labelY: number;
 
-          if (isBackward) {
+          if (!isBackward && tgtPos.x - srcPos.x > colSpacing + 1) {
+            const archY = 45;
+            pathData = `M ${srcPos.x + nodeWidth / 2} ${srcPos.y} C ${srcPos.x + nodeWidth / 2} ${archY}, ${tgtPos.x + nodeWidth / 2} ${archY}, ${tgtPos.x + nodeWidth / 2} ${tgtPos.y}`;
+            labelX = (srcPos.x + tgtPos.x + nodeWidth) / 2; labelY = archY + 12;
+          } else if (isBackward) {
             const offsetY = 40;
             pathData = `M ${srcPos.x + nodeWidth / 2} ${srcPos.y + nodeHeight} C ${srcPos.x + nodeWidth / 2} ${srcPos.y + nodeHeight + offsetY}, ${tgtPos.x + nodeWidth / 2} ${tgtPos.y + nodeHeight + offsetY}, ${tgtPos.x + nodeWidth / 2} ${tgtPos.y + nodeHeight}`;
             labelX = (srcPos.x + tgtPos.x + nodeWidth) / 2;
@@ -211,7 +187,9 @@ export function InteractiveGraphCanvas({
 
           return (
             <g
-              key={edge.id}
+              key={edge.id} role="button" tabIndex={0}
+              aria-label={`${edge.caseCount} cases from ${nodes.find(n => n.id === edge.source)?.activity} to ${nodes.find(n => n.id === edge.target)?.activity}`}
+              aria-pressed={isSelected} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelectEdge(isSelected ? null : edge.id); } }}
               onClick={() => onSelectEdge(isSelected ? null : edge.id)}
               style={{ cursor: 'pointer' }}
             >
@@ -229,7 +207,7 @@ export function InteractiveGraphCanvas({
                 x={labelX}
                 y={labelY}
                 textAnchor="middle"
-                fontSize="10"
+                fontSize="12"
                 fontWeight="600"
                 fill={color}
                 style={{ background: '#fff' }}
@@ -251,7 +229,7 @@ export function InteractiveGraphCanvas({
             : node.isStart
               ? '#10b981'
               : node.isEnd
-                ? '#ef4444'
+                ? '#64748b'
                 : node.inSop
                   ? '#0284c7'
                   : '#f59e0b';
@@ -260,6 +238,8 @@ export function InteractiveGraphCanvas({
             <g
               key={node.id}
               transform={`translate(${pos.x}, ${pos.y})`}
+              role="button" tabIndex={0} aria-label={`${node.activity}, ${node.caseCount} cases`}
+              aria-pressed={isSelected} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelectNode(isSelected ? null : node.id); } }}
               onClick={() => onSelectNode(isSelected ? null : node.id)}
               style={{ cursor: 'pointer' }}
             >
@@ -274,19 +254,21 @@ export function InteractiveGraphCanvas({
               />
               <text
                 x={pos.width / 2}
-                y={22}
+                y={25}
                 textAnchor="middle"
                 fontSize="12"
                 fontWeight="600"
                 fill="#0f172a"
               >
-                {node.activity.length > 16 ? `${node.activity.slice(0, 14)}...` : node.activity}
+                <title>{node.activity}</title>
+                <tspan x={pos.width / 2}>{node.activity.slice(0, 24)}</tspan>
+                {node.activity.length > 24 && <tspan x={pos.width / 2} dy="16">{node.activity.slice(24, 48)}{node.activity.length > 48 ? '…' : ''}</tspan>}
               </text>
               <text
                 x={pos.width / 2}
-                y={38}
+                y={60}
                 textAnchor="middle"
-                fontSize="10"
+                fontSize="12"
                 fill="#64748b"
               >
                 {node.caseCount} cases ({node.totalOccurrences}x)

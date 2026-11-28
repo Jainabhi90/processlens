@@ -34,7 +34,7 @@ function getHeaderStatus(state: OverviewDashboardViewProps['state']): {
       return { label: 'Loading', tone: 'info' };
     case 'error':
       return {
-        label: state.code ? `Error: ${state.code}` : 'Error',
+        label: 'Unavailable',
         tone: 'danger',
       };
     case 'ready':
@@ -84,7 +84,7 @@ function CaseHealthBars({ data }: { data: OverviewMetricsData }) {
   return (
     <AnalysisPanel
       title="Case Outcome Distribution"
-      subtitle="Prepared completion split across total active cases"
+      subtitle="Completion status across the selected dataset"
       headerMeta={
         <StatusLabel
           label={
@@ -155,10 +155,13 @@ function PopulatedOverview({ data }: { data: OverviewMetricsData }) {
       <section className={styles.hero} aria-labelledby={headingId}>
         <div className={styles.heroContent}>
           <h2 id={headingId}>
-            {periods ? 'Procurement summary' : 'Dataset summary'}
+            {data.leadingBottleneck?.activity ? 'Largest average queue' : periods ? 'Procurement summary' : 'Dataset summary'}
           </h2>
-          <p className={styles.heroMetric}>{formatOverviewCount(data.totalCases)}</p>
-          <p className={styles.heroLabel}>Total Cases</p>
+          {data.leadingBottleneck?.activity ? <>
+            <p className={styles.heroInsight}>{data.leadingBottleneck.activity}</p>
+            <p className={styles.heroLabel}><strong>{formatOverviewMinutes(data.leadingBottleneck.waitMin)}</strong> average wait · {formatOverviewCount(data.totalCases)} Total Cases</p>
+            <Link href="/intelligence" className={styles.heroAction}>Investigate this delay</Link>
+          </> : <><p className={styles.heroMetric}>{formatOverviewCount(data.totalCases)}</p><p className={styles.heroLabel}>Total Cases</p></>}
         </div>
         {completionRate && (
           <div className={styles.heroContext}>
@@ -182,7 +185,7 @@ function PopulatedOverview({ data }: { data: OverviewMetricsData }) {
           footer={!periods ? <Link href="/cases?status=In%20progress">View incomplete cases</Link> : undefined} />
         <KpiCard label={periods ? 'Median cycle time' : 'Median Elapsed Time (min)'}
           value={periods && durationInHours !== null ? `${formatOverviewNumber(durationInHours)} h` : formatOverviewNumber(data.medianElapsedMin)}
-          subtitle={data.elapsedSubtitle ?? (periods ? 'Opening to completed payment' : 'Prepared duration')} surface="ice"
+          subtitle={data.elapsedSubtitle ?? (periods ? 'Opening to completed payment' : 'Recorded duration')} surface="ice"
           sparkline={durationSparkline} />
       </section>
 
@@ -216,7 +219,7 @@ function PopulatedOverview({ data }: { data: OverviewMetricsData }) {
         </div>
 
         <div className={styles.column}>
-          <AnalysisPanel title="Bottlenecks" subtitle={periods ? 'Median queue wait by activity' : 'Leading wait in the prepared dataset'} flushBody>
+          <AnalysisPanel title="Bottlenecks" subtitle={periods ? 'Median queue wait by activity' : 'Activities ranked by average queue wait'} flushBody>
             {bottlenecks.length ? (
               <ol className={styles.railList}>
                 {bottlenecks.map((bottleneck, i) => (
@@ -347,7 +350,7 @@ export function OverviewDashboardView({
           </p>
         </div>
         <div className={styles.headerActions}>
-          <StatusLabel label={headerStatus.label} tone={headerStatus.tone} size="md" />
+          {state.status !== 'error' && <StatusLabel label={headerStatus.label} tone={headerStatus.tone} size="md" />}
           {ready && (
             <Link href={importHref} className={actionStyles.actionPrimary}>Import workbook</Link>
           )}

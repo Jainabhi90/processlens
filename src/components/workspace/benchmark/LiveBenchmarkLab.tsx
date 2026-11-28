@@ -1,252 +1,69 @@
 'use client';
-
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CaseResult } from '@/contracts';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import type { CasePage } from '@/contracts';
 import { fetchCaseListPage, getDatasetScopedCaseHref } from '../cases';
-import {
-  DEFAULT_IMPORT_SCENARIO_OPTIONS,
-  DEFAULT_MAX_UPLOAD_BYTES,
-  uploadWorkbookToApi,
-  type ImportValidationReportData,
-} from '../imports';
-import { useOptionalWorkspaceDataset } from '../navigation/DatasetContext';
-import { BenchmarkWorkspaceView } from './BenchmarkWorkspaceView';
+import { useWorkspaceDataset } from '../navigation/DatasetContext';
+import { DatasetGate } from '../onboarding/DatasetGate';
+import { PageHeader } from '../PageHeader';
+import { ErrorState } from '../ErrorState';
+import { LoadingState } from '../LoadingState';
+import { formatOverviewMinutes } from '../overview/formatters';
 import { downloadBenchmarkExport } from './formatters';
-import type { BenchmarkResultsState } from './types';
+import actions from '../ActionControl.module.css';
+import styles from './BenchmarkLab.module.css';
 
-interface LoadedBenchmarkState {
-  datasetId: string;
-  rows: readonly CaseResult[] | null;
-  error: { code: string; message: string } | null;
-}
-
-function isAbortError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    (error.name === 'AbortError' || error.message === 'Aborted')
-  );
-}
-
-/**
- * Connects BenchmarkWorkspaceView to W1 active dataset, W2 real workbook
- * import, W4 case list API, and canonical CSV/JSON export.
- */
 export function LiveBenchmarkLab() {
-  const workspace = useOptionalWorkspaceDataset();
-  const activeDatasetId = workspace?.activeDatasetId ?? null;
-  const activeDataset = workspace?.activeDataset ?? null;
-  const workspaceStatus = workspace?.status ?? 'empty';
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [importReport, setImportReport] =
-    useState<ImportValidationReportData | null>(null);
-  const [loaded, setLoaded] = useState<LoadedBenchmarkState | null>(null);
+  const workspace = useWorkspaceDataset();
+  const id = workspace.activeDatasetId;
+  const [page, setPage] = useState({ id, number: 1 });
+  const currentPage = page.id === id ? page.number : 1;
+  const [loaded, setLoaded] = useState<{ id: string; page: number; data?: CasePage; error?: string } | null>(null);
+  const [retry, setRetry] = useState(0);
+  const [exporting, setExporting] = useState<'csv' | 'json' | null>(null);
+  const exportRef = useRef(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
-
-  const submittingRef = useRef(false);
-  const requestSeqRef = useRef(0);
-
-  const handleRetry = useCallback(() => {
-    setLoaded(null);
-    setReloadToken((n) => n + 1);
-  }, []);
-
   useEffect(() => {
-    if (workspaceStatus !== 'ready' || !activeDatasetId) {
-      return;
-    }
-
+    if (!id || workspace.status !== 'ready') return;
     const controller = new AbortController();
-    const currentDatasetId = activeDatasetId;
-    const seq = ++requestSeqRef.current;
-
-    fetchCaseListPage(
-      currentDatasetId,
-      { page: 1, pageSize: 25 },
-      fetch,
-      controller.signal,
-    )
-      .then((result) => {
-        if (controller.signal.aborted || seq !== requestSeqRef.current) {
-          return;
-        }
-        if (result.ok) {
-          setLoaded({
-            datasetId: currentDatasetId,
-            rows: result.data.rows,
-            error: null,
-          });
-        } else {
-          setLoaded({
-            datasetId: currentDatasetId,
-            rows: null,
-            error: { code: result.code, message: result.message },
-          });
-        }
-      })
-      .catch((error: unknown) => {
-        if (
-          controller.signal.aborted ||
-          seq !== requestSeqRef.current ||
-          isAbortError(error)
-        ) {
-          return;
-        }
-        setLoaded({
-          datasetId: currentDatasetId,
-          rows: null,
-          error: {
-            code: 'NETWORK_ERROR',
-            message:
-              error instanceof Error && error.message
-                ? error.message
-                : 'Failed to load benchmark cases.',
-          },
-        });
-      });
-
-    return () => {
-      requestSeqRef.current += 1;
-      controller.abort();
-    };
-  }, [activeDatasetId, workspaceStatus, reloadToken]);
-
-  const handleImportSubmit = useCallback(
-    async (payload: { scenario: string; file: File }) => {
-      if (submittingRef.current) {
-        return;
-      }
-      submittingRef.current = true;
-      setIsSubmitting(true);
-      setExportError(null);
-
-      try {
-        const outcome = await uploadWorkbookToApi(payload, fetch);
-        if (outcome.kind === 'accepted') {
-          setImportReport(outcome.report);
-          if (workspace) {
-            await workspace.refreshDatasets(
-              outcome.report.datasetId ?? undefined,
-            );
-          }
-        } else if (outcome.kind === 'rejected') {
-          setImportReport(outcome.report);
-        } else {
-          setImportReport(null);
-          setExportError(`${outcome.code}: ${outcome.message}`);
-        }
-      } catch {
-        setExportError('Workbook upload failed.');
-      } finally {
-        submittingRef.current = false;
-        setIsSubmitting(false);
-      }
-    },
-    [workspace],
-  );
-
-  const handleExport = useCallback(
-    async (format: 'csv' | 'json') => {
-      if (!activeDatasetId) {
-        return;
-      }
-      setExportError(null);
-      try {
-        await downloadBenchmarkExport(activeDatasetId, format);
-      } catch (error) {
-        setExportError(
-          error instanceof Error && error.message
-            ? error.message
-            : 'Export failed.',
-        );
-      }
-    },
-    [activeDatasetId],
-  );
-
-  const getCaseHref = useCallback(
-    (caseId: string) => getDatasetScopedCaseHref(caseId, activeDatasetId),
-    [activeDatasetId],
-  );
-
-  let resultsState: BenchmarkResultsState;
-  const isCurrentLoaded =
-    loaded !== null && loaded.datasetId === activeDatasetId;
-
-  if (workspaceStatus === 'loading') {
-    resultsState = {
-      status: 'loading',
-      label: 'Loading workspace datasets…',
-    };
-  } else if (workspaceStatus === 'empty') {
-    resultsState = {
-      status: 'empty',
-      description:
-        'Upload a compatible .xlsx workbook above or select an existing dataset to inspect benchmark traces and export CSV/JSON.',
-    };
-  } else if (workspaceStatus === 'error' || workspaceStatus === 'unavailable') {
-    resultsState = {
-      status: 'error',
-      code: 'DATASET_LIST_UNAVAILABLE',
-      message:
-        workspace?.statusMessage ??
-        'Workspace dataset list is currently unavailable.',
-      onRetry: workspace?.refreshDatasets
-        ? () => {
-            void workspace.refreshDatasets();
-          }
-        : undefined,
-    };
-  } else if (!activeDatasetId) {
-    resultsState = { status: 'empty' };
-  } else if (exportError) {
-    resultsState = {
-      status: 'error',
-      code: 'BENCHMARK_ERROR',
-      message: exportError,
-      onRetry: handleRetry,
-    };
-  } else if (!isCurrentLoaded) {
-    resultsState = {
-      status: 'loading',
-      label: 'Loading benchmark results…',
-    };
-  } else if (loaded.error) {
-    resultsState = {
-      status: 'error',
-      code: loaded.error.code,
-      message: loaded.error.message,
-      onRetry: handleRetry,
-    };
-  } else if (loaded.rows) {
-    resultsState = {
-      status: 'ready',
-      rows: loaded.rows,
-    };
-  } else {
-    resultsState = { status: 'empty' };
+    void fetchCaseListPage(id, { page: currentPage, pageSize: 25 }, fetch, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setLoaded(result.ok ? { id, page: currentPage, data: result.data } : { id, page: currentPage, error: result.message }); })
+      .catch(() => { if (!controller.signal.aborted) setLoaded({ id, page: currentPage, error: 'Case results could not be loaded. Please try again.' }); });
+    return () => controller.abort();
+  }, [id, workspace.status, currentPage, retry]);
+  const current = loaded?.id === id && loaded.page === currentPage ? loaded : null;
+  const data = current?.data;
+  async function download(format: 'csv' | 'json') {
+    if (!id || exportRef.current) return;
+    exportRef.current = true; setExporting(format); setExportError(null);
+    try { await downloadBenchmarkExport(id, format); }
+    catch { setExportError('The export could not be downloaded. Your results are still available. Please try again.'); }
+    finally { exportRef.current = false; setExporting(null); }
   }
-
-  return (
-    <BenchmarkWorkspaceView
-      state={resultsState}
-      dataset={
-        activeDataset
-          ? { datasetId: activeDataset.datasetId, label: activeDataset.name }
-          : null
-      }
-      scenarioOptions={DEFAULT_IMPORT_SCENARIO_OPTIONS}
-      defaultScenario={activeDataset?.scenario}
-      maxUploadBytes={DEFAULT_MAX_UPLOAD_BYTES}
-      importReady
-      isSubmitting={isSubmitting}
-      exportReady={workspaceStatus === 'ready' && activeDatasetId !== null}
-      onImportSubmit={handleImportSubmit}
-      importReport={importReport}
-      onExportCsv={() => void handleExport('csv')}
-      onExportJson={() => void handleExport('json')}
-      getCaseHref={getCaseHref}
-    />
-  );
+  return <DatasetGate title="Benchmark & export" description="Compare case paths and timings, then download the full dataset for review.">
+    <div>
+      <PageHeader title="Benchmark & export" description="Compare case paths and timings. Exports include every case in the selected dataset."
+        actions={<><button className={actions.actionSecondary} disabled={!data || !!exporting} onClick={() => void download('csv')}>{exporting === 'csv' ? 'Preparing CSV…' : 'Download CSV'}</button><button className={actions.actionSecondary} disabled={!data || !!exporting} onClick={() => void download('json')}>{exporting === 'json' ? 'Preparing JSON…' : 'Download JSON'}</button></>} />
+      {exportError && <p role="alert" className={styles.exportError}>{exportError}</p>}
+      {!current ? <LoadingState label="Loading case results…" rows={5} /> : current.error ? <ErrorState message={current.error} onRetry={() => setRetry(n => n + 1)} /> : data ? <section className={styles.results} aria-label="Benchmark results">
+        <div className={styles.summary}><h2>{workspace.activeDataset?.name}</h2><p>{data.total} cases · Durations in minutes · Unknown means missing evidence</p></div>
+        <div className={styles.scroll} role="region" aria-label="Case comparison table" tabIndex={0}>
+          <table><thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Process path</th><th scope="col">Elapsed</th><th scope="col">Largest wait</th><th scope="col">Quality</th></tr></thead>
+            <tbody>{data.rows.map(row => <tr key={row.caseId}>
+              <th scope="row"><Link href={getDatasetScopedCaseHref(row.caseId, id)}>{row.caseId}</Link></th>
+              <td>{row.status}</td><td><span className={styles.path}>{row.path.join(' → ') || 'No recorded path'}</span></td>
+              <td className={styles.number}>{formatOverviewMinutes(row.elapsedMin)}<small>{row.elapsedKind}</small></td>
+              <td><span>{row.longestWait?.activity ?? 'Unknown'}</span><small>{formatOverviewMinutes(row.longestWait?.minutes)}</small></td>
+              <td>{row.dataQuality}</td>
+            </tr>)}</tbody>
+          </table>
+          {!data.rows.length && <p className={styles.noRows}>No cases were found in this dataset.</p>}
+        </div>
+        <nav className={styles.pagination} aria-label="Benchmark pagination">
+          <span aria-live="polite">{data.total ? (currentPage - 1) * 25 + 1 : 0}–{Math.min(currentPage * 25, data.total)} of {data.total} cases</span>
+          <div><button className={actions.actionSecondary} disabled={currentPage <= 1} onClick={() => setPage({ id, number: currentPage - 1 })}>Previous</button><button className={actions.actionSecondary} disabled={currentPage * 25 >= data.total} onClick={() => setPage({ id, number: currentPage + 1 })}>Next</button></div>
+        </nav>
+      </section> : null}
+    </div>
+  </DatasetGate>;
 }

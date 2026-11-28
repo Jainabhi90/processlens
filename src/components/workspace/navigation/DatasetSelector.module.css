@@ -157,3 +157,6 @@
     transition: none;
   }
 }
+
+.select { min-height:2.75rem; font-size:.875rem; padding:.5rem 2rem .5rem .75rem; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237d929f' stroke-width='1.5'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right .65rem center; }
+@media(min-width:960px) { .select { color-scheme:light; } .statusReady { background:#edf7f4; color:#12634f; border-color:#c8e6dc; } }

@@ -38,7 +38,7 @@ describe('Fixture Boundary UI Integration & Stale Response Handling', () => {
         createElement(ProcessPage)
       )
     );
-    expect(processHtml).toContain('Upload and select a dataset to view process discovery.');
+    expect(processHtml).toContain('Turn your event log into a clearer next step.');
     expect(processHtml).not.toContain('Loading process discovery...');
     // Never show synthetic fixtures in production
     expect(processHtml).not.toContain('SYN-1');
@@ -52,7 +52,7 @@ describe('Fixture Boundary UI Integration & Stale Response Handling', () => {
         createElement(IntelligencePage)
       )
     );
-    expect(intelligenceHtml).toContain('Upload and select a dataset to view intelligence insights.');
+    expect(intelligenceHtml).toContain('Turn your event log into a clearer next step.');
     expect(intelligenceHtml).not.toContain('Loading intelligence insights...');
     expect(intelligenceHtml).not.toContain('SYN-1');
     expect(intelligenceHtml).not.toContain('synthetic-demo');
@@ -68,7 +68,7 @@ describe('Fixture Boundary UI Integration & Stale Response Handling', () => {
         createElement(ProcessPage)
       )
     );
-    expect(processHtml).toContain('Dataset service is unavailable.');
+    expect(processHtml).toContain('We couldn’t connect to your workspace');
     expect(processHtml).not.toContain('synthetic-demo');
 
     // IntelligencePage unavailable state
@@ -80,7 +80,7 @@ describe('Fixture Boundary UI Integration & Stale Response Handling', () => {
       )
     );
     expect(intelligenceHtml).toContain(
-      'Intelligence insights are unavailable until a persisted dataset can be loaded.'
+      'We couldn’t connect to your workspace'
     );
     expect(intelligenceHtml).not.toContain('synthetic-demo');
   });

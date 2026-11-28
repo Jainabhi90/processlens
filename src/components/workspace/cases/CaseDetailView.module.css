@@ -389,3 +389,5 @@
     transition: none;
   }
 }
+.controlNotice { padding:1rem 1.25rem; border:1px solid var(--pl-amber-border); border-radius:.75rem; background:var(--pl-amber-bg); color:var(--pl-amber-text); }
+.controlNotice p { margin:.4rem 0 0; line-height:1.6; font-size:.9375rem; }

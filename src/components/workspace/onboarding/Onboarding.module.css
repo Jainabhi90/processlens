@@ -1,0 +1,22 @@
+.welcome { padding:clamp(1.5rem,5vw,4rem); border:1px solid var(--pl-border); border-radius:var(--pl-radius-lg); background:var(--pl-surface); max-width:64rem; }
+.eyebrow { color:#16715c; font-size:.75rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; margin:0 0 1rem; }
+.welcome h2 { font-size:clamp(1.8rem,3vw,2.6rem); font-weight:650; letter-spacing:-.04em; max-width:22ch; line-height:1.15; margin:0 0 1rem; }
+.welcome > p:not(.eyebrow) { max-width:58ch; color:var(--pl-ink-muted); line-height:1.7; }
+.actions { display:flex; flex-wrap:wrap; gap:.75rem; margin:1.5rem 0; }
+.note { font-size:.875rem; }
+.banner { display:flex; align-items:center; justify-content:space-between; gap:.75rem 1.5rem; flex-wrap:wrap; background:#edf7f4; color:#255b4e; border:1px solid #c8e6dc; border-radius:.5rem; padding:.75rem 1rem; font-size:.875rem; margin-bottom:1.75rem; }
+.banner strong { font-weight:650; }
+.banner a { color:#115b47; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+.guide { background:var(--pl-surface); border:1px solid var(--pl-border); border-radius:var(--pl-radius-lg); padding:1.5rem; margin-bottom:1.5rem; }
+.guide h2 { margin:0 0 .5rem; font-size:1.125rem; font-weight:650; }
+.guide > p { margin:0; color:var(--pl-ink-muted); }
+.guideGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.5rem; margin-top:1.5rem; }
+.guideGrid h3 { font-size:.9375rem; margin:0 0 .4rem; }
+.guideGrid p { color:var(--pl-ink-muted); font-size:.875rem; line-height:1.65; margin:0; }
+.guide details { margin-top:1rem; border-top:1px solid var(--pl-border); padding-top:1rem; }
+.guide summary { cursor:pointer; font-size:.875rem; font-weight:600; }
+.guide table { width:100%; font-size:.875rem; border-collapse:collapse; margin-top:1rem; }
+.guide td,.guide th { text-align:left; padding:.75rem .5rem; border-bottom:1px solid var(--pl-border); vertical-align:top; overflow-wrap:anywhere; }
+.guide th { color:var(--pl-ink-muted); font-weight:500; }
+.tableScroll { overflow-x:auto; }
+@media(max-width:650px) { .guideGrid { grid-template-columns:1fr; gap:1rem; } }

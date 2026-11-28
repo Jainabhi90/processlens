@@ -26,7 +26,7 @@ function getHeaderStatus(state: CaseListViewProps['state']): {
       return { label: 'Loading', tone: 'info' };
     case 'error':
       return {
-        label: state.code ? `Error: ${state.code}` : 'Error',
+        label: 'Unavailable',
         tone: 'danger',
       };
     case 'ready':

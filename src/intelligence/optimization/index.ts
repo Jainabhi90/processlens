@@ -448,7 +448,8 @@ export function evaluateRouteMetrics(
 export function analyzeRouteOptimization(
   cases: CaseResult[],
   caseInputs: CaseInput[] = [],
-  sopSteps: SOPStep[] = []
+  sopSteps: SOPStep[] = [],
+  conformanceResults: ConformanceResult[] = []
 ): OptimizationAnalysisResult {
   if (!cases || cases.length === 0) {
     return {
@@ -479,7 +480,7 @@ export function analyzeRouteOptimization(
   const excludedRoutesList: OptimizationAnalysisResult['excludedRoutes'] = [];
 
   for (const [routeName, routeCases] of casesByRoute.entries()) {
-    const metrics = evaluateRouteMetrics(routeName, routeCases, caseInputs, sopSteps);
+    const metrics = evaluateRouteMetrics(routeName, routeCases, caseInputs, sopSteps, conformanceResults);
     routeMetricsList.push(metrics);
 
     if (metrics.classification === 'unfamiliar_recurring') {

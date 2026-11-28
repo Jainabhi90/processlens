@@ -1,5 +1,2 @@
-import { ComplianceView } from '@/components/workspace/compliance';
-
-export default function CompliancePage() {
-  return <ComplianceView state={{ status: 'empty' }} />;
-}
+import { LiveCompliance } from '@/components/workspace/compliance/LiveCompliance';
+export default function CompliancePage() { return <LiveCompliance />; }

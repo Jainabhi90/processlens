@@ -24,3 +24,7 @@ See [architecture](ARCHITECTURE.md) and [API contracts](docs/api-contracts.md) f
 See [starter file layout](docs/file-structure.md) for the module and route locations.
 
 Five-agent execution uses [isolated handoffs](docs/agent-handoffs.md), [frozen contract decisions](docs/contract-decisions.md) and the [engineering ledger](docs/engineering-ledger.md). Read AGENTS.md before editing. Foundation readiness is distinct from feature/release acceptance.
+
+## Hosted workspace
+
+Vercel uses durable Supabase storage. Configure server-only `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and apply [the private workspace schema](docs/durable-storage.sql). See [deployment and verification notes](docs/product-experience.md) for browser workspace access, platform upload limits, sample data and acceptance checks. Local development uses SQLite when Supabase is not configured.

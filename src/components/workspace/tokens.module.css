@@ -15,8 +15,8 @@
   --pl-navy-active: #2458db;
 
   --pl-cobalt-700: #243f61;
-  --pl-primary-bg: #2563eb;
-  --pl-primary-hover: #1d4ed8;
+  --pl-primary-bg: #12634f;
+  --pl-primary-hover: #0e4f3f;
   --pl-cobalt-600: #304f75;
   --pl-cobalt-500: #42678d;
   --pl-cobalt-400: #b9d8f8;
@@ -25,24 +25,24 @@
   --pl-cobalt-50: #ecf2f7;
 
   /* Workspace surfaces */
-  --pl-bg-workspace: #f7f6f2;
-  --pl-surface: #fffefa;
-  --pl-surface-subtle: #f6f5f0;
-  --pl-surface-muted: #efeee8;
+  --pl-bg-workspace: #f4f7fa;
+  --pl-surface: #ffffff;
+  --pl-surface-subtle: #f8fafc;
+  --pl-surface-muted: #eef2f6;
 
   /* Navigation surfaces and controls */
-  --pl-nav-bg: #171827;
-  --pl-nav-divider: #424559;
-  --pl-nav-control-bg: #2b2e43;
-  --pl-nav-control-border: #a0a6c2;
-  --pl-nav-hover: #34374e;
-  --pl-nav-active-bg: #21463e;
-  --pl-nav-text: #f1f0f7;
-  --pl-nav-muted: #c6c8d8;
-  --pl-nav-mint: #8af7c2;
+  --pl-nav-bg: #13232e;
+  --pl-nav-divider: #2d414e;
+  --pl-nav-control-bg: #223743;
+  --pl-nav-control-border: #617986;
+  --pl-nav-hover: #243c49;
+  --pl-nav-active-bg: #234b43;
+  --pl-nav-text: #e8eff2;
+  --pl-nav-muted: #b5c5ce;
+  --pl-nav-mint: #9ce8ce;
 
-  --pl-hero-bg: #202848;
-  --pl-hero-inset: #2d385e;
+  --pl-hero-bg: #183e38;
+  --pl-hero-inset: #29564b;
   --pl-hero-muted: #eef1fb;
 
   --pl-pastel-peach: #fbe7db;
@@ -72,9 +72,9 @@
   --pl-ink-subtle: #566371;
 
   /* Hairline Borders */
-  --pl-border: #e1dfd6;
+  --pl-border: #dce3e9;
   --pl-border-strong: #b9c1bd;
-  --pl-border-subtle: #eae8e1;
+  --pl-border-subtle: #e9eef2;
 
   /* Strict Semantic Statuses */
   --pl-green-bg: #ecf9f1;
@@ -97,8 +97,8 @@
   --pl-shadow-drawer: 4px 0 18px #17182726;
 
   /* Typography */
-  --pl-font-sans: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
-  --pl-page-title: clamp(1.52rem, 2.52vw, 2.04rem);
+  --pl-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --pl-page-title: clamp(1.625rem, 2.4vw, 2rem);
 
   /* Spacing Scale */
   --pl-space-2: 0.5rem;
@@ -109,8 +109,8 @@
 
   --pl-radius-sm: 0.5rem;
   --pl-radius-md: 0.75rem;
-  --pl-radius-lg: 1rem;
-  --pl-radius-xl: 1.25rem;
+  --pl-radius-lg: .875rem;
+  --pl-radius-xl: 1rem;
 
   /* Motion */
   --pl-ease-out: cubic-bezier(0.16, 1, 0.3, 1);

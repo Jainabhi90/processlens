@@ -211,6 +211,7 @@ function PopulatedCaseDetail({
         </div>
       </header>
 
+      {caseData.flags.includes('MISSING_MANDATORY') && <aside role="status" className={styles.controlNotice}><strong>Missing mandatory control</strong><p>This completed case is missing a required control. Complete data quality means the recorded events are reconstructable; it does not mean the process followed its controls. Compare the observed and expected paths below.</p></aside>}
       <section className={styles.kpiGrid} aria-label="Case summary metrics">
         <KpiCard
           label="Elapsed Time"
@@ -500,7 +501,7 @@ function PopulatedCaseDetail({
           {issues ? (
             <AnalysisPanel
               title="Case Issues"
-              subtitle="Validation and conformance issues recorded for this case"
+              subtitle="Workbook validation issues. Process control findings are shown separately."
               headerMeta={
                 <StatusLabel
                   label={`${formatCaseCount(issues.length)} ${

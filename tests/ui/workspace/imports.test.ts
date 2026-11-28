@@ -148,11 +148,12 @@ describe('WorkbookImportForm', () => {
 });
 
 describe('ImportValidationReport and ImportsWorkspaceView', () => {
-  it('renders an honest initial empty state with ready import service on /imports', () => {
+  it('renders an honest initial empty state while checking import service on /imports', () => {
     const html = renderToStaticMarkup(createElement(ImportsWorkspaceView));
 
     expect(html).toContain('Imports');
-    expect(html).toContain('Import service ready');
+    expect(html).toContain('Import service unavailable');
+    expect(html).toContain('Download workbook template');
     expect(html).toContain('No validation report yet');
   });
 
