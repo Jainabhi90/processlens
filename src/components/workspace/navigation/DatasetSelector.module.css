@@ -95,6 +95,12 @@
   color: #f0d5ae;
 }
 
+.statusError {
+  background-color: #4b2329;
+  border-color: #a44954;
+  color: #ffd4d8;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

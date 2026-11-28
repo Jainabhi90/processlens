@@ -36,6 +36,13 @@ function getStatusMeta(
         description: 'No datasets are currently available in the workspace.',
         pillClass: styles.statusEmpty,
       };
+    case 'error':
+      return {
+        pillLabel: 'Load error',
+        placeholder: 'Failed to load datasets',
+        description: 'Failed to load datasets from the workspace.',
+        pillClass: styles.statusError,
+      };
     case 'unavailable':
       return {
         pillLabel: 'API pending',

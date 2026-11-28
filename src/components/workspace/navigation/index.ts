@@ -13,11 +13,14 @@ export type {
 } from './DatasetContext';
 export {
   applyDatasetSelection,
+  datasetMetadataToOption,
+  fetchWorkspaceDatasets,
   isCaseDetailPathname,
   resolveNextActiveDatasetId,
 } from './datasetState';
 export type {
   WorkspaceDatasetConfig,
+  WorkspaceDatasetFetchResult,
   WorkspaceDatasetOption,
   WorkspaceDatasetSelectionState,
   WorkspaceDatasetSelectionStatus,

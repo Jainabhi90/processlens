@@ -5,11 +5,14 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
   applyDatasetSelection,
+  fetchWorkspaceDatasets,
   resolveNextActiveDatasetId,
   type WorkspaceDatasetConfig,
   type WorkspaceDatasetOption,
@@ -27,12 +30,44 @@ export interface WorkspaceDatasetContextValue {
   selectDataset: (datasetId: string | null) => void;
   selectCase: (caseId: string | null) => void;
   clearCaseSelection: () => void;
+  refreshDatasets: (preferredDatasetId?: string | null) => Promise<void>;
 }
 
-const DEFAULT_UNAVAILABLE_CONFIG: WorkspaceDatasetConfig = {
-  status: 'unavailable',
-  options: [],
-};
+const DATASET_STORAGE_KEY = 'processlens.activeDatasetId';
+
+function readStoredDatasetId(): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    const stored = window.sessionStorage.getItem(DATASET_STORAGE_KEY);
+    return stored && stored.length > 0 ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredDatasetId(datasetId: string | null): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    if (datasetId) {
+      window.sessionStorage.setItem(DATASET_STORAGE_KEY, datasetId);
+    } else {
+      window.sessionStorage.removeItem(DATASET_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted browser contexts.
+  }
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === 'AbortError' || error.message === 'Aborted')
+  );
+}
 
 const WorkspaceDatasetContext =
   createContext<WorkspaceDatasetContextValue | null>(null);
@@ -43,39 +78,220 @@ export interface WorkspaceDatasetProviderProps {
   children?: ReactNode;
 }
 
+interface LiveDatasetState {
+  status: WorkspaceDatasetSelectionStatus;
+  options: readonly WorkspaceDatasetOption[];
+  statusMessage?: string;
+}
+
 /**
  * Holds the shared active dataset ID and case selection for the workspace shell,
- * automatically clearing stale case selection whenever the dataset changes.
+ * loading persisted datasets from GET /api/v1/datasets when no explicit config
+ * is supplied and automatically clearing stale case selection on dataset switch.
  */
 export function WorkspaceDatasetProvider({
-  config = DEFAULT_UNAVAILABLE_CONFIG,
+  config,
   initialCaseId = null,
   children,
 }: WorkspaceDatasetProviderProps) {
+  const isControlled = config !== undefined;
+
+  const [liveState, setLiveState] = useState<LiveDatasetState>({
+    status: 'loading',
+    options: [],
+  });
+
+  const activeConfig = config ?? liveState;
+
   const [selection, setSelection] = useState<WorkspaceDatasetSelectionState>(
     () => ({
       activeDatasetId:
-        config.status === 'ready'
+        config?.status === 'ready'
           ? resolveNextActiveDatasetId(config.options, config.initialDatasetId)
           : null,
       selectedCaseId: initialCaseId,
     }),
   );
 
+  const activeDatasetIdRef = useRef<string | null>(selection.activeDatasetId);
+  const preferredDatasetIdRef = useRef<string | null>(
+    config?.initialDatasetId ?? null,
+  );
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef(0);
+
   const effectiveDatasetId = useMemo(() => {
-    if (config.status !== 'ready') {
+    if (activeConfig.status !== 'ready') {
       return null;
     }
     if (
       selection.activeDatasetId &&
-      config.options.some(
+      activeConfig.options.some(
         (option) => option.datasetId === selection.activeDatasetId,
       )
     ) {
       return selection.activeDatasetId;
     }
-    return resolveNextActiveDatasetId(config.options, config.initialDatasetId);
-  }, [config.status, config.options, config.initialDatasetId, selection.activeDatasetId]);
+    return resolveNextActiveDatasetId(
+      activeConfig.options,
+      config?.initialDatasetId,
+    );
+  }, [
+    activeConfig.status,
+    activeConfig.options,
+    config?.initialDatasetId,
+    selection.activeDatasetId,
+  ]);
+
+  useEffect(() => {
+    activeDatasetIdRef.current = effectiveDatasetId;
+  }, [effectiveDatasetId]);
+
+  const applyFetchResult = useCallback(
+    (result: Awaited<ReturnType<typeof fetchWorkspaceDatasets>>) => {
+      if (result.status === 'ready') {
+        const candidateId =
+          preferredDatasetIdRef.current ??
+          activeDatasetIdRef.current ??
+          readStoredDatasetId();
+        const nextDatasetId = resolveNextActiveDatasetId(
+          result.options,
+          candidateId,
+        );
+        preferredDatasetIdRef.current = nextDatasetId;
+        writeStoredDatasetId(nextDatasetId);
+        setLiveState({
+          status: 'ready',
+          options: result.options,
+        });
+        setSelection((prev) => {
+          if (prev.activeDatasetId === nextDatasetId) {
+            return prev;
+          }
+          return {
+            activeDatasetId: nextDatasetId,
+            selectedCaseId: null,
+          };
+        });
+        return;
+      }
+
+      if (result.status === 'empty') {
+        preferredDatasetIdRef.current = null;
+        writeStoredDatasetId(null);
+        setLiveState({
+          status: 'empty',
+          options: [],
+        });
+        setSelection({
+          activeDatasetId: null,
+          selectedCaseId: null,
+        });
+        return;
+      }
+
+      setLiveState({
+        status: 'error',
+        options: [],
+        statusMessage: result.statusMessage,
+      });
+      setSelection({
+        activeDatasetId: null,
+        selectedCaseId: null,
+      });
+    },
+    [],
+  );
+
+  const applyFetchError = useCallback((error: unknown) => {
+    setLiveState({
+      status: 'error',
+      options: [],
+      statusMessage:
+        error instanceof Error && error.message
+          ? error.message
+          : 'Failed to load datasets.',
+    });
+    setSelection({
+      activeDatasetId: null,
+      selectedCaseId: null,
+    });
+  }, []);
+
+  const loadDatasets = useCallback(
+    async (preferredDatasetId?: string | null) => {
+      if (isControlled) {
+        return;
+      }
+
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const requestSeq = ++requestSeqRef.current;
+
+      if (preferredDatasetId !== undefined) {
+        preferredDatasetIdRef.current = preferredDatasetId;
+      }
+
+      setLiveState((prev) =>
+        prev.status === 'loading'
+          ? prev
+          : { status: 'loading', options: prev.options },
+      );
+
+      try {
+        const result = await fetchWorkspaceDatasets(fetch, controller.signal);
+        if (controller.signal.aborted || requestSeq !== requestSeqRef.current) {
+          return;
+        }
+        applyFetchResult(result);
+      } catch (error) {
+        if (
+          controller.signal.aborted ||
+          requestSeq !== requestSeqRef.current ||
+          isAbortError(error)
+        ) {
+          return;
+        }
+        applyFetchError(error);
+      }
+    },
+    [applyFetchError, applyFetchResult, isControlled],
+  );
+
+  useEffect(() => {
+    if (isControlled) {
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const requestSeq = ++requestSeqRef.current;
+
+    fetchWorkspaceDatasets(fetch, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted || requestSeq !== requestSeqRef.current) {
+          return;
+        }
+        applyFetchResult(result);
+      })
+      .catch((error: unknown) => {
+        if (
+          controller.signal.aborted ||
+          requestSeq !== requestSeqRef.current ||
+          isAbortError(error)
+        ) {
+          return;
+        }
+        applyFetchError(error);
+      });
+
+    return () => {
+      requestSeqRef.current += 1;
+      controller.abort();
+    };
+  }, [applyFetchError, applyFetchResult, isControlled]);
 
   const effectiveCaseId =
     effectiveDatasetId === selection.activeDatasetId
@@ -84,14 +300,18 @@ export function WorkspaceDatasetProvider({
 
   const activeDataset = useMemo(
     () =>
-      config.options.find(
+      activeConfig.options.find(
         (option) => option.datasetId === effectiveDatasetId,
       ) ?? null,
-    [config.options, effectiveDatasetId],
+    [activeConfig.options, effectiveDatasetId],
   );
 
   const selectDataset = useCallback(
     (datasetId: string | null) => {
+      preferredDatasetIdRef.current = datasetId;
+      if (!isControlled) {
+        writeStoredDatasetId(datasetId);
+      }
       setSelection((prev) =>
         applyDatasetSelection(
           {
@@ -102,7 +322,7 @@ export function WorkspaceDatasetProvider({
         ),
       );
     },
-    [effectiveDatasetId],
+    [effectiveDatasetId, isControlled],
   );
 
   const selectCase = useCallback(
@@ -124,26 +344,28 @@ export function WorkspaceDatasetProvider({
 
   const value = useMemo<WorkspaceDatasetContextValue>(
     () => ({
-      status: config.status,
-      options: config.options,
+      status: activeConfig.status,
+      options: activeConfig.options,
       activeDatasetId: effectiveDatasetId,
       activeDataset,
       selectedCaseId: effectiveCaseId,
-      statusMessage: config.statusMessage,
+      statusMessage: activeConfig.statusMessage,
       selectDataset,
       selectCase,
       clearCaseSelection,
+      refreshDatasets: loadDatasets,
     }),
     [
-      config.status,
-      config.options,
-      config.statusMessage,
+      activeConfig.status,
+      activeConfig.options,
+      activeConfig.statusMessage,
       effectiveDatasetId,
       activeDataset,
       effectiveCaseId,
       selectDataset,
       selectCase,
       clearCaseSelection,
+      loadDatasets,
     ],
   );
 
