@@ -287,6 +287,57 @@ export type ReplayTimeline = {
   maxMs: number | null;
   entries: ReplayTimelineEntry[];
 };
+export const riskSchema = z.object({
+  caseId: z.string(),
+  asOfMs: z.number().finite(),
+  state: z.enum(["waiting", "processing", "unknown"]),
+  activity: z.string().nullable(),
+  level: z.enum(["normal", "watch", "high", "unknown"]),
+  elapsedMin: z.number().finite().nullable(),
+  p75: z.number().finite().nullable(),
+  p90: z.number().finite().nullable(),
+  sampleSize: z.number().int().nonnegative(),
+  cohort: z.string(),
+  historicalCaseIds: z.array(z.string()),
+  eventIds: z.array(z.string()),
+  limitations: z.array(z.string()),
+});
+export const riskResponseSchema = z.object({
+  asOfMs: z.number().finite(),
+  trainingCutoffMs: z.number().finite(),
+  risks: z.array(riskSchema),
+  findings: z.array(z.custom<Finding>()),
+  limitations: z.array(z.string()),
+});
+export const replayStateSchema = z.enum(["waiting", "processing", "completed", "unknown"]);
+export const replayCaseSchema = z.object({
+  caseId: z.string(),
+  state: replayStateSchema,
+  activities: z.array(z.string()),
+  elapsedMin: z.number().finite().nullable(),
+  eventIds: z.array(z.string()),
+  limitations: z.array(z.string()),
+});
+export const replaySnapshotSchema = z.object({
+  datasetId: z.string(),
+  asOfMs: z.number().finite(),
+  counts: z.record(replayStateSchema, z.number().int().nonnegative()),
+  cases: z.array(replayCaseSchema),
+  risks: z.array(riskSchema),
+});
+export const replayTimelineEntrySchema = z.object({
+  tsMs: z.number().finite(),
+  kind: z.enum(["opened", "Start", "Complete"]),
+  caseId: z.string(),
+  eventId: z.string().nullable(),
+  stepInstance: z.string().nullable(),
+});
+export const replayTimelineSchema = z.object({
+  datasetId: z.string(),
+  minMs: z.number().finite().nullable(),
+  maxMs: z.number().finite().nullable(),
+  entries: z.array(replayTimelineEntrySchema),
+});
 export const interventionSchema = z
   .object({
     kind: z.enum(["reduceWait", "reduceRework", "substituteRoute"]),

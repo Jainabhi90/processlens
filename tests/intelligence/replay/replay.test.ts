@@ -103,7 +103,7 @@ describe('AR-07: Historical Digital Twin and Replay Core', () => {
 
     expect(snap1).toEqual(snap2);
     expect(snap1.cursorMs).toBe(1600);
-    expect(snap1.cases['CASE-1'].state).toBe('completed');
+    expect(snap1.cases['CASE-1'].state).toBe('waiting');
     expect(snap1.cases['CASE-2'].state).toBe('unknown');
   });
 
@@ -144,7 +144,7 @@ describe('AR-07: Historical Digital Twin and Replay Core', () => {
     expect(t1300.cases['CASE-1'].currentActivity).toBe('Intake');
 
     const t1600 = computeReplaySnapshotAtCursor('test-ds', sampleEvents, sampleCases, 1600);
-    expect(t1600.cases['CASE-1'].state).toBe('completed');
+    expect(t1600.cases['CASE-1'].state).toBe('waiting');
     expect(t1600.cases['CASE-1'].completedActivities).toEqual(['Intake']);
 
     const t2000 = computeReplaySnapshotAtCursor('test-ds', sampleEvents, sampleCases, 2000);
