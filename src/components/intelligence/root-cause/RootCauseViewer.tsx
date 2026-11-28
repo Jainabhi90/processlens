@@ -74,7 +74,7 @@ export function RootCauseViewer({ summary }: RootCauseViewerProps) {
               Root Cause Delay & Cohort Investigation
             </h2>
             <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
-              Method: Empirical percentile thresholds, comparable cohort contrasts, and Mann-Whitney / Welch non-parametric evaluations.
+              Compare delayed cases with similar cases to decide what to investigate next.
             </p>
           </div>
 
@@ -98,20 +98,7 @@ export function RootCauseViewer({ summary }: RootCauseViewerProps) {
           </div>
         </div>
 
-        {/* Rigorous Causal Boundary Alert */}
-        <div
-          style={{
-            background: 'rgba(255, 255, 255, 0.08)',
-            padding: '0.6rem 0.85rem',
-            borderRadius: 6,
-            fontSize: '0.8rem',
-            color: '#cbd5e1',
-            lineHeight: 1.4,
-          }}
-        >
-          <strong style={{ color: '#f8fafc' }}>Non-Causal Methodology Notice: </strong>
-          Identified statistical associations reflect empirical timing correlations only. No causal assertions or individual employee performance inferences are made. All findings require independent human verification.
-        </div>
+        <details style={{ fontSize: '.8rem', color: '#cbd5e1' }}><summary style={{ cursor: 'pointer' }}>How to read these findings</summary><p>These are measured associations, not proven causes. Review source cases before changing the process. Individual employee performance is not assessed.</p></details>
       </div>
 
       {/* Insufficient Evidence Warning Banner (if any) */}
@@ -127,19 +114,14 @@ export function RootCauseViewer({ summary }: RootCauseViewerProps) {
             fontSize: '0.85rem',
           }}
         >
-          <strong>Sample Size Guard: </strong>
-          {summary.insufficientEvidenceCount} cohort evaluation(s) were flagged as <em>Insufficient Evidence</em> because their cohort size was below the minimum threshold (n &lt; 5). These remain classified as exploratory rather than actionable hypotheses.
+          <strong>Limited evidence: </strong>
+          {summary.insufficientEvidenceCount} comparisons have too few cases. Treat them as exploratory; check the sample requirement in each finding.
         </div>
       )}
 
       {/* Department Handoff Matrix Section */}
       {summary.handoffReport && summary.handoffReport.totalHandoffs > 0 && (
-        <div>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.75rem', color: '#0f172a' }}>
-            Department Handoff Dynamics
-          </h3>
-          <HandoffTable report={summary.handoffReport} />
-        </div>
+        <details><summary style={{ cursor:'pointer', fontWeight:600 }}>Department Handoff Dynamics</summary><HandoffTable report={summary.handoffReport} /></details>
       )}
 
       {/* Hypotheses Category Filter Tabs */}
@@ -156,6 +138,7 @@ export function RootCauseViewer({ summary }: RootCauseViewerProps) {
                 type="button"
                 data-testid={`filter-${cat.id}`}
                 onClick={() => setSelectedCategory(cat.id)}
+                aria-pressed={selectedCategory === cat.id}
                 style={{
                   padding: '5px 12px',
                   borderRadius: 6,

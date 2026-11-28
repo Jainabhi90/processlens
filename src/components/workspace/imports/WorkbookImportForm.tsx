@@ -23,11 +23,12 @@ export function WorkbookImportForm({
   onScenarioChange,
   maxUploadBytes,
   title = 'Upload Process Workbook',
-  description = 'Select the process scenario and a single .xlsx workbook to validate and stage.',
-  submitLabel = 'Import workbook',
+  description = 'Choose a workbook, then run the analysis.',
+  submitLabel = 'Import & analyze',
   serviceReady = false,
   isSubmitting = false,
-  pendingNotice = 'Import service is pending. Workbook parsing, upload requests, dataset history, and active dataset selection will become available once ingestion is wired up.',
+  pendingNotice = 'The workspace connection is unavailable. Your file has not been uploaded.',
+  onRetryConnection,
   onFileSelect,
   onSubmit,
   className,
@@ -50,10 +51,6 @@ export function WorkbookImportForm({
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
-
-  const activeScenarioOption = scenarioOptions.find(
-    (option) => option.value === selectedScenario,
-  );
 
   const handleScenarioChange = (event: ChangeEvent<HTMLSelectElement>) => {
     const nextValue = event.target.value;
@@ -97,10 +94,6 @@ export function WorkbookImportForm({
     onFileSelect?.(null);
   };
 
-  const handleReplaceFile = () => {
-    fileInputRef.current?.click();
-  };
-
   const canSubmit =
     serviceReady &&
     !isSubmitting &&
@@ -126,7 +119,7 @@ export function WorkbookImportForm({
       interactive
       status={
         <StatusLabel
-          label={serviceReady ? 'Ready' : 'Import pending'}
+          label={isSubmitting ? 'Analyzing…' : serviceReady ? 'Ready' : 'Connection required'}
           tone={serviceReady ? 'success' : 'info'}
           size="sm"
         />
@@ -136,7 +129,7 @@ export function WorkbookImportForm({
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
         <div className={styles.field}>
           <label htmlFor={scenarioId} className={styles.label}>
-            Scenario
+            Process type
           </label>
           <select
             id={scenarioId}
@@ -156,10 +149,7 @@ export function WorkbookImportForm({
               ))
             )}
           </select>
-          <p id={scenarioHelpId} className={styles.helperText}>
-            {activeScenarioOption?.description ??
-              'Scenario controls which SOP rules and policies apply during validation.'}
-          </p>
+          <span id={scenarioHelpId} className={styles.helperText}>Choose the rules that apply to your process.</span>
         </div>
 
         <div className={styles.field}>
@@ -181,12 +171,13 @@ export function WorkbookImportForm({
               type="file"
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className={styles.fileInput}
+              disabled={isSubmitting}
               onChange={handleFileChange}
               aria-describedby={fileDescribedBy}
               aria-invalid={fileError !== null ? true : undefined}
             />
             <p id={fileHelpId} className={styles.helperText}>
-              Select a single .xlsx spreadsheet file. Other formats are rejected.
+              Needs case records, timestamped events and process rules. Use the template below.
             </p>
 
             {fileError ? (
@@ -216,26 +207,13 @@ export function WorkbookImportForm({
                 className={styles.selectedFileCard}
               >
                 <div className={styles.selectedFileInfo}>
-                  <div className={styles.selectedFileHeader}>
-                    <StatusLabel label="Selected" tone="info" size="sm" />
-                    <span className={styles.selectedFileName}>
-                      {selectedFile.name}
-                    </span>
-                  </div>
+                  <strong>Ready to analyze</strong>
                   <p className={styles.selectedFileMeta}>
                     Size: {formatByteSize(selectedFile.size)}
                   </p>
                 </div>
 
                 <div className={styles.selectedFileActions}>
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    onClick={handleReplaceFile}
-                    disabled={isSubmitting}
-                  >
-                    Replace file
-                  </button>
                   <button
                     type="button"
                     className={styles.secondaryButton}
@@ -256,19 +234,21 @@ export function WorkbookImportForm({
             className={styles.pendingBanner}
             role="status"
           >
-            <StatusLabel label="Service pending" tone="info" size="sm" />
+
             <p className={styles.pendingText}>{pendingNotice}</p>
+            {onRetryConnection ? <button className={styles.secondaryButton} type="button" onClick={onRetryConnection}>Retry connection</button> : null}
           </div>
         ) : null}
 
         <div className={styles.submitRow}>
+          <p className={styles.helperText} role="status">{isSubmitting ? 'Validating events and calculating your results. Keep this page open.' : selectedFile ? 'Next: run analysis. Your results will open automatically.' : 'Choose a file to continue.'}</p>
           <button
             type="submit"
             className={styles.submitButton}
             disabled={!canSubmit}
             aria-describedby={!serviceReady ? pendingNoticeId : undefined}
           >
-            {isSubmitting ? 'Importing…' : submitLabel}
+            {isSubmitting ? 'Analyzing your workbook…' : submitLabel}
           </button>
         </div>
       </form>

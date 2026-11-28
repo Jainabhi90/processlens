@@ -28,3 +28,5 @@ Five-agent execution uses [isolated handoffs](docs/agent-handoffs.md), [frozen c
 ## Hosted workspace
 
 Vercel uses durable Supabase storage. Configure server-only `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and apply [the private workspace schema](docs/durable-storage.sql). See [deployment and verification notes](docs/product-experience.md) for browser workspace access, platform upload limits, sample data and acceptance checks. Local development uses SQLite when Supabase is not configured.
+
+Hosted workspace storage now uses a connected **private Vercel Blob store** (server-only `BLOB_READ_WRITE_TOKEN`, or `BLOB_STORE_ID` plus OIDC). Supabase is optional. See [durable storage and import behavior](docs/product-experience.md).

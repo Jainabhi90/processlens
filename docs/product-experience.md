@@ -1,10 +1,12 @@
 # Product experience and durable storage
 
-The Vercel deployment uses Supabase Postgres through its HTTPS Data API. SQLite remains available for local, offline use. Vercel never falls back to a temporary filesystem database. Accepted input, reconstruction, conformance and import health are stored together in one immutable row. Rejected imports retain their diagnostics separately.
+The Vercel deployment uses a connected private Vercel Blob store in Mumbai. This removes the unresolved manual Supabase server-key dependency. Supabase remains an optional adapter when no Blob connection is configured. SQLite remains available for local, offline use. Vercel never falls back to a temporary filesystem database. Accepted input, reconstruction, conformance and import health are stored together in one immutable JSON bundle. A small metadata record is published only after the bundle is durable. A retry repairs an interrupted metadata write. Identical inputs share a deterministic owner-scoped ID. Rejected imports do not publish a dataset.
 
 ## Configuration
 
-Apply `docs/durable-storage.sql` to a dedicated Supabase project. It enables RLS, denies client access, and grants the server only SELECT and INSERT. The schema was provisioned in the separate ProcessLens project, Mumbai region. EduOs was not modified.
+Connect a **private** Blob store to the Vercel project for Preview and Production. The connection provisions `BLOB_READ_WRITE_TOKEN` on the server. The SDK also supports `BLOB_STORE_ID` with Vercel OIDC. Never expose storage credentials through `NEXT_PUBLIC_` variables. No public Blob URLs are sent to clients. Blob is explicitly selected when its connection is configured; an outage does not fall back to another adapter. Dataset listings read the workspace’s small metadata documents, not every analysis bundle. This document storage approach suits immutable workbook analyses; a large collaborative workload would benefit from a database index and quotas.
+
+For optional Supabase storage, apply `docs/durable-storage.sql` to a dedicated Supabase project. It enables RLS, denies client access, and grants the server only SELECT and INSERT. The schema was provisioned in the separate ProcessLens project, Mumbai region. EduOs was not modified.
 
 Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in the Vercel project's Preview and Production environments. Use a modern server secret key, mark it sensitive, and never prefix it with `NEXT_PUBLIC_`. The application sends it only in server-to-server headers. `/api/v1/health` checks the configured store and returns HTTP 503 if it cannot be reached.
 
@@ -37,4 +39,8 @@ Download `/api/v1/examples/sample` for the exact example workbook, or `/api/v1/e
 
 ## Validation boundaries
 
-Unit and integration checks are recorded in the PR. A fake HTTP store exercises failure, isolation and persistence semantics in automated tests; this does not replace real Supabase/Vercel acceptance. Verify real import, reload, export and isolation against the deployed preview before promotion. Preserve existing deployment protection and independent review requirements.
+Unit and integration checks are recorded in the PR. A fake document/HTTP stores exercise failure, isolation and persistence semantics in automated tests; this does not replace real hosted storage acceptance. Verify real import, reload, export and isolation against the deployed preview before promotion. Preserve existing deployment protection and independent review requirements.
+
+## Import interaction
+
+The upload form appears before preparation help. A three-step strip explains the journey. Choosing a file enables **Import & analyze** after connection checks. While submitting, file and scenario changes are locked. A successful upload refreshes and selects its exact dataset before navigating to Overview. Failed selection stays on Imports with a retry action. Connection retries preserve the selected file. Rejections expose sheet/row diagnostics and a template link, without presenting sample metrics as the user’s results. Intelligence cards show the observed finding and next step first; evidence, statistics and limitations remain available through disclosure controls.

@@ -1,3 +1,4 @@
+import { BlobDatasetService } from './blob-service';
 import { getDatabase } from '../database';
 import { DatasetService } from './local-service';
 import { RemoteDatasetService, StorageUnavailableError } from './remote-service';
@@ -13,5 +14,7 @@ const remote = new RemoteDatasetService(() => {
 });
 
 // The choice is explicit. A broken remote store must never fall back to SQLite.
-export const datasetService = process.env.SUPABASE_URL || process.env.VERCEL ? remote : local;
+export const datasetService = process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID
+  ? new BlobDatasetService()
+  : process.env.SUPABASE_URL || process.env.VERCEL ? remote : local;
 export const defaultDatasetService = datasetService;

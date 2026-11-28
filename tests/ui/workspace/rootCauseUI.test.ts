@@ -100,34 +100,35 @@ describe('AR-03: Root Cause UI Component Integration', () => {
     expect(html).toContain('Root Cause Delay &amp; Cohort Investigation');
     expect(html).toContain('Analyzed Cases');
     expect(html).toContain('100');
-    expect(html).toContain('Non-Causal Methodology Notice');
-    expect(html).toContain('No causal assertions or individual employee performance inferences');
+    expect(html).toContain('How to read these findings');
+    expect(html).toContain('Individual employee performance is not assessed');
   });
 
   it('renders empirical observed finding separate from non-causal hypothesis', () => {
     const html = renderToStaticMarkup(createElement(RootCauseViewer, { summary: sampleSummary }));
-    expect(html).toContain('1. Observed Finding (Empirical Measurement)');
+    expect(html).toContain('Ready to investigate');
     expect(html).toContain('Operations to Quality exhibit mean waiting duration of 32.5 min');
-    expect(html).toContain('2. Cautious Hypothesis (Correlation ≠ Causality)');
+    expect(html).toContain('<details><summary>Evidence and method');
+    expect(html).toContain('Working hypothesis');
     expect(html).toContain('Cross-functional batching or queue handoff latency');
   });
 
   it('renders supporting statistics, limitations, and human investigation recommendations', () => {
     const html = renderToStaticMarkup(createElement(RootCauseViewer, { summary: sampleSummary }));
-    expect(html).toContain('3. Supporting Statistics');
-    expect(html).toContain('Delayed Mean:');
+    expect(html).toContain('Evidence and method');
+    expect(html).toContain('Compared group mean');
     expect(html).toContain('32.5 min');
-    expect(html).toContain('4. Methodology Limitations:');
+    expect(html).toContain('Limitations');
     expect(html).toContain('Timing correlation only');
-    expect(html).toContain('5. Recommended Human Investigation:');
+    expect(html).toContain('Next step');
     expect(html).toContain('Inspect queue handover protocols');
   });
 
   it('renders sample size guard warning when cohorts are insufficient', () => {
     const html = renderToStaticMarkup(createElement(RootCauseViewer, { summary: sampleSummary }));
-    expect(html).toContain('Sample Size Guard:');
-    expect(html).toContain('Insufficient Evidence (Small Cohort)');
-    expect(html).toContain('below the minimum threshold (n &lt; 5)');
+    expect(html).toContain('Limited evidence:');
+    expect(html).toContain('Small sample');
+    expect(html).toContain('check the sample requirement in each finding');
   });
 
   it('renders department cross-handoff dynamics matrix', () => {

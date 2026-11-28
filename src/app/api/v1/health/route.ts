@@ -1,3 +1,4 @@
+import { list } from '@vercel/blob';
 import { ENGINE_VERSION, SCHEMA_VERSION } from '@/contracts';
 import { datasetService } from '@/server/datasets';
 import { serverConfig } from '@/server/config';
@@ -7,7 +8,10 @@ export async function GET() {
   const diagnostic: { stage: string; missing?: string[]; upstreamStatus?: number } = { stage: 'local-storage' };
   try {
     // Exercise the configured storage, rather than reporting process liveness.
-    if (process.env.SUPABASE_URL || process.env.VERCEL) {
+    if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) {
+      diagnostic.stage = 'private-storage';
+      await list({ prefix: 'health/', limit: 1 });
+    } else if (process.env.SUPABASE_URL || process.env.VERCEL) {
       diagnostic.stage = 'configuration';
       const missing = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY'].filter(name => !process.env[name]);
       if (missing.length) { diagnostic.missing = missing; throw new Error('Storage configuration missing.'); }
@@ -21,7 +25,7 @@ export async function GET() {
         throw new Error('Storage check failed.');
       }
     } else { await datasetService.listDatasets(); }
-    return ok({ status: 'ok', storage: process.env.SUPABASE_URL ? 'durable' : 'local', maxUploadBytes: serverConfig().maxUploadBytes }, {
+    return ok({ status: 'ok', storage: process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID || process.env.SUPABASE_URL ? 'durable' : 'local', maxUploadBytes: serverConfig().maxUploadBytes }, {
       datasetId: null, schemaVersion: SCHEMA_VERSION, engineVersion: ENGINE_VERSION,
     });
   } catch {

@@ -21,9 +21,9 @@ export function CycleTimeChart({ medianElapsedMin, variants }: CycleTimeChartPro
     <p className={styles.baseline}>Dataset median <strong>{formatOverviewMinutes(medianElapsedMin)}</strong></p>
     {measured.length ? <>
       <div className={styles.bars} role="group" aria-label="Compare process path durations">
-        {measured.map((variant, index) => <button type="button" key={variant.id}
+        {measured.map((variant) => <button type="button" key={variant.id}
           aria-pressed={variant.id === selected?.id} onClick={() => setSelectedId(variant.id)} className={styles.barRow}>
-          <span>Path {index + 1}</span><span className={styles.barTrack} aria-hidden="true"><span style={{ width: `${100 * (variant.medianElapsedMin ?? 0) / max}%` }} /></span>
+          <span>Path {(variants ?? []).findIndex(v => v.id === variant.id) + 1}</span><span className={styles.barTrack} aria-hidden="true"><span style={{ width: `${100 * (variant.medianElapsedMin ?? 0) / max}%` }} /></span>
           <strong>{formatOverviewMinutes(variant.medianElapsedMin)}</strong>
         </button>)}
       </div>

@@ -33,6 +33,7 @@ export interface WorkbookImportFormProps {
   serviceReady?: boolean;
   isSubmitting?: boolean;
   pendingNotice?: string;
+  onRetryConnection?: () => void;
   onFileSelect?: (file: File | null) => void;
   onSubmit?: (payload: { scenario: string; file: File }) => void;
   className?: string;

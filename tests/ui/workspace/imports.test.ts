@@ -17,6 +17,8 @@ import {
   type ImportValidationReportData,
 } from '../../../src/components/workspace/imports';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 describe('workbook file validation and formatters', () => {
   it('accepts a single .xlsx filename within the upload limit', () => {
     expect(
@@ -105,7 +107,7 @@ describe('WorkbookImportForm', () => {
     expect(html).toContain('accept=".xlsx');
     expect(html).not.toContain('multiple');
     expect(html).toContain('Max size: 10 MB');
-    expect(html).toContain('Import service is pending');
+    expect(html).toContain('The workspace connection is unavailable');
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
   });
 
@@ -118,7 +120,7 @@ describe('WorkbookImportForm', () => {
       }),
     );
 
-    expect(html).toContain('Importing…');
+    expect(html).toContain('Analyzing your workbook…');
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
     expect(html).toMatch(/<select[^>]*disabled/);
   });
@@ -141,7 +143,7 @@ describe('WorkbookImportForm', () => {
 
     expect(html).toContain('Benchmark Workbook Input');
     expect(html).toContain('Procurement Baseline');
-    expect(html).toContain('Synthetic benchmark rule set');
+    expect(html).toContain('Choose the rules that apply to your process.');
     expect(html).toContain('Max size: 5 MB');
     expect(html).toContain('Run benchmark import');
   });
@@ -151,10 +153,12 @@ describe('ImportValidationReport and ImportsWorkspaceView', () => {
   it('renders an honest initial empty state while checking import service on /imports', () => {
     const html = renderToStaticMarkup(createElement(ImportsWorkspaceView));
 
-    expect(html).toContain('Imports');
-    expect(html).toContain('Checking import service…');
-    expect(html).toContain('Download workbook template');
-    expect(html).toContain('No validation report yet');
+    expect(html).toContain('Analyze your process');
+    expect(html).toContain('Checking the workspace connection…');
+    expect(html).toContain('Download template');
+    expect(html).not.toContain('No validation report yet');
+    expect(html.indexOf('Import your workbook')).toBeLessThan(html.indexOf('Need a workbook to start?'));
+    expect(html).toContain('Import &amp; analyze');
   });
 
   it('renders prepared status, zero/unknown counts, and sheet/row/reason issues', () => {

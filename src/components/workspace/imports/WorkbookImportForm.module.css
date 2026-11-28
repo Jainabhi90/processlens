@@ -320,3 +320,9 @@
     transform: none;
   }
 }
+
+.submitRow { justify-content:space-between; }
+.submitButton { min-height:3rem; }
+.dropzone { background:var(--pl-surface-subtle); border-color:var(--pl-border-strong); }
+.selectedFileCard { box-shadow:none; padding:.75rem 0 0; background:transparent; border:0; border-radius:0; border-top:1px solid var(--pl-border); }
+@media(max-width:600px) { .submitButton { width:100%; } }

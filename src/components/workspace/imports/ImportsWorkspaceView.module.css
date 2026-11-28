@@ -56,3 +56,12 @@
   }
 }
 .successActions { display:flex; flex-wrap:wrap; gap:.75rem; padding:1rem; background:var(--pl-green-bg); border:1px solid var(--pl-green-border); border-radius:.75rem; }
+
+.page { max-width: 54rem; margin-inline: auto; width: 100%; }
+.steps { list-style:none; display:flex; flex-wrap:wrap; gap:1rem 2rem; padding:0; margin:0; color:var(--pl-ink-muted); font-size:.875rem; }
+.steps li { display:flex; align-items:center; gap:.5rem; }
+.steps span { display:grid; place-items:center; width:1.75rem; height:1.75rem; border-radius:50%; background:var(--pl-surface); border:1px solid var(--pl-border); font-weight:700; }
+.problem { padding:1.25rem; border:1px solid var(--pl-red-border); border-radius:.75rem; background:var(--pl-surface); }
+.problem h2 { font-size:1.125rem; margin:0 0 .5rem; }
+.details { padding:1rem; border:1px solid var(--pl-border); border-radius:.75rem; background:var(--pl-surface); }
+.details summary { cursor:pointer; font-weight:600; }
