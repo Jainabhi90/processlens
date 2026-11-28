@@ -42,11 +42,23 @@ export const complianceGuard = {
     const flags: ConformanceFlag[] = [];
     const reasons: string[] = [];
 
-    const isAuthorized = isRouteAuthorized(routeAuthorization);
+    // P0-03: Reject safe eligibility for:
+    // - Novel routes (containing unknown activities or not matching configured SOP)
+    // - Ambiguous routes
+    // - Non-exact / deviated routes without explicit approved policy semantics
+    // - Unauthorized alternatives
+    // - Missing mandatory controls
+    // - Mandatory-order violations
+    // - Unknown eligibility
 
-    if (match.kind === 'unknown') {
+    // 1. Novel routes or unknown activities
+    if (match.hasUnknownActivities || match.kind === 'unknown') {
       flags.push('UNKNOWN_ROUTE');
-      reasons.push('Candidate route contains unknown activities or does not match configured SOP.');
+      reasons.push(
+        match.hasUnknownActivities
+          ? `Candidate route contains unknown activities not in SOP: ${match.unknownActivities.join(', ')}.`
+          : 'Candidate route does not match any recognized configured SOP route.'
+      );
       return {
         isSafe: false,
         isConforming: false,
@@ -57,6 +69,25 @@ export const complianceGuard = {
       };
     }
 
+    // 2. Ambiguous routes
+    if (match.isAmbiguous || match.kind === 'ambiguous') {
+      flags.push('UNKNOWN_ROUTE');
+      reasons.push(
+        `Candidate route is ambiguous between multiple candidate SOP routes: ${match.candidateRoutes
+          .map((r) => r.route)
+          .join(', ')}.`
+      );
+      return {
+        isSafe: false,
+        isConforming: false,
+        route: `Ambiguous (${match.candidateRoutes.map((r) => r.route).join(' vs ')})`,
+        verdict: 'unknown',
+        flags,
+        reasons,
+      };
+    }
+
+    // 3. Exact standard route
     if (match.kind === 'exact-standard') {
       flags.push('STANDARD_PATH');
       return {
@@ -69,6 +100,7 @@ export const complianceGuard = {
       };
     }
 
+    // 4. Exact approved alternative
     if (match.kind === 'exact-approved-alternative') {
       flags.push('APPROVED_ALTERNATIVE');
       return {
@@ -81,6 +113,7 @@ export const complianceGuard = {
       };
     }
 
+    // 5. Unauthorized alternative
     if (match.kind === 'unauthorized-alternative') {
       flags.push('UNAUTHORIZED_ALTERNATIVE');
       reasons.push(`Alternative route '${match.referenceRoute?.route}' requires 'Approved' route authorization.`);
@@ -94,42 +127,65 @@ export const complianceGuard = {
       };
     }
 
-    // Deviated or non-exact candidate path: check mandatory controls
+    // 6. Deviated / non-exact routes:
+    // "Reject safe eligibility for non-exact routes without explicit approved policy semantics"
+    // An arbitrary deviated or shortcut path is NOT safe unless it is an authorized exact alternative or standard
+    const isAuthorized = isRouteAuthorized(routeAuthorization);
     const refRoute = match.referenceRoute;
+
     if (refRoute) {
-      // Check mandatory presence
+      if (!refRoute.isStandard && !isAuthorized) {
+        flags.push('UNAUTHORIZED_ALTERNATIVE');
+        reasons.push(`Candidate route is an alternative route without 'Approved' route authorization.`);
+      }
+
+      // Check occurrence-aware mandatory control presence
+      const candidateOccurrences = candidatePath.map((activity, index) => ({
+        activity,
+        index,
+        used: false,
+      }));
+
+      const matchedMandatory: { step: (typeof refRoute.steps)[number]; observedIndex: number }[] = [];
+
       for (const m of refRoute.mandatorySteps) {
-        if (!candidatePath.includes(m.activity)) {
+        const occ = candidateOccurrences.find((c) => !c.used && c.activity === m.activity);
+        if (occ) {
+          occ.used = true;
+          matchedMandatory.push({ step: m, observedIndex: occ.index });
+        } else {
           flags.push('MISSING_MANDATORY');
-          reasons.push(`Mandatory control '${m.activity}' is missing from candidate path.`);
+          reasons.push(`Mandatory control '${m.activity}' (sequence ${m.sequence}) is missing from candidate path.`);
         }
       }
 
-      // Check mandatory order
-      for (const m of refRoute.mandatorySteps) {
-        const mIdx = candidatePath.indexOf(m.activity);
-        if (mIdx !== -1) {
-          for (const later of refRoute.steps) {
-            if (later.sequence > m.sequence) {
-              const laterIdx = candidatePath.indexOf(later.activity);
-              if (laterIdx !== -1 && laterIdx < mIdx) {
-                flags.push('MANDATORY_ORDER_GAP');
-                reasons.push(`Mandatory control '${m.activity}' appears after later step '${later.activity}'.`);
-              }
+      // Check mandatory ordering against later steps in reference route
+      for (const mMatch of matchedMandatory) {
+        for (const laterStep of refRoute.steps) {
+          if (laterStep.sequence > mMatch.step.sequence) {
+            const laterIdx = candidatePath.indexOf(laterStep.activity);
+            if (laterIdx !== -1 && laterIdx < mMatch.observedIndex) {
+              flags.push('MANDATORY_ORDER_GAP');
+              reasons.push(
+                `Mandatory control '${mMatch.step.activity}' appears after later step '${laterStep.activity}'.`
+              );
             }
           }
         }
       }
     }
 
-    const hasControlGap = flags.includes('MISSING_MANDATORY') || flags.includes('MANDATORY_ORDER_GAP');
-    const isSafe = !hasControlGap && (match.referenceRoute?.isStandard || isAuthorized);
+    // A candidate route is safe ONLY if it is an exact conforming route (or strictly safe non-deviated authorized path).
+    // Deviated candidate routes are review-worthy and not safe for optimization recommendations.
+    reasons.push('Candidate route deviates from configured reference route and cannot be automatically approved.');
 
     return {
-      isSafe,
-      isConforming: isSafe && flags.length === 0,
+      isSafe: false,
+      isConforming: false,
       route: match.referenceRoute?.route ?? 'Deviated',
-      verdict: hasControlGap ? 'control-gap' : 'review',
+      verdict: flags.includes('MISSING_MANDATORY') || flags.includes('MANDATORY_ORDER_GAP')
+        ? 'control-gap'
+        : 'review',
       flags,
       reasons,
     };

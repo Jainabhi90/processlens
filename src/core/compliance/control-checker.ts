@@ -8,9 +8,10 @@ import type {
   ConformanceVerdict,
   RouteSOP,
 } from './types';
+import { FLAGS } from './types';
 
 export function evaluateCase(input: CaseEvaluationInput): ConformanceResult {
-  const { caseResult, caseInput, sopIndex, routeMatch, validEventIdSet } = input;
+  const { datasetId, caseResult, caseInput, sopIndex, routeMatch, caseEventIdSet } = input;
 
   const caseId = caseResult.caseId;
   const observedPath = caseResult.path ? [...caseResult.path] : [];
@@ -23,26 +24,26 @@ export function evaluateCase(input: CaseEvaluationInput): ConformanceResult {
   const applicableRuleIds = new Set<string>();
 
   // Collect raw evidenceIds from caseResult activities and longestWait
-  const evidenceIds = new Set<string>();
+  const candidateEvidenceIds = new Set<string>();
   if (caseResult.activities) {
     for (const act of caseResult.activities) {
-      if (act.startEventId) evidenceIds.add(act.startEventId);
-      if (act.endEventId) evidenceIds.add(act.endEventId);
+      if (act.startEventId) candidateEvidenceIds.add(act.startEventId);
+      if (act.endEventId) candidateEvidenceIds.add(act.endEventId);
     }
   }
   if (caseResult.longestWait?.eventIds) {
     for (const eid of caseResult.longestWait.eventIds) {
-      evidenceIds.add(eid);
+      candidateEvidenceIds.add(eid);
     }
   }
   if (caseResult.evidenceIds) {
     for (const eid of caseResult.evidenceIds) {
-      evidenceIds.add(eid);
+      candidateEvidenceIds.add(eid);
     }
   }
 
-  // Filter evidenceIds strictly to valid dataset events (never fabricated IDs)
-  const validEvidenceIds = Array.from(evidenceIds).filter((eid) => validEventIdSet.has(eid));
+  // Filter evidenceIds strictly to valid events belonging to THIS case and dataset (reject foreign and fabricated)
+  const validEvidenceIds = Array.from(candidateEvidenceIds).filter((eid) => caseEventIdSet.has(eid));
 
   // Determine initial evidence quality and flag EVIDENCE_GAP if corrupted/partial/invalid
   let quality: ConformanceResult['quality'] = caseResult.dataQuality ?? 'complete';
@@ -61,24 +62,6 @@ export function evaluateCase(input: CaseEvaluationInput): ConformanceResult {
       quality = 'partial';
     }
     limitations.push('Evidence is incomplete, conflicting, or contains unpaired/corrupted lifecycle records.');
-  }
-
-  // Repetition & Rework detection
-  const repetition = analyzeRepetition(caseResult.activities, observedPath);
-  if (repetition.hasRepeatedActivity) {
-    flags.add('REPEATED_ACTIVITY');
-    applicableRuleIds.add('P5');
-  }
-  if (repetition.hasRework) {
-    flags.add('REWORK');
-    applicableRuleIds.add('P5');
-  }
-
-  // In-progress vs Completed evaluation
-  const isInProgress = caseStatus === 'In progress';
-  if (isInProgress) {
-    flags.add('INCOMPLETE');
-    applicableRuleIds.add('P4');
   }
 
   // Route assignment and classification
@@ -139,6 +122,58 @@ export function evaluateCase(input: CaseEvaluationInput): ConformanceResult {
       break;
   }
 
+  // Repetition & Rework detection
+  // If an activity is repeated as part of configured SOP (e.g. 2 occurrences of Budget review in SOP),
+  // extra occurrences beyond the SOP count trigger REPEATED_ACTIVITY.
+  const expectedActivityCounts = new Map<string, number>();
+  if (referenceRoute) {
+    for (const step of referenceRoute.steps) {
+      expectedActivityCounts.set(step.activity, (expectedActivityCounts.get(step.activity) ?? 0) + 1);
+    }
+  }
+
+  const repetition = analyzeRepetition(caseResult.activities, observedPath);
+  if (repetition.hasRepeatedActivity) {
+    // Only flag REPEATED_ACTIVITY if observed count exceeds configured SOP occurrences for any activity
+    let hasUnplannedRepeat = false;
+    for (const repAct of repetition.repeatedActivities) {
+      const allowed = expectedActivityCounts.get(repAct) ?? 1;
+      const observedCount = observedPath.filter((a) => a === repAct).length;
+      if (observedCount > allowed) {
+        hasUnplannedRepeat = true;
+        break;
+      }
+    }
+    if (hasUnplannedRepeat) {
+      flags.add('REPEATED_ACTIVITY');
+      applicableRuleIds.add('P5');
+    }
+  }
+
+  if (repetition.hasRework) {
+    // Check if rework was planned in SOP (e.g. sequence contains same activity separated)
+    let hasUnplannedRework = false;
+    for (const reworkAct of repetition.reworkActivities) {
+      const allowed = expectedActivityCounts.get(reworkAct) ?? 1;
+      if (allowed <= 1) {
+        hasUnplannedRework = true;
+        break;
+      }
+    }
+    if (hasUnplannedRework) {
+      flags.add('REWORK');
+      applicableRuleIds.add('P5');
+    }
+  }
+
+  // In-progress vs Completed evaluation
+  const isInProgress = caseStatus === 'In progress';
+  const isUnknownStatus = caseStatus === 'Unknown';
+  if (isInProgress) {
+    flags.add('INCOMPLETE');
+    applicableRuleIds.add('P4');
+  }
+
   // Add SOP rule IDs for reference route
   if (referenceRoute) {
     for (const step of referenceRoute.steps) {
@@ -146,69 +181,105 @@ export function evaluateCase(input: CaseEvaluationInput): ConformanceResult {
     }
   }
 
-  // Mandatory control checking & Order checking
+  // Mandatory control checking & Order checking with OCCURRENCE-AWARE alignment
   let hasMissingMandatory = false;
   let hasMandatoryOrderGap = false;
   let hasOrderDeviation = false;
 
   if (referenceRoute) {
-    // 1. Check Mandatory Steps
-    for (const mandStep of referenceRoute.mandatorySteps) {
-      const isCompleted = completedPath.includes(mandStep.activity);
-      if (!isCompleted) {
-        if (!isInProgress) {
-          hasMissingMandatory = true;
-          flags.add('MISSING_MANDATORY');
-          applicableRuleIds.add(`SOP:${JSON.stringify([mandStep.route, mandStep.sequence])}`);
+    // Check occurrence-aware alignment for mandatory and required steps
+    // Build array of unused completed activity occurrences
+    const completedOccurrences = completedPath.map((activity, index) => ({
+      activity,
+      index,
+      used: false,
+    }));
 
-          // Finding: missing mandatory completion
-          findings.push(
-            createFinding({
-              id: `FND-${caseId}-MISSING-MANDATORY-${mandStep.activity}`,
-              datasetId: 'unknown',
-              kind: 'observation',
-              title: `Missing mandatory completion: ${mandStep.activity}`,
-              value: mandStep.activity,
-              method: 'SOP mandatory completion check',
-              caseIds: [caseId],
-              eventIds: validEvidenceIds,
-              ruleIds: [`SOP:${JSON.stringify([mandStep.route, mandStep.sequence])}`],
-              limitations: hasCorruptedOrMissingLifecycle
-                ? ['Evidence gap present; control may have occurred without valid logged completion.']
-                : [],
-              recommendation: `Verify whether mandatory control '${mandStep.activity}' was performed outside system logging. Do not assume fraud.`,
-              quality: quality === 'invalid' ? 'unknown' : quality,
-            })
-          );
-        }
+    // Step-by-step match for referenceRoute steps
+    // Each SOP step must be matched by a distinct valid observed occurrence
+    const matchedSopSteps: {
+      sopStep: (typeof referenceRoute.steps)[number];
+      observedIndex: number;
+    }[] = [];
+
+    for (const step of referenceRoute.steps) {
+      // Find the first unused completed occurrence of this activity
+      const match = completedOccurrences.find(
+        (occ) => !occ.used && occ.activity === step.activity
+      );
+
+      if (match) {
+        match.used = true;
+        matchedSopSteps.push({
+          sopStep: step,
+          observedIndex: match.index,
+        });
       } else {
-        // Completed: verify mandatory control precedes applicable later required/mandatory steps
-        const mandIndex = completedPath.indexOf(mandStep.activity);
-        for (const laterStep of referenceRoute.steps) {
-          if (laterStep.sequence > mandStep.sequence) {
-            const laterIndex = completedPath.indexOf(laterStep.activity);
-            if (laterIndex !== -1 && laterIndex < mandIndex) {
+        // Not matched
+        if (!isInProgress) {
+          if (step.control === 'Mandatory') {
+            hasMissingMandatory = true;
+            flags.add('MISSING_MANDATORY');
+            applicableRuleIds.add(`SOP:${JSON.stringify([step.route, step.sequence])}`);
+
+            findings.push(
+              createFinding({
+                id: `FND-${caseId}-MISSING-MANDATORY-${step.activity}-${step.sequence}`,
+                datasetId,
+                kind: 'observation',
+                title: `Missing mandatory completion: ${step.activity} (sequence ${step.sequence})`,
+                value: step.activity,
+                method: 'SOP mandatory completion check',
+                caseIds: [caseId],
+                eventIds: validEvidenceIds,
+                ruleIds: [`SOP:${JSON.stringify([step.route, step.sequence])}`],
+                limitations: hasCorruptedOrMissingLifecycle
+                  ? ['Evidence gap present; control may have occurred without valid logged completion.']
+                  : isUnknownStatus
+                  ? ['Case status is Unknown; control may not be a confirmed completed omission.']
+                  : [],
+                recommendation: `Verify whether mandatory control '${step.activity}' was performed outside system logging. Do not assume fraud.`,
+                quality: quality === 'invalid' ? 'unknown' : quality,
+              })
+            );
+          } else {
+            flags.add('REQUIRED_STEP_GAP');
+            applicableRuleIds.add(`SOP:${JSON.stringify([step.route, step.sequence])}`);
+          }
+        }
+      }
+    }
+
+    // Check mandatory ordering:
+    // Mandatory controls must precede applicable later steps
+    for (const mMatch of matchedSopSteps) {
+      if (mMatch.sopStep.control === 'Mandatory') {
+        for (const laterMatch of matchedSopSteps) {
+          if (laterMatch.sopStep.sequence > mMatch.sopStep.sequence) {
+            if (laterMatch.observedIndex < mMatch.observedIndex) {
               hasMandatoryOrderGap = true;
               flags.add('MANDATORY_ORDER_GAP');
-              applicableRuleIds.add(`SOP:${JSON.stringify([mandStep.route, mandStep.sequence])}`);
-              applicableRuleIds.add(`SOP:${JSON.stringify([laterStep.route, laterStep.sequence])}`);
+              applicableRuleIds.add(`SOP:${JSON.stringify([mMatch.sopStep.route, mMatch.sopStep.sequence])}`);
+              applicableRuleIds.add(`SOP:${JSON.stringify([laterMatch.sopStep.route, laterMatch.sopStep.sequence])}`);
 
               findings.push(
                 createFinding({
-                  id: `FND-${caseId}-MANDATORY-ORDER-${mandStep.activity}`,
-                  datasetId: 'unknown',
+                  id: `FND-${caseId}-MANDATORY-ORDER-${mMatch.sopStep.activity}-${mMatch.sopStep.sequence}`,
+                  datasetId,
                   kind: 'observation',
-                  title: `Mandatory order breach: ${mandStep.activity} occurred after later step ${laterStep.activity}`,
-                  value: `${laterStep.activity} -> ${mandStep.activity}`,
+                  title: `Mandatory order breach: ${mMatch.sopStep.activity} occurred after later step ${laterMatch.sopStep.activity}`,
+                  value: `${laterMatch.sopStep.activity} -> ${mMatch.sopStep.activity}`,
                   method: 'SOP sequence order verification',
                   caseIds: [caseId],
                   eventIds: validEvidenceIds,
                   ruleIds: [
-                    `SOP:${JSON.stringify([mandStep.route, mandStep.sequence])}`,
-                    `SOP:${JSON.stringify([laterStep.route, laterStep.sequence])}`,
+                    `SOP:${JSON.stringify([mMatch.sopStep.route, mMatch.sopStep.sequence])}`,
+                    `SOP:${JSON.stringify([laterMatch.sopStep.route, laterMatch.sopStep.sequence])}`,
                   ],
-                  limitations: [],
-                  recommendation: `Investigate why later step '${laterStep.activity}' was executed before mandatory control '${mandStep.activity}' completed.`,
+                  limitations: isUnknownStatus
+                    ? ['Case status is Unknown; sequencing finding requires operational verification.']
+                    : [],
+                  recommendation: `Investigate why later step '${laterMatch.sopStep.activity}' was executed before mandatory control '${mMatch.sopStep.activity}' completed.`,
                   quality: quality === 'invalid' ? 'unknown' : quality,
                 })
               );
@@ -218,27 +289,24 @@ export function evaluateCase(input: CaseEvaluationInput): ConformanceResult {
       }
     }
 
-    // 2. Check Required Steps (Ordinary required step gap)
-    for (const reqStep of referenceRoute.requiredSteps) {
-      if (!completedPath.includes(reqStep.activity)) {
-        if (!isInProgress) {
-          flags.add('REQUIRED_STEP_GAP');
-          applicableRuleIds.add(`SOP:${JSON.stringify([reqStep.route, reqStep.sequence])}`);
-        }
-      }
-    }
-
-    // 3. Check Ordinary Order Deviation among completed steps
-    let lastRefSeq = -1;
-    for (const actName of completedPath) {
-      const step = referenceRoute.steps.find((s) => s.activity === actName);
-      if (step) {
-        if (step.sequence < lastRefSeq) {
+    // Check Ordinary Order Deviation among completed steps
+    // Use the matched SOP steps' observedIndex order compared to their SOP sequence order.
+    // If an observed step occurred before another observed step, but in SOP sequence it comes later,
+    // that represents an order deviation.
+    for (let i = 0; i < matchedSopSteps.length; i++) {
+      for (let j = i + 1; j < matchedSopSteps.length; j++) {
+        const stepA = matchedSopSteps[i];
+        const stepB = matchedSopSteps[j];
+        if (stepA.sopStep.sequence < stepB.sopStep.sequence && stepA.observedIndex > stepB.observedIndex) {
           hasOrderDeviation = true;
-        } else {
-          lastRefSeq = step.sequence;
+          break;
+        }
+        if (stepA.sopStep.sequence > stepB.sopStep.sequence && stepA.observedIndex < stepB.observedIndex) {
+          hasOrderDeviation = true;
+          break;
         }
       }
+      if (hasOrderDeviation) break;
     }
     if (hasOrderDeviation) {
       flags.add('ORDER_DEVIATION');
@@ -253,7 +321,7 @@ export function evaluateCase(input: CaseEvaluationInput): ConformanceResult {
           findings.push(
             createFinding({
               id: `FND-${caseId}-MISSING-COMMON-MANDATORY-${commonMandatory}`,
-              datasetId: 'unknown',
+              datasetId,
               kind: 'observation',
               title: `Missing common mandatory completion: ${commonMandatory}`,
               value: commonMandatory,
@@ -273,19 +341,35 @@ export function evaluateCase(input: CaseEvaluationInput): ConformanceResult {
     }
   }
 
+  // Preserve pre-existing caseResult flags if any
+  if (caseResult.flags) {
+    for (const f of caseResult.flags) {
+      if ((FLAGS as readonly string[]).includes(f)) {
+        flags.add(f as ConformanceFlag);
+      }
+    }
+  }
+
   // Determine Final Verdict
   // Hierarchy:
   // 1. Incomplete cases: 'incomplete' (never completed-violation verdict)
-  // 2. Control gaps: 'control-gap' (only when evidence is reliable and mandatory control is demonstrably breached)
+  // 2. Unknown-status cases: 'unknown' or 'review' with explicit limitations (never a final completed 'control-gap' verdict)
+  // 3. Control gaps: 'control-gap' (ONLY when case is Completed with reliable evidence and mandatory control is demonstrably breached)
   //    If evidence is unreliable (EVIDENCE_GAP), absence of evidence must not be a confirmed control-gap -> 'review'
-  // 3. Review: 'review' (rework, repetition, order deviation, required step gap, unauthorized alternative, ambiguous route)
-  // 4. Unknown: 'unknown' (unknown route)
-  // 5. Conforming: 'conforming' (standard path or approved alternative without control gaps or review conditions)
+  // 4. Review: 'review' (rework, repetition, order deviation, required step gap, unauthorized alternative, ambiguous route)
+  // 5. Unknown: 'unknown' (unknown route or unknown status without specific findings)
+  // 6. Conforming: 'conforming' (standard path or approved alternative without control gaps or review conditions)
 
   let verdict: ConformanceVerdict;
 
   if (isInProgress) {
     verdict = 'incomplete';
+  } else if (isUnknownStatus) {
+    // P0-01: Unknown-status cases must remain unknown or review with explicit limitations, NEVER control-gap
+    verdict = (hasMissingMandatory || hasMandatoryOrderGap || flags.has('UNAUTHORIZED_ALTERNATIVE') || flags.has('ORDER_DEVIATION'))
+      ? 'review'
+      : 'unknown';
+    limitations.push('Case status is Unknown; observed gaps cannot be confirmed as completed violations.');
   } else if (hasMissingMandatory || hasMandatoryOrderGap) {
     if (hasCorruptedOrMissingLifecycle) {
       // Unreliable evidence: do not turn absence of evidence into an unsupported confirmed violation
