@@ -21,6 +21,7 @@ import {
 } from './navItems';
 import tokens from '../tokens.module.css';
 import styles from './WorkspaceShell.module.css';
+import type { DatasetMetadata } from '@/contracts/handoff';
 
 export interface WorkspaceShellProps {
   children?: ReactNode;
@@ -97,6 +98,55 @@ export function WorkspaceShell({
   caseListHref = '/cases',
 }: WorkspaceShellProps) {
   const existingDatasetContext = useOptionalWorkspaceDataset();
+  const [loadedDatasetConfig, setLoadedDatasetConfig] =
+    useState<WorkspaceDatasetConfig>({
+      status: 'loading',
+      options: [],
+    });
+
+  useEffect(() => {
+    if (datasetConfig) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    fetch('/api/v1/datasets', { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`Dataset list request failed with HTTP ${response.status}.`);
+        }
+        return (await response.json()) as { data?: DatasetMetadata[] };
+      })
+      .then((body) => {
+        if (controller.signal.aborted) return;
+
+        const options = (body.data ?? []).map((dataset) => ({
+          datasetId: dataset.datasetId,
+          name: dataset.name,
+          scenario: dataset.scenario,
+        }));
+
+        setLoadedDatasetConfig(
+          options.length > 0
+            ? { status: 'ready', options }
+            : { status: 'empty', options: [] },
+        );
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setLoadedDatasetConfig({
+          status: 'unavailable',
+          options: [],
+          statusMessage:
+            error instanceof Error
+              ? error.message
+              : 'Dataset service is unavailable.',
+        });
+      });
+
+    return () => controller.abort();
+  }, [datasetConfig]);
 
   if (existingDatasetContext) {
     return (
@@ -107,7 +157,7 @@ export function WorkspaceShell({
   }
 
   return (
-    <WorkspaceDatasetProvider config={datasetConfig}>
+    <WorkspaceDatasetProvider config={datasetConfig ?? loadedDatasetConfig}>
       <WorkspaceShellContent caseListHref={caseListHref}>
         {children}
       </WorkspaceShellContent>

@@ -78,7 +78,7 @@ describe('dataset state helpers', () => {
 });
 
 describe('WorkspaceShell DatasetSelector states', () => {
-  it('shows dataset selection as unavailable on normal workspace routes by default', () => {
+  it('loads the dataset list on normal workspace routes by default', () => {
     mockPathname = '/';
     const html = renderToStaticMarkup(
       createElement(
@@ -90,9 +90,9 @@ describe('WorkspaceShell DatasetSelector states', () => {
 
     expect(html).toContain('aria-label="Active dataset"');
     expect(html).toContain('disabled');
-    expect(html).toContain('Dataset unavailable (API pending)');
+    expect(html).toContain('Loading datasets…');
     expect(html).toContain(
-      'Dataset selection is unavailable until the dataset list API is connected.',
+      'Loading available datasets from the workspace.',
     );
   });
 
