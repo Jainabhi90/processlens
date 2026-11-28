@@ -152,7 +152,7 @@ describe('ImportValidationReport and ImportsWorkspaceView', () => {
     const html = renderToStaticMarkup(createElement(ImportsWorkspaceView));
 
     expect(html).toContain('Imports');
-    expect(html).toContain('Import service unavailable');
+    expect(html).toContain('Checking import service…');
     expect(html).toContain('Download workbook template');
     expect(html).toContain('No validation report yet');
   });

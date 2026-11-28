@@ -31,7 +31,7 @@ export function ImportsWorkspaceView({
   report: initialReport = null,
 }: ImportsWorkspaceViewProps) {
   const workspace = useOptionalWorkspaceDataset();
-  const [serviceReady, setServiceReady] = useState(false);
+  const [serviceReady, setServiceReady] = useState<boolean | null>(null);
   const [maxUploadBytes, setMaxUploadBytes] = useState(DEFAULT_MAX_UPLOAD_BYTES);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [report, setReport] = useState<ImportValidationReportData | null>(
@@ -145,8 +145,8 @@ export function ImportsWorkspaceView({
           </p>
         </div>
         <StatusLabel
-          label={serviceReady ? 'Import service ready' : 'Import service unavailable'}
-          tone={serviceReady ? 'success' : 'warning'}
+          label={serviceReady === null ? 'Checking import service…' : serviceReady ? 'Import service ready' : 'Import service unavailable'}
+          tone={serviceReady === null ? 'info' : serviceReady ? 'success' : 'warning'}
           size="md"
         />
       </header>
@@ -159,7 +159,8 @@ export function ImportsWorkspaceView({
             title="Import your workbook"
             scenarioOptions={DEFAULT_IMPORT_SCENARIO_OPTIONS}
             maxUploadBytes={maxUploadBytes}
-            serviceReady={serviceReady}
+            serviceReady={serviceReady === true}
+            pendingNotice={serviceReady === null ? "Checking the workspace connection…" : "Your workspace could not be reached. Refresh this page to try again. Your workbook has not been uploaded."}
             isSubmitting={isSubmitting}
             onSubmit={handleSubmit}
           />

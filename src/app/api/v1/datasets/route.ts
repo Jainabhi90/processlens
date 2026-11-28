@@ -1,7 +1,7 @@
 import { ENGINE_VERSION, SCHEMA_VERSION, scenarioSchema } from '../../../../contracts';
 import { serverConfig } from '../../../../server/config';
 import { datasetService, OversizedUploadError, StorageUnavailableError } from '../../../../server/datasets';
-import { failure, internalFailure, ok } from '../../../../server/http';
+import { failure, internalFailure, ok, isSameOriginRequest } from '../../../../server/http';
 export const runtime = 'nodejs';
 const meta = { datasetId: null, schemaVersion: SCHEMA_VERSION, engineVersion: ENGINE_VERSION };
 export async function GET() {
@@ -9,8 +9,7 @@ export async function GET() {
 }
 export async function POST(request: Request) {
   try {
-    const origin = request.headers.get('origin');
-    if (origin && origin !== new URL(request.url).origin) return failure(403, 'ORIGIN_MISMATCH', 'Upload from this workspace only.');
+    if (!isSameOriginRequest(request)) return failure(403, 'ORIGIN_MISMATCH', 'Upload from this workspace only.');
     const config = serverConfig();
     const limit = config.maxUploadBytes + 65536;
     const length = request.headers.get('content-length');

@@ -188,8 +188,10 @@ export function ReplayDashboard({
   const handleStep = (delta: number) => {
     if (!timeline || timeline.minMs === null || timeline.maxMs === null) return;
     stopPlayback();
-    const stepSize = Math.max(100, Math.round((timeline.maxMs - timeline.minMs) / 50));
-    const next = Math.max(timeline.minMs, Math.min(timeline.maxMs, cursorMs + delta * stepSize));
+    const timestamps = [...new Set(timeline.entries.map(entry => entry.tsMs))].sort((a, b) => a - b);
+    const next = delta > 0
+      ? timestamps.find(ts => ts > cursorMs) ?? timeline.maxMs
+      : timestamps.findLast(ts => ts < cursorMs) ?? timeline.minMs;
     setCursorMs(next);
     void fetchSnapshot(datasetId, next);
   };
