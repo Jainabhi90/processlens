@@ -146,7 +146,7 @@ export function CycleTimeChart({
         hasChartSeries ? (
           <div
             className={styles.pillTabs}
-            role="tablist"
+            role="group"
             aria-label="Inspect prepared variant duration"
           >
             {coords.map((pt, index) => {
@@ -155,8 +155,7 @@ export function CycleTimeChart({
                 <button
                   key={pt.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isSelected}
+                  aria-pressed={isSelected}
                   className={
                     isSelected
                       ? `${styles.pillTab} ${styles.pillTabActive}`

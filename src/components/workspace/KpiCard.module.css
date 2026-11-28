@@ -28,9 +28,8 @@
   --kpi-spark: var(--pl-ink-subtle, #64748b);
 }
 
-/* Bold primary hero card (Wallet Shot #2 anchor) */
 .surfaceHero {
-  background: linear-gradient(155deg, #0b1026 0%, #141d3d 100%);
+  background: linear-gradient(115deg, var(--pl-hero-bg), var(--pl-hero-bg-end));
   border-color: #1f2b52;
   color: #ffffff;
   box-shadow: var(--pl-shadow-hero, 0 14px 32px rgba(11, 16, 38, 0.16));
@@ -56,11 +55,10 @@
   color: #ffffff;
 }
 
-/* Quieter pastel secondary KPI surfaces (Wallet Shot #2 2x2 grid) */
 .surfacePeach {
   background-color: var(--pl-pastel-peach, #fff5ee);
   border-color: var(--pl-pastel-peach-border, #f8dfc9);
-  --kpi-spark: #c2591b;
+  --kpi-spark: var(--pl-pastel-peach-ink);
 }
 
 .surfacePeach .cornerBadge {
@@ -71,7 +69,7 @@
 .surfaceMint {
   background-color: var(--pl-pastel-mint, #effaf2);
   border-color: var(--pl-pastel-mint-border, #cbead5);
-  --kpi-spark: #137346;
+  --kpi-spark: var(--pl-pastel-mint-ink);
 }
 
 .surfaceMint .cornerBadge {
@@ -82,7 +80,7 @@
 .surfaceIce {
   background-color: var(--pl-pastel-ice, #eef7ff);
   border-color: var(--pl-pastel-ice-border, #cde4fb);
-  --kpi-spark: #185fa3;
+  --kpi-spark: var(--pl-pastel-ice-ink);
 }
 
 .surfaceIce .cornerBadge {
@@ -162,6 +160,8 @@
 
 .sparkline {
   flex-shrink: 0;
+  width: clamp(2.7rem, 7vw, 5.35rem);
+  overflow: visible;
   color: var(--kpi-spark, #2458db);
   opacity: 0.9;
 }

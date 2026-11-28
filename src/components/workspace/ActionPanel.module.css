@@ -17,9 +17,8 @@
   border-top-color: var(--pl-border-strong, #cdd6e4);
 }
 
-/* Bold primary hero panel — navy-to-slate-blue restrained gradient */
 .toneHero {
-  background: linear-gradient(145deg, var(--pl-navy-950, #111b30) 0%, var(--pl-navy-800, #1e2d50) 100%);
+  background: linear-gradient(115deg, var(--pl-hero-bg), var(--pl-hero-bg-end));
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-top: 1px solid rgba(255, 255, 255, 0.14);
   color: #ffffff;
@@ -27,7 +26,7 @@
 }
 
 .toneHero .eyebrow {
-  color: #93c5fd;
+  color: var(--pl-pastel-mint, #def0e5);
 }
 
 .toneHero .title {
