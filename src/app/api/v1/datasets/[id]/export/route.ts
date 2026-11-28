@@ -1,5 +1,15 @@
-import { failure } from '@/server/http';
+import { handleDatasetExport } from '@/server/export';
 
-export function GET() {
-  return failure(501, 'NOT_IMPLEMENTED', 'This endpoint is under development.');
+export const runtime = 'nodejs';
+
+type RouteContext = {
+  params: Promise<{ id: string }> | { id: string };
+};
+
+export async function GET(request: Request, context: RouteContext): Promise<Response> {
+  const resolvedParams = await Promise.resolve(context.params);
+  const { id } = resolvedParams;
+  const url = new URL(request.url);
+
+  return handleDatasetExport(id, url);
 }
