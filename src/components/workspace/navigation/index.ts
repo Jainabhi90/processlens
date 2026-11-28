@@ -1,5 +1,27 @@
 export { WorkspaceShell } from './WorkspaceShell';
 export type { WorkspaceShellProps } from './WorkspaceShell';
+export { DatasetSelector } from './DatasetSelector';
+export type { DatasetSelectorProps } from './DatasetSelector';
+export {
+  WorkspaceDatasetProvider,
+  useWorkspaceDataset,
+  useOptionalWorkspaceDataset,
+} from './DatasetContext';
+export type {
+  WorkspaceDatasetContextValue,
+  WorkspaceDatasetProviderProps,
+} from './DatasetContext';
+export {
+  applyDatasetSelection,
+  isCaseDetailPathname,
+  resolveNextActiveDatasetId,
+} from './datasetState';
+export type {
+  WorkspaceDatasetConfig,
+  WorkspaceDatasetOption,
+  WorkspaceDatasetSelectionState,
+  WorkspaceDatasetSelectionStatus,
+} from './datasetState';
 export { NavIcon } from './NavIcon';
 export type { NavIconProps } from './NavIcon';
 export {

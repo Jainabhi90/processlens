@@ -3,7 +3,16 @@
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  WorkspaceDatasetProvider,
+  useOptionalWorkspaceDataset,
+} from './DatasetContext';
+import { DatasetSelector } from './DatasetSelector';
+import {
+  isCaseDetailPathname,
+  type WorkspaceDatasetConfig,
+} from './datasetState';
 import { NavIcon } from './NavIcon';
 import {
   WORKSPACE_NAV_GROUPS,
@@ -13,7 +22,9 @@ import {
 import styles from './WorkspaceShell.module.css';
 
 export interface WorkspaceShellProps {
-  children: ReactNode;
+  children?: ReactNode;
+  datasetConfig?: WorkspaceDatasetConfig;
+  caseListHref?: string;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -72,11 +83,43 @@ function WorkspaceNavGroups({ pathname, onNavigate }: NavGroupsProps) {
 }
 
 /**
- * Shared ProcessLens workspace shell with sticky top header, responsive desktop sidebar,
- * active-route highlighting, and a keyboard-accessible mobile drawer.
+ * Shared ProcessLens workspace shell with sticky top header, dataset selector,
+ * responsive desktop sidebar, active-route highlighting, and a keyboard-accessible
+ * mobile drawer.
  */
-export function WorkspaceShell({ children }: WorkspaceShellProps) {
+export function WorkspaceShell({
+  children,
+  datasetConfig,
+  caseListHref = '/cases',
+}: WorkspaceShellProps) {
+  const existingDatasetContext = useOptionalWorkspaceDataset();
+
+  if (existingDatasetContext) {
+    return (
+      <WorkspaceShellContent caseListHref={caseListHref}>
+        {children}
+      </WorkspaceShellContent>
+    );
+  }
+
+  return (
+    <WorkspaceDatasetProvider config={datasetConfig}>
+      <WorkspaceShellContent caseListHref={caseListHref}>
+        {children}
+      </WorkspaceShellContent>
+    </WorkspaceDatasetProvider>
+  );
+}
+
+function WorkspaceShellContent({
+  children,
+  caseListHref,
+}: {
+  children: ReactNode;
+  caseListHref: string;
+}) {
   const pathname = usePathname();
+  const router = useRouter();
   const mobileDrawerId = useId();
   const mobileTitleId = useId();
 
@@ -175,6 +218,12 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
     };
   }, [isMobileMenuOpen, dismissMobileMenu]);
 
+  const handleDatasetChange = useCallback(() => {
+    if (isCaseDetailPathname(pathname)) {
+      router.push(caseListHref);
+    }
+  }, [pathname, router, caseListHref]);
+
   return (
     <div className={styles.shell}>
       <a href="#workspace-main" className={styles.skipLink}>
@@ -239,10 +288,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         </div>
 
         <div className={styles.headerRight}>
-          <span className={styles.shellBadge}>
-            <span className={styles.shellBadgeDot} aria-hidden="true" />
-            <span>Local-First</span>
-          </span>
+          <DatasetSelector onDatasetChange={handleDatasetChange} />
         </div>
       </header>
 

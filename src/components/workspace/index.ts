@@ -24,6 +24,13 @@ export type { ErrorStateProps } from './ErrorState';
 
 export {
   WorkspaceShell,
+  DatasetSelector,
+  WorkspaceDatasetProvider,
+  useWorkspaceDataset,
+  useOptionalWorkspaceDataset,
+  applyDatasetSelection,
+  isCaseDetailPathname,
+  resolveNextActiveDatasetId,
   NavIcon,
   WORKSPACE_NAV_GROUPS,
   WORKSPACE_NAV_ITEMS,
@@ -32,6 +39,13 @@ export {
 } from './navigation';
 export type {
   WorkspaceShellProps,
+  DatasetSelectorProps,
+  WorkspaceDatasetContextValue,
+  WorkspaceDatasetProviderProps,
+  WorkspaceDatasetConfig,
+  WorkspaceDatasetOption,
+  WorkspaceDatasetSelectionState,
+  WorkspaceDatasetSelectionStatus,
   NavIconProps,
   WorkspaceNavGroup,
   WorkspaceNavGroupId,
