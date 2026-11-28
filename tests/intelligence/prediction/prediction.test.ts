@@ -506,4 +506,170 @@ describe('AR-06: Historical Predictive Risk', () => {
     expect(['normal', 'watch', 'high', 'unknown']).toContain(canonicalRisk.level);
     expect(['waiting', 'processing', 'unknown']).toContain(canonicalRisk.state);
   });
+
+  it('15. terminal duration clamping: clamps completed case duration to completion event timestamp', () => {
+    const completedCase: CaseInput = {
+      caseId: 'CASE-CLAMPED',
+      openedAtMs: 1000,
+      status: 'Completed',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    };
+
+    const completedEvents: Event[] = [
+      createEvent('ev-cl-1', 'CASE-CLAMPED', 'Review', 'Start', 2000, 'st-cl', 1),
+      createEvent('ev-cl-2', 'CASE-CLAMPED', 'Review', 'Complete', 3000, 'st-cl', 2),
+    ];
+
+    // Evaluate at asOfMs = 10000 (7000ms after completion)
+    const result = estimateHistoricalPredictiveRisk(
+      'CASE-CLAMPED',
+      10000,
+      [...baseHistoricalEvents, ...completedEvents],
+      [...baseHistoricalCases, completedCase]
+    );
+
+    expect(result.caseState).toBe('completed');
+    // Duration must be clamped to 3000 - 1000 = 2000ms, NOT 10000 - 1000 = 9000ms
+    expect(result.observedElapsedMs).toBe(2000);
+    expect(result.observedWaitMs).toBe(1000); // 1000 to 2000 wait
+    expect(result.observedActiveDurationMs).toBe(1000); // 2000 to 3000 active
+  });
+
+  it('16. start-only pending controls: in-progress activity with only Start event remains pending_control', () => {
+    const activeCase: CaseInput = {
+      caseId: 'CASE-START-ONLY',
+      openedAtMs: 1000,
+      status: 'In progress',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    };
+
+    const activeEvents: Event[] = [
+      createEvent('ev-so-1', 'CASE-START-ONLY', 'Audit', 'Start', 2000, 'st-so', 1),
+    ];
+
+    const result = estimateHistoricalPredictiveRisk(
+      'CASE-START-ONLY',
+      3000,
+      [...baseHistoricalEvents, ...activeEvents],
+      [...baseHistoricalCases, activeCase],
+      { mandatoryActivities: ['Audit'] }
+    );
+
+    expect(result.caseState).toBe('processing');
+    expect(result.controlRisk.status).toBe('pending_control');
+    expect(result.controlRisk.details).toContain('mandatory controls started and pending completion: Audit');
+    expect(result.riskLevel).not.toBe('critical');
+  });
+
+  it('17. prefix invariance: identical timestamps order Start before Complete deterministically', () => {
+    const targetCase: CaseInput = {
+      caseId: 'CASE-PREFIX',
+      openedAtMs: 1000,
+      status: 'In progress',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    };
+
+    // Start and Complete at the exact same millisecond
+    const evStart = createEvent('ev-pr-1', 'CASE-PREFIX', 'Review', 'Start', 2000, 'st-pr', 1);
+    const evComplete = createEvent('ev-pr-2', 'CASE-PREFIX', 'Review', 'Complete', 2000, 'st-pr', 2);
+
+    // Pass in reverse order: Complete then Start
+    const resReverse = estimateHistoricalPredictiveRisk(
+      'CASE-PREFIX',
+      3000,
+      [...baseHistoricalEvents, evComplete, evStart],
+      [...baseHistoricalCases, targetCase]
+    );
+
+    // Pass in normal order: Start then Complete
+    const resNormal = estimateHistoricalPredictiveRisk(
+      'CASE-PREFIX',
+      3000,
+      [...baseHistoricalEvents, evStart, evComplete],
+      [...baseHistoricalCases, targetCase]
+    );
+
+    expect(resReverse).toEqual(resNormal);
+    expect(resReverse.caseState).toBe('completed');
+  });
+
+  it('18. sample sufficiency: falls back to overall dataset cohort when activity cohort < 5', () => {
+    // 5 historical cases of different activities
+    const variedHistoricalCases: CaseInput[] = Array.from({ length: 6 }, (_, i) => ({
+      caseId: `VAR-${i + 1}`,
+      openedAtMs: 1000,
+      status: 'Completed',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    }));
+
+    const variedHistoricalEvents: Event[] = [];
+    variedHistoricalCases.forEach((c, idx) => {
+      const act = `Activity-${idx + 1}`;
+      variedHistoricalEvents.push(
+        createEvent(`ev-v-${idx}-1`, c.caseId, act, 'Start', 2000, `st-${idx}`, idx * 2 + 1),
+        createEvent(`ev-v-${idx}-2`, c.caseId, act, 'Complete', 2500 + idx * 100, `st-${idx}`, idx * 2 + 2)
+      );
+    });
+
+    const targetCase: CaseInput = {
+      caseId: 'TARGET-FALLBACK-TEST',
+      openedAtMs: 1000,
+      status: 'In progress',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    };
+
+    // Target is on Activity-1 (which has only 1 historical completed case, < minCohortSize 5)
+    const targetEvents: Event[] = [
+      createEvent('ev-tf-test-1', 'TARGET-FALLBACK-TEST', 'Activity-1', 'Start', 3000, 'st-tf', 50),
+    ];
+
+    const result = estimateHistoricalPredictiveRisk(
+      'TARGET-FALLBACK-TEST',
+      4000,
+      [...variedHistoricalEvents, ...targetEvents],
+      [...variedHistoricalCases, targetCase],
+      {
+        terminalActivities: [
+          'Activity-1',
+          'Activity-2',
+          'Activity-3',
+          'Activity-4',
+          'Activity-5',
+          'Activity-6',
+        ],
+      }
+    );
+
+    // Activity-1 exact count is 1 < 5, but overall completed dataset has 6 cases >= 5
+    expect(result.cohort.matchingStrategy).toBe('overall_fallback');
+    expect(result.cohort.sampleSize).toBe(6);
+    expect(result.thresholds.medianWaitMs).not.toBeNull();
+    expect(result.thresholds.p75WaitMs).not.toBeNull();
+    expect(result.thresholds.p90WaitMs).not.toBeNull();
+
+    const canonical = toCanonicalRisk(result);
+    expect(canonical.cohort).toBe('Overall Dataset Cohort');
+    expect(canonical.p75).not.toBeNull();
+    expect(canonical.p90).not.toBeNull();
+  });
 });

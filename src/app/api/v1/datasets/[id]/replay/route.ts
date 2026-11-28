@@ -1,12 +1,17 @@
 import type { NextRequest } from 'next/server';
 import type { Event, CaseInput } from '@/contracts';
-import { replayQuerySchema } from '@/contracts/handoff';
-import { ok, failure, internalFailure } from '@/server/http';
+import {
+  replayQuerySchema,
+  replaySnapshotSchema,
+  replayTimelineSchema,
+} from '@/contracts/handoff';
+import { ok, failure, internalFailure, parseQuery } from '@/server/http';
 import { defaultDatasetService } from '@/server/datasets';
 import {
   buildCanonicalReplaySnapshot,
   buildCanonicalReplayTimeline,
 } from '@/intelligence/replay';
+import { z } from 'zod';
 
 export async function GET(
   request: NextRequest,
@@ -19,15 +24,26 @@ export async function GET(
     }
 
     const { searchParams } = new URL(request.url);
-    const cursorParam = searchParams.get('cursor') ?? searchParams.get('cursorMs') ?? searchParams.get('asOfMs');
-
     let cursor: number | null = null;
-    if (cursorParam !== null) {
-      const parsed = replayQuerySchema.safeParse({ cursor: cursorParam });
-      if (!parsed.success || parsed.data.cursor === undefined || parsed.data.cursor < 0) {
-        return failure(400, 'BAD_REQUEST', 'Query parameter cursor must be a non-negative safe integer.');
+
+    if (searchParams.toString().length > 0) {
+      let parsed: { cursor?: number };
+      try {
+        parsed = parseQuery(searchParams, replayQuerySchema);
+      } catch (err: unknown) {
+        if (err instanceof z.ZodError) {
+          return failure(400, 'BAD_REQUEST', 'Invalid query parameters.', err.issues);
+        }
+        const message = err instanceof Error ? err.message : 'Invalid query parameters.';
+        return failure(400, 'BAD_REQUEST', message);
       }
-      cursor = parsed.data.cursor;
+
+      if (parsed.cursor !== undefined) {
+        if (!Number.isFinite(parsed.cursor) || !Number.isInteger(parsed.cursor) || parsed.cursor < 0) {
+          return failure(400, 'BAD_REQUEST', 'Query parameter cursor must be a non-negative safe integer.');
+        }
+        cursor = parsed.cursor;
+      }
     }
 
     const data = await defaultDatasetService.getDatasetSnapshot(id);
@@ -50,8 +66,10 @@ export async function GET(
         }
       );
 
+      const validated = replaySnapshotSchema.parse(snapshot);
+
       return ok(
-        snapshot,
+        validated,
         {
           datasetId: metadata.datasetId,
           schemaVersion: metadata.schemaVersion,
@@ -67,8 +85,10 @@ export async function GET(
       dataset.cases as CaseInput[]
     );
 
+    const validated = replayTimelineSchema.parse(timeline);
+
     return ok(
-      timeline,
+      validated,
       {
         datasetId: metadata.datasetId,
         schemaVersion: metadata.schemaVersion,

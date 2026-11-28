@@ -367,4 +367,126 @@ describe('AR-07: Historical Digital Twin and Replay Core', () => {
     expect(timeline.entries[0].kind).toBe('opened');
     expect(timeline.entries[0].caseId).toBe('CASE-1');
   });
+
+  it('16. terminal duration clamping: clamps completed case duration to completion event timestamp', () => {
+    const completedCase: CaseInput = {
+      caseId: 'CASE-CLAMP-REPLAY',
+      openedAtMs: 1000,
+      status: 'Completed',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    };
+
+    const completedEvents: Event[] = [
+      createEvent('ev-cr-1', 'CASE-CLAMP-REPLAY', 'Review', 'Start', 2000, 'st-cr', 1),
+      createEvent('ev-cr-2', 'CASE-CLAMP-REPLAY', 'Review', 'Complete', 3000, 'st-cr', 2),
+    ];
+
+    // Cursor at 10000 (7000ms after completion)
+    const snapshot = computeReplaySnapshotAtCursor(
+      'ds-clamp',
+      completedEvents,
+      [completedCase],
+      10000
+    );
+
+    const c = snapshot.cases['CASE-CLAMP-REPLAY'];
+    expect(c.state).toBe('completed');
+    // Clamped to 3000 - 1000 = 2000ms, NOT 10000 - 1000 = 9000ms
+    expect(c.observedElapsedMs).toBe(2000);
+    expect(c.observedWaitMs).toBe(1000);
+    expect(c.observedActiveDurationMs).toBe(1000);
+  });
+
+  it('17. deterministic ordering: cases and timeline entries are stably sorted', () => {
+    const unorderedCases: CaseInput[] = [
+      {
+        caseId: 'CASE-Z',
+        openedAtMs: 1000,
+        status: 'Completed',
+        routeAuthorization: 'Standard',
+        priority: 'High',
+        complexity: 'Standard',
+        channel: 'Portal',
+        site: 'US-East',
+      },
+      {
+        caseId: 'CASE-A',
+        openedAtMs: 1000,
+        status: 'Completed',
+        routeAuthorization: 'Standard',
+        priority: 'High',
+        complexity: 'Standard',
+        channel: 'Portal',
+        site: 'US-East',
+      },
+      {
+        caseId: 'CASE-M',
+        openedAtMs: 1000,
+        status: 'Completed',
+        routeAuthorization: 'Standard',
+        priority: 'High',
+        complexity: 'Standard',
+        channel: 'Portal',
+        site: 'US-East',
+      },
+    ];
+
+    const unorderedEvents: Event[] = [
+      createEvent('ev-z', 'CASE-Z', 'Review', 'Start', 2000, 'st-z', 3),
+      createEvent('ev-a', 'CASE-A', 'Review', 'Start', 2000, 'st-a', 1),
+      createEvent('ev-m', 'CASE-M', 'Review', 'Start', 2000, 'st-m', 2),
+    ];
+
+    const snapshot = buildCanonicalReplaySnapshot(
+      'ds-order',
+      unorderedEvents,
+      unorderedCases,
+      2500
+    );
+
+    expect(snapshot.cases.map((c) => c.caseId)).toEqual(['CASE-A', 'CASE-M', 'CASE-Z']);
+
+    const timeline = buildCanonicalReplayTimeline(
+      'ds-order',
+      unorderedEvents,
+      unorderedCases
+    );
+
+    // Opened entries at 1000 sorted by caseId
+    expect(timeline.entries.slice(0, 3).map((e) => e.caseId)).toEqual(['CASE-A', 'CASE-M', 'CASE-Z']);
+    // Start entries at 2000 sorted by caseId
+    expect(timeline.entries.slice(3, 6).map((e) => e.caseId)).toEqual(['CASE-A', 'CASE-M', 'CASE-Z']);
+  });
+
+  it('18. terminal evidence: only events on or before cursor are included in evidenceIds', () => {
+    const testCase: CaseInput = {
+      caseId: 'CASE-EVID',
+      openedAtMs: 1000,
+      status: 'Completed',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    };
+
+    const testEvents: Event[] = [
+      createEvent('ev-past-1', 'CASE-EVID', 'Review', 'Start', 2000, 'st-1', 1),
+      createEvent('ev-past-2', 'CASE-EVID', 'Review', 'Complete', 3000, 'st-1', 2),
+      createEvent('ev-future-1', 'CASE-EVID', 'Payment', 'Start', 6000, 'st-2', 3),
+      createEvent('ev-future-2', 'CASE-EVID', 'Payment', 'Complete', 7000, 'st-2', 4),
+    ];
+
+    const snapshot = buildCanonicalReplaySnapshot('ds-evid', testEvents, [testCase], 4000);
+    const c = snapshot.cases[0];
+
+    expect(c.eventIds).toContain('ev-past-1');
+    expect(c.eventIds).toContain('ev-past-2');
+    expect(c.eventIds).not.toContain('ev-future-1');
+    expect(c.eventIds).not.toContain('ev-future-2');
+  });
 });
