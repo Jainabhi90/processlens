@@ -78,3 +78,8 @@ Fixture imports and synthetic fallback are removed. Both pages still choose the 
 ## Security and query review
 
 Storage queries use bound parameters for dataset/hash/version lookups; no interpolated user SQL was found in the reviewed module. That does not establish zero injection surface or safe persistence. POST buffers formData without a streaming bound when Content-Length is absent, scenario is not the frozen enum, snapshots can be upserted, and deduplication ignores scenario/schema/engine. Evidence filtering by row/message can associate unrelated cases. Archive declared-size accounting exists, but XML validation, content enforcement and relationship handling fail independent probes. Filters differ between server and exporter. These findings block acceptance.
+
+
+## Correction-round update
+
+Shared cohort implementation and approved XML dependency are published at f2e44e28de005c725d0209438063a3bba5ebcdf7; see docs/shared-filter-interface.md. AG-03 head da9ff7565e9ddc934e489e08364f758319d5ee13 resolves the five original independent failures, but two further verdict/guard consistency checks still fail. Evidence and the new focused request are under output/correction-round and PR #6. Original prompts and failing logs above remain historical evidence, not a claim that resolved failures are still present. Foundation main-merge compatibility now depends on Goral Issue #13. Arya safety follow-up is Issue #14.
