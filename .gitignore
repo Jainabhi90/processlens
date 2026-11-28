@@ -8,3 +8,6 @@ coverage/
 next-env.d.ts
 *.xlsx
 *.xlsm
+
+# Approved public synthetic regression inputs, never application uploads.
+!tests/fixtures/public/*.xlsx

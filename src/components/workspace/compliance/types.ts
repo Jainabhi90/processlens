@@ -1,5 +1,3 @@
-import type { Finding } from '@/contracts';
-
 export type ComplianceCategoryKey =
   | 'mandatory_gaps'
   | 'unauthorized_routes'
@@ -15,11 +13,30 @@ export interface ComplianceCategoryMetrics {
   denominator: number | null;
 }
 
-export interface ComplianceFindingRecord extends Finding {
+export interface ComplianceFindingRecord {
+  id: string;
+  caseId: string;
+  code?: string;
+  message: string;
+  evidenceIds: string[];
+  limitations: string[];
   category: ComplianceCategoryKey;
   findingStatus: ComplianceFindingStatus | null;
   evidenceCompleteness: ComplianceEvidenceCompleteness | null;
   flags?: readonly string[];
+  title?: string;
+  datasetId?: string;
+  kind?: 'observation' | 'hypothesis' | 'projection';
+  value?: number | string | null;
+  unit?: string;
+  sampleSize?: number;
+  method?: string;
+  filter?: Record<string, unknown>;
+  caseIds?: string[];
+  eventIds?: string[];
+  ruleIds?: string[];
+  recommendation?: string;
+  quality?: 'complete' | 'partial' | 'unknown';
 }
 
 export interface CompliancePreparedData {

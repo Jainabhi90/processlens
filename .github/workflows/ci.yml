@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, feat/abhi-core-engine, feat/abhi-ingestion, feat/abhi-reconstruction, feat/abhi-conformance, feat/abhi-api-storage, feat/abhi-benchmark-export]
   pull_request:
 permissions:
   contents: read
