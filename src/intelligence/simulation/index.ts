@@ -1,5 +1,6 @@
 import type { Activity, CaseResult, CaseInput, ConformanceResult, SOPStep } from '../../contracts';
 import { complianceGuard } from '../../core/compliance';
+import { calculateDurationStats } from '../analytics';
 import type {
   SimulationRequest,
   SimulationResult as CanonicalSimulationResult,
@@ -188,7 +189,8 @@ function projectedElapsed(c: CaseResult, activity: string, fraction: number): nu
 
 export function simulateReduceWait(
   cases: CaseResult[],
-  intervention: ReduceWaitIntervention
+  intervention: ReduceWaitIntervention,
+  _conformance?: ConformanceResult[]
 ): SimulationResult {
   const validationError = validateReduceWaitIntervention(intervention);
   if (validationError) {
@@ -297,43 +299,15 @@ export function simulateReduceWait(
 }
 
 function computeHandoffStatistics(values: number[]): Statistics {
-  if (values.length === 0) {
-    return {
-      count: 0,
-      mean: null,
-      median: null,
-      p90: null,
-      max: null,
-      sum: null,
-      excludedCount: 0,
-    };
-  }
-  const sorted = [...values].sort((a, b) => a - b);
-  const sum = sorted.reduce((a, b) => a + b, 0);
-  const count = sorted.length;
-  const mean = Math.round((sum / count) * 100) / 100;
-  const max = sorted[sorted.length - 1];
-
-  const percentile = (p: number) => {
-    if (sorted.length === 1) return sorted[0];
-    const index = (p / 100) * (sorted.length - 1);
-    const lower = Math.floor(index);
-    const upper = Math.ceil(index);
-    const weight = index - lower;
-    return sorted[lower] * (1 - weight) + sorted[upper] * weight;
-  };
-
-  const median = Math.round(percentile(50) * 100) / 100;
-  const p90 = Math.round(percentile(90) * 100) / 100;
-
+  const s = calculateDurationStats(values);
   return {
-    count,
-    mean,
-    median,
-    p90,
-    max,
-    sum: Math.round(sum * 100) / 100,
-    excludedCount: 0,
+    count: s.count,
+    mean: s.mean,
+    median: s.median,
+    p90: s.p90,
+    max: s.max,
+    sum: s.total,
+    excludedCount: s.excludedCount,
   };
 }
 

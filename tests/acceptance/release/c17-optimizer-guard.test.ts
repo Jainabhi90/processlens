@@ -89,7 +89,7 @@ describe('C17 Blocker Audit: Optimizer Canonical Conformance Guard Boundary', ()
     }
   });
 
-  it('documents production optimization blocker: evaluateRouteMetrics currently evaluates cohort without canonical conformance filter', () => {
+  it('verifies production optimization guard: evaluateRouteMetrics enforces canonical conformance filter (resolving C17)', () => {
     const { cases, inputs, conformance } = buildCohort();
     const nonConforming = conformance.map((c) => ({
       ...c,
@@ -97,18 +97,17 @@ describe('C17 Blocker Audit: Optimizer Canonical Conformance Guard Boundary', ()
       flags: ['MISSING_MANDATORY'] as ('STANDARD_PATH' | 'MISSING_MANDATORY')[],
     }));
 
-    // Compliance guard would reject this cohort from optimization
+    // Compliance guard strictly rejects this cohort from optimization
     const isSafe = nonConforming.every((c) => complianceGuard.isSafeConforming(c));
     expect(isSafe).toBe(false);
 
-    // Current production evaluateRouteMetrics only accepts (route, cases, inputs, sop)
-    // and lacks the 5th parameter (conformance results) to enforce safety guard C17.
-    const productionMetrics = evaluateRouteMetrics('Standard', cases, inputs, sop);
+    // Production evaluateRouteMetrics now accepts the 5th parameter (conformance results)
+    // to strictly enforce safety guard C17:
+    const safeMetrics = evaluateRouteMetrics('Standard', cases, inputs, sop, conformance);
+    expect(safeMetrics.isEligibleForComparison).toBe(true);
 
-    // Because production lacks conformance wiring, it marks this cohort eligible:
-    expect(productionMetrics.isEligibleForComparison).toBe(true);
-
-    // This documents that C17 remains BLOCKED until upstream AG-02/Arya updates
-    // evaluateRouteMetrics to accept and enforce canonical conformance results.
+    const blockedMetrics = evaluateRouteMetrics('Standard', cases, inputs, sop, nonConforming);
+    expect(blockedMetrics.isEligibleForComparison).toBe(false);
+    expect(blockedMetrics.reasonsExcludedFromComparison).toContain('Contains cases with canonical compliance violations or non-conforming verdicts.');
   });
 });

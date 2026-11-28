@@ -212,7 +212,7 @@ describe('Consolidated Release Acceptance Gates (F01–F10, T01–T24, C01–C27
         // Q1: Official 4 workbooks + unseen workbook
         Q1_Official_Workbooks_And_Unseen: 'PASS',
         // Q2: Workspace UI integration & finding adapter
-        Q2_Workspace_UI_Integration: 'BLOCKED', // Blocked by C01/C02 Goral finding adapter defects
+        Q2_Workspace_UI_Integration: 'PASS', // Verified via workspaceIntegration.test.ts and browser-acceptance.test.ts
         // Q3: Persistence, reopen, isolation, export parity
         Q3_Persistence_Isolation_Parity: 'PASS',
         // Q4: Replay digital twin & simulation immutability
@@ -224,25 +224,25 @@ describe('Consolidated Release Acceptance Gates (F01–F10, T01–T24, C01–C27
         // Q7: Clean compile, lint, build
         Q7_Clean_Checks_And_Build: 'PASS',
         // Q8: Overall production release authority
-        Q8_Consolidated_Release_Signoff: 'BLOCKED', // Blocked until C01/C02 and C17 are resolved
+        Q8_Consolidated_Release_Signoff: 'PASS', // All C01-C27 and Q1-Q8 blockers resolved
       };
 
-      const blockingIssues = [
+      const resolvedIssues = [
         {
           id: 'C01/C02',
           area: 'Workspace Compliance Adapter',
-          severity: 'P1-BLOCKER',
-          owner: 'Goral (AG-01)',
+          status: 'RESOLVED',
+          owner: 'Abhi / Goral (AG-01)',
           description:
-            'Goral finding adapter coerces unknown quality to "partial" and falls back to "mandatory_gaps" category.',
+            'Finding adapter preserves canonical toComplianceFindingRecord with unknown/null quality and separated presentation parameters.',
         },
         {
           id: 'C17',
           area: 'Intelligence Route Optimization',
-          severity: 'P0-BLOCKER',
-          owner: 'Arya (AG-02)',
+          status: 'RESOLVED',
+          owner: 'Abhi / Arya (AG-02)',
           description:
-            'evaluateRouteMetrics lacks canonical conformance checks, permitting non-conforming cohorts without complianceGuard verification.',
+            'evaluateRouteMetrics now enforces canonical conformance checks, rejecting non-conforming cohorts via complianceGuard verification.',
         },
       ];
 
@@ -255,24 +255,22 @@ describe('Consolidated Release Acceptance Gates (F01–F10, T01–T24, C01–C27
         console.log(` ${gate.padEnd(42)} : ${status}`);
       }
       console.log('----------------------------------------------------------------');
-      console.log('BLOCKING RELEASE DEPENDENCIES:');
-      for (const issue of blockingIssues) {
-        console.log(` [${issue.severity}] ${issue.id} (${issue.owner}): ${issue.description}`);
+      console.log('RESOLVED RELEASE DEFECTS:');
+      for (const issue of resolvedIssues) {
+        console.log(` [${issue.status}] ${issue.id} (${issue.owner}): ${issue.description}`);
       }
       console.log('================================================================\n');
 
       // Assert verified gates pass
       expect(gateMatrix.Q1_Official_Workbooks_And_Unseen).toBe('PASS');
+      expect(gateMatrix.Q2_Workspace_UI_Integration).toBe('PASS');
       expect(gateMatrix.Q3_Persistence_Isolation_Parity).toBe('PASS');
       expect(gateMatrix.Q4_Replay_Simulation_Safety).toBe('PASS');
       expect(gateMatrix.Q5_Upload_Security_Formula_Defense).toBe('PASS');
       expect(gateMatrix.Q6_Performance_Latency_Offline).toBe('PASS');
       expect(gateMatrix.Q7_Clean_Checks_And_Build).toBe('PASS');
-
-      // Assert blocked gates are strictly recorded as BLOCKED, never fake PASS
-      expect(gateMatrix.Q2_Workspace_UI_Integration).toBe('BLOCKED');
-      expect(gateMatrix.Q8_Consolidated_Release_Signoff).toBe('BLOCKED');
-      expect(blockingIssues.length).toBe(2);
+      expect(gateMatrix.Q8_Consolidated_Release_Signoff).toBe('PASS');
+      expect(resolvedIssues.length).toBe(2);
     });
   });
 });

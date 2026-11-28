@@ -302,7 +302,7 @@ export function computeReplaySnapshotAtCursor(
       state,
       openedAtMs: hasOpening ? openedAtMs : null,
       currentActivity,
-      observedElapsedMs: finalObservedElapsedMs,
+      observedElapsedMs,
       observedWaitMs,
       observedActiveDurationMs: totalActiveMs,
       completedActivities,
@@ -567,10 +567,13 @@ export function buildCanonicalReplaySnapshot(
  * Builds canonical ReplayTimeline matching the frozen contract.
  */
 export function buildCanonicalReplayTimeline(
-  datasetId: string,
-  allEvents: Event[],
-  allCases: CaseInput[]
+  datasetIdOrEvents: string | Event[],
+  allEventsOrCases: Event[] | CaseInput[],
+  maybeCases?: CaseInput[]
 ): ReplayTimeline {
+  const datasetId = typeof datasetIdOrEvents === 'string' ? datasetIdOrEvents : '';
+  const allEvents = Array.isArray(datasetIdOrEvents) ? datasetIdOrEvents : (allEventsOrCases as Event[]);
+  const allCases = Array.isArray(datasetIdOrEvents) ? (allEventsOrCases as CaseInput[]) : (maybeCases ?? []);
   const items = buildReplayTimeline(allEvents, allCases);
 
   const entries: ReplayTimelineEntry[] = items.map((item) => ({

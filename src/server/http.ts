@@ -23,6 +23,6 @@ export function failure(status: number, code: string, message: string, details?:
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-export function internalFailure() {
-  return failure(500, 'INTERNAL_ERROR', 'An unexpected error occurred.');
+export function internalFailure(_error?: unknown, message?: string) {
+  return failure(500, 'INTERNAL_ERROR', message ?? 'An unexpected error occurred.');
 }

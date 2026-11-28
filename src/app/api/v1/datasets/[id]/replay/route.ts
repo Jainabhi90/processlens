@@ -78,6 +78,7 @@ export async function GET(
     }
 
     const timeline = buildCanonicalReplayTimeline(
+      id,
       dataset.events as Event[],
       dataset.cases as CaseInput[]
     );
