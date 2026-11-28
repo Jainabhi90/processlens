@@ -119,4 +119,3 @@ Two salvaged tests are now externally merged through #24: service/direct-handler
 - [ ] A3 and Q1–Q8 fully accepted before release.
 
 No worker launch, production rewrite, force push or direct main push is authorized by this packet. The plan does not claim future teammate work has started.
-
