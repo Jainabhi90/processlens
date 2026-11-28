@@ -1,12 +1,9 @@
 import { mkdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { serverConfig } from './config';
 
-const nodeRequire = createRequire(import.meta.url);
-const sqliteModule = nodeRequire('node:sqlite') as typeof import('node:sqlite');
-export const DatabaseSync = sqliteModule.DatabaseSync;
-export type DatabaseSync = InstanceType<typeof sqliteModule.DatabaseSync>;
+export { DatabaseSync };
 
 let activeDatabase: DatabaseSync | undefined;
 
@@ -29,6 +26,7 @@ export function initDatabase(connection: DatabaseSync): DatabaseSync {
       dataset_id TEXT NOT NULL REFERENCES datasets(id) ON DELETE CASCADE,
       engine_version TEXT NOT NULL,
       result_json TEXT NOT NULL,
+      conformance_json TEXT NOT NULL DEFAULT '[]',
       computed_at INTEGER NOT NULL,
       PRIMARY KEY (dataset_id, engine_version)
     );
@@ -45,6 +43,16 @@ export function initDatabase(connection: DatabaseSync): DatabaseSync {
     CREATE INDEX IF NOT EXISTS idx_snapshots_dataset ON snapshots(dataset_id);
     CREATE INDEX IF NOT EXISTS idx_imports_dataset ON imports(dataset_id);
   `);
+
+  // Inspect before migrating; unexpected SQL failures must remain visible.
+  const addColumn = (table: string, column: string, declaration: string) => {
+    const columns = connection.prepare(`PRAGMA table_info(${table})`).all();
+    if (!columns.some((row) => row.name === column)) connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${declaration}`);
+  };
+  addColumn('snapshots', 'conformance_json', "TEXT NOT NULL DEFAULT '[]'");
+  addColumn('datasets', 'name', "TEXT NOT NULL DEFAULT ''");
+  addColumn('imports', 'report_json', 'TEXT');
+
   return connection;
 }
 

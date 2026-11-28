@@ -1,398 +1,116 @@
-import { createHash, randomBytes } from 'node:crypto';
-import type { DatabaseSync } from '../database';
-import type { CaseInput, CaseResult, Event, ImportIssue, ImportResult, NormalizedDataset, Snapshot, SOPStep } from '../../contracts';
+import { createHash, randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import type { CaseDetail, CaseResult, CohortFilter, ConformanceResult, DatasetFilters, DatasetMetadata, DatasetService as CanonicalDatasetService, DatasetSnapshot, DeepReadonly, ImportResult, NormalizedDataset, Scenario, Snapshot } from '../../contracts';
+import { ENGINE_VERSION, SCHEMA_VERSION, scenarioSchema } from '../../contracts';
 import { serverConfig } from '../config';
 import { getDatabase, withTransaction } from '../database';
 import { extractCohortFilter, filterCases } from './filters';
-import { executePipeline, getPipelineHandlers } from './pipeline';
-import {
-  getDatasetRecord,
-  getDatasetRecordByHash,
-  getLatestImportForDataset,
-  getLatestSnapshotRecord,
-  getSnapshotRecord,
-  insertDatasetRecord,
-  insertImportRecord,
-  insertSnapshotRecord,
-  listDatasetRecords,
-} from './storage';
-import type { CaseDetail, CasePage, CohortFilter, DatasetFilters, DatasetMetadata } from './types';
+import { executeProductionPipeline, analyzeDataset } from './pipeline';
+import { findDatasetByDeduplication, getDatasetRecord, getLatestImportForDataset, getSnapshotRecord, insertDatasetRecord, insertImportRecord, insertSnapshotRecord, listDatasetRecords } from './storage';
+import type { DatasetRow } from './storage';
 
-export class OversizedUploadError extends Error {
-  constructor(message = 'Upload payload exceeds size limit.') {
-    super(message);
-    this.name = 'OversizedUploadError';
-  }
+export class OversizedUploadError extends Error {}
+
+function storedHealth(db: DatabaseSync, row: DatasetRow, dataset: NormalizedDataset): ImportResult {
+  const record = getLatestImportForDataset(db, row.id);
+  if (record?.report_json) return JSON.parse(record.report_json);
+  // Legacy databases did not retain raw/quarantine counters. Do not claim an exact count.
+  const issues = record ? JSON.parse(record.validation_json) : dataset.issues;
+  return { datasetId: row.id, status: 'partial', counts: { rawEvents: dataset.events.length, accepted: dataset.events.length, ignored: 0, quarantined: 0, cases: dataset.cases.length }, issues: [...issues, { code: 'LEGACY_IMPORT_HEALTH', severity: 'warning', sheet: 'System', row: null, caseId: null, eventIds: [], message: 'Legacy import health counters were not retained; reimport the original workbook for exact reconciliation.' }] };
 }
 
-export class InvalidWorkbookError extends Error {
-  public issues: ImportIssue[];
-  constructor(message: string, issues: ImportIssue[] = []) {
-    super(message);
-    this.name = 'InvalidWorkbookError';
-    this.issues = issues;
-  }
-}
-
-export class DatasetService {
+export class DatasetService implements CanonicalDatasetService {
   constructor(private dbGetter: () => DatabaseSync = getDatabase) {}
+  private get db() { return this.dbGetter(); }
 
-  private get db(): DatabaseSync {
-    return this.dbGetter();
+  async importWorkbook(bytes: Uint8Array, options: { name: string; scenario: Scenario }): Promise<ImportResult> {
+    const config = serverConfig();
+    if (bytes.byteLength > config.maxUploadBytes) throw new OversizedUploadError('Upload exceeds the configured size limit.');
+    const scenario = scenarioSchema.parse(options.scenario);
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const existing = findDatasetByDeduplication(this.db, hash, scenario, SCHEMA_VERSION);
+    if (existing && getSnapshotRecord(this.db, existing.id, ENGINE_VERSION)) {
+      const old = getLatestImportForDataset(this.db, existing.id);
+      if (old?.report_json) return JSON.parse(old.report_json);
+    }
+    const datasetId = 'ds_' + randomUUID();
+    const result = await executeProductionPipeline(bytes, { datasetId, ...options, scenario, ...config });
+    if (!result.dataset || !result.snapshot || result.report.status === 'rejected') {
+      insertImportRecord(this.db, { id: 'imp_' + randomUUID(), dataset_id: null, validation_json: JSON.stringify(result.report.issues), report_json: JSON.stringify(result.report), state: 'rejected' });
+      return result.report;
+    }
+    this.saveDatasetAtomic(result.dataset, result.snapshot, result.conformance, result.report, options.name);
+    return result.report;
   }
 
-  public async importWorkbook(
-    bytes: Uint8Array,
-    options: { scenario: string; fileName?: string }
-  ): Promise<ImportResult> {
-    const config = serverConfig();
-    if (bytes.byteLength > config.maxUploadBytes) {
-      throw new OversizedUploadError(`Upload size ${bytes.byteLength} exceeds limit of ${config.maxUploadBytes} bytes`);
-    }
-
-    if (!options.scenario || typeof options.scenario !== 'string' || options.scenario.trim().length === 0) {
-      throw new Error('Valid scenario identifier is required');
-    }
-
-    const sha256 = createHash('sha256').update(bytes).digest('hex');
-
-    // Identity policy: Check if an identical file hash has already been imported successfully
-    const existingDataset = getDatasetRecordByHash(this.db, sha256);
-    if (existingDataset && existingDataset.status === 'ready') {
-      const latestImport = getLatestImportForDataset(this.db, existingDataset.id);
-      const issues: ImportIssue[] = latestImport ? JSON.parse(latestImport.validation_json) : [];
-      return {
-        datasetId: existingDataset.id,
-        status: 'ready',
-        issues,
-      };
-    }
-
-    const tempDatasetId = 'ds_' + Date.now().toString(36) + '_' + randomBytes(4).toString('hex');
-    const pipelineResult = await executePipeline(bytes, {
-      datasetId: tempDatasetId,
-      scenario: options.scenario,
-      maxUploadBytes: config.maxUploadBytes,
-      engineVersion: config.engineVersion,
-    });
-
-    const importId = 'imp_' + Date.now().toString(36) + '_' + randomBytes(4).toString('hex');
-
-    return withTransaction(this.db, () => {
-      if (!pipelineResult.dataset || pipelineResult.report.status === 'invalid') {
-        insertImportRecord(this.db, {
-          id: importId,
-          dataset_id: null,
-          validation_json: JSON.stringify(pipelineResult.report.issues),
-          state: 'invalid',
-        });
-        return pipelineResult.report;
-      }
-
-      const dataset = pipelineResult.dataset;
-      const snapshot = pipelineResult.snapshot!;
-      const datasetId = dataset.datasetId;
-
-      insertDatasetRecord(this.db, {
-        id: datasetId,
-        sha256,
-        scenario: options.scenario,
-        imported_at: Date.now(),
-        schema_version: config.schemaVersion,
-        input_json: JSON.stringify(dataset),
-        status: pipelineResult.report.status,
-      });
-
-      insertSnapshotRecord(this.db, {
-        dataset_id: datasetId,
-        engine_version: config.engineVersion,
-        result_json: JSON.stringify(snapshot),
-        computed_at: Date.now(),
-      });
-
-      insertImportRecord(this.db, {
-        id: importId,
-        dataset_id: datasetId,
-        validation_json: JSON.stringify(pipelineResult.report.issues),
-        state: pipelineResult.report.status,
-      });
-
-      return {
-        datasetId,
-        status: pipelineResult.report.status,
-        issues: pipelineResult.report.issues,
-      };
-    });
-  }
-
-  public saveDatasetAtomic(
-    dataset: NormalizedDataset,
-    snapshot: Snapshot,
-    issues: ImportIssue[] = []
-  ): DatasetMetadata {
-    const config = serverConfig();
-    const datasetId = dataset.datasetId;
-    const sha256 = dataset.inputHash || createHash('sha256').update(datasetId).digest('hex');
-    const now = Date.now();
-    const importId = 'imp_' + now.toString(36) + '_' + randomBytes(4).toString('hex');
-
+  saveDatasetAtomic(dataset: NormalizedDataset, snapshot: Snapshot, conformance: ConformanceResult[] = [], health?: ImportResult, name = ''): DatasetMetadata {
+    if (dataset.datasetId !== snapshot.datasetId || dataset.inputHash !== snapshot.inputHash) throw new Error('Snapshot identity mismatch.');
+    const report: ImportResult = health ?? { datasetId: dataset.datasetId, status: 'ready', counts: { rawEvents: dataset.events.length, accepted: dataset.events.length, ignored: 0, quarantined: 0, cases: dataset.cases.length }, issues: dataset.issues };
+    if (report.status === 'rejected' || report.datasetId !== dataset.datasetId) throw new Error('Invalid import health identity.');
+    const row: DatasetRow = { id: dataset.datasetId, sha256: dataset.inputHash, scenario: dataset.scenario, imported_at: Date.now(), schema_version: dataset.schemaVersion, input_json: JSON.stringify(dataset), status: report.status, name };
     withTransaction(this.db, () => {
-      insertDatasetRecord(this.db, {
-        id: datasetId,
-        sha256,
-        scenario: dataset.scenario,
-        imported_at: now,
-        schema_version: dataset.schemaVersion || config.schemaVersion,
-        input_json: JSON.stringify(dataset),
-        status: 'ready',
-      });
-
-      insertSnapshotRecord(this.db, {
-        dataset_id: datasetId,
-        engine_version: snapshot.engineVersion || config.engineVersion,
-        result_json: JSON.stringify(snapshot),
-        computed_at: now,
-      });
-
-      insertImportRecord(this.db, {
-        id: importId,
-        dataset_id: datasetId,
-        validation_json: JSON.stringify(issues),
-        state: 'ready',
-      });
+      insertDatasetRecord(this.db, row);
+      insertSnapshotRecord(this.db, { dataset_id: row.id, engine_version: snapshot.engineVersion, result_json: JSON.stringify(snapshot), conformance_json: JSON.stringify(conformance), computed_at: Date.now() });
+      insertImportRecord(this.db, { id: 'imp_' + randomUUID(), dataset_id: row.id, validation_json: JSON.stringify(report.issues), report_json: JSON.stringify(report), state: report.status });
     });
-
-    return this.buildMetadata(
-      {
-        id: datasetId,
-        sha256,
-        scenario: dataset.scenario,
-        imported_at: now,
-        schema_version: dataset.schemaVersion || config.schemaVersion,
-        input_json: JSON.stringify(dataset),
-        status: 'ready',
-      },
-      snapshot.engineVersion || config.engineVersion,
-      issues
-    );
+    return this.metadata(row, dataset, report, snapshot.engineVersion);
   }
 
-  public async listDatasets(): Promise<DatasetMetadata[]> {
-    const rows = listDatasetRecords(this.db);
-    const config = serverConfig();
-
-    return rows.map((row) => {
-      const latestImport = getLatestImportForDataset(this.db, row.id);
-      const issues: ImportIssue[] = latestImport ? JSON.parse(latestImport.validation_json) : [];
-      return this.buildMetadata(row, config.engineVersion, issues);
+  async listDatasets(): Promise<DatasetMetadata[]> {
+    return listDatasetRecords(this.db).map(row => {
+      const dataset: NormalizedDataset = JSON.parse(row.input_json);
+      return this.metadata(row, dataset, storedHealth(this.db, row, dataset), ENGINE_VERSION);
     });
   }
 
-  public async getDatasetMetadata(datasetId: string): Promise<DatasetMetadata | null> {
+  async getDatasetSnapshot(datasetId: string, engineVersion = ENGINE_VERSION): Promise<DeepReadonly<DatasetSnapshot> | null> {
     const row = getDatasetRecord(this.db, datasetId);
     if (!row) return null;
-
-    const config = serverConfig();
-    const latestImport = getLatestImportForDataset(this.db, row.id);
-    const issues: ImportIssue[] = latestImport ? JSON.parse(latestImport.validation_json) : [];
-
-    return this.buildMetadata(row, config.engineVersion, issues);
-  }
-
-  public async getDatasetSnapshot(
-    datasetId: string,
-    engineVersion?: string
-  ): Promise<{ dataset: NormalizedDataset; snapshot: Snapshot } | null> {
-    const row = getDatasetRecord(this.db, datasetId);
-    if (!row) return null;
-
-    const targetVersion = engineVersion ?? serverConfig().engineVersion;
     const dataset: NormalizedDataset = JSON.parse(row.input_json);
-
-    const snapshotRow = getSnapshotRecord(this.db, datasetId, targetVersion);
-    if (!snapshotRow) {
-      // Recompute snapshot when engine version changes
-      const handlers = getPipelineHandlers();
-      const reconstructedCases = handlers.reconstruct ? handlers.reconstruct(dataset) : [];
-      const conformance = handlers.conformance
-        ? handlers.conformance(dataset, reconstructedCases)
-        : { cases: reconstructedCases, findings: [] };
-
-      const computedSnapshot: Snapshot = {
-        datasetId,
-        inputHash: dataset.inputHash,
-        engineVersion: targetVersion,
-        cases: conformance.cases,
-        findings: conformance.findings,
-      };
-
-      insertSnapshotRecord(this.db, {
-        dataset_id: datasetId,
-        engine_version: targetVersion,
-        result_json: JSON.stringify(computedSnapshot),
-        computed_at: Date.now(),
-      });
-
-      return { dataset, snapshot: computedSnapshot };
+    let record = getSnapshotRecord(this.db, datasetId, engineVersion);
+    if (!record) {
+      if (engineVersion !== ENGINE_VERSION) return null;
+      const analyzed = analyzeDataset(dataset);
+      withTransaction(this.db, () => insertSnapshotRecord(this.db, { dataset_id: datasetId, engine_version: ENGINE_VERSION, result_json: JSON.stringify(analyzed.snapshot), conformance_json: JSON.stringify(analyzed.conformance), computed_at: Date.now() }));
+      record = getSnapshotRecord(this.db, datasetId, ENGINE_VERSION)!;
     }
-
-    const snapshot: Snapshot = JSON.parse(snapshotRow.result_json);
-    return { dataset, snapshot };
+    const snapshot: Snapshot = JSON.parse(record.result_json);
+    const conformance: ConformanceResult[] = JSON.parse(record.conformance_json ?? '[]');
+    const health = storedHealth(this.db, row, dataset);
+    return { metadata: this.metadata(row, dataset, health, snapshot.engineVersion), dataset, snapshot, conformance };
   }
 
-  public async listCases(datasetId: string, filters: DatasetFilters): Promise<CasePage | null> {
+  async listCases(datasetId: string, filters: DatasetFilters) {
     const data = await this.getDatasetSnapshot(datasetId);
     if (!data) return null;
-
-    const caseInputMap = new Map<string, CaseInput>();
-    for (const c of data.dataset.cases) {
-      caseInputMap.set(c.caseId, c);
-    }
-
-    const filterResult = filterCases(data.snapshot.cases, caseInputMap, filters);
-    const cohortFilter = extractCohortFilter(filters);
-
-    return {
-      rows: filterResult.rows,
-      total: filterResult.total,
-      page: filterResult.page,
-      pageSize: filterResult.pageSize,
-      filter: cohortFilter,
-    };
+    const result = filterCases(data.snapshot.cases, new Map(data.dataset.cases.map(c => [c.caseId, c])), filters);
+    return { rows: result.rows, total: result.total, page: result.page, pageSize: result.pageSize, filter: extractCohortFilter(filters) };
   }
 
-  public async getCaseDetail(datasetId: string, caseId: string): Promise<CaseDetail | null> {
+  async getCase(datasetId: string, caseId: string): Promise<CaseDetail | null> {
     const data = await this.getDatasetSnapshot(datasetId);
     if (!data) return null;
-
-    const caseResult = data.snapshot.cases.find((c) => c.caseId === caseId);
-    if (!caseResult) return null;
-
-    const caseInput = data.dataset.cases.find((c) => c.caseId === caseId) || null;
-    const events: Event[] = data.dataset.events.filter((e) => e.caseId === caseId);
-    const sop: SOPStep[] = data.dataset.sop.filter(
-      (s) => !caseResult.route || caseResult.route === 'Unknown' || s.route === caseResult.route
-    );
-
-    const latestImport = getLatestImportForDataset(this.db, datasetId);
-    const allIssues: ImportIssue[] = latestImport ? JSON.parse(latestImport.validation_json) : [];
-    const relevantIssues = allIssues.filter(
-      (iss) => (iss.row !== null && events.some((e) => e.sourceRow === iss.row)) || iss.message.includes(caseId)
-    );
-
-    const findings = data.snapshot.findings.filter((f) => f.caseId === caseId);
-
-    return {
-      caseId,
-      datasetId,
-      result: caseResult,
-      input: caseInput,
-      events,
-      sop,
-      issues: relevantIssues,
-      findings,
-      conformance: {
-        flags: caseResult.flags,
-        evidenceIds: caseResult.evidenceIds,
-        dataQuality: caseResult.dataQuality,
-      },
-      metadata: {
-        datasetId,
-        schemaVersion: data.dataset.schemaVersion,
-        engineVersion: data.snapshot.engineVersion,
-      },
-    };
+    const result = data.snapshot.cases.find(c => c.caseId === caseId);
+    const input = data.dataset.cases.find(c => c.caseId === caseId);
+    if (!result || !input) return null;
+    const eventIds = new Set(data.dataset.events.filter(e => e.caseId === caseId).map(e => e.eventId));
+    const conformance = data.conformance.find(c => c.caseId === caseId);
+    // Old snapshots without conformance must not invent a conforming verdict.
+    const detail = { result, input, events: data.dataset.events.filter(e => e.caseId === caseId), sop: data.dataset.sop.filter(s => s.route === result.route), issues: data.dataset.issues.filter(i => i.caseId === caseId || (i.caseId === null && (i.eventIds.some(id => eventIds.has(id)) || (i.severity === 'fatal' && i.eventIds.length === 0)))), conformance: conformance ?? { caseId, route: result.route, expectedPath: [], observedPath: result.completedPath, applicableRuleIds: [], flags: ['EVIDENCE_GAP'], evidenceIds: result.evidenceIds, quality: 'partial', verdict: 'unknown', findings: [], limitations: ['Legacy snapshot has no retained conformance evaluation.'] } };
+    return structuredClone(detail) as CaseDetail;
   }
 
-  public async getFilteredDataset(
-    datasetId: string,
-    filter: CohortFilter
-  ): Promise<{
-    dataset: NormalizedDataset;
-    snapshot: Snapshot;
-    cases: CaseResult[];
-    matchingEvents: Event[];
-    cohortFilter: CohortFilter;
-  } | null> {
+  async getFilteredDataset(datasetId: string, filter: CohortFilter) {
     const data = await this.getDatasetSnapshot(datasetId);
     if (!data) return null;
-
-    const caseInputMap = new Map<string, CaseInput>();
-    for (const c of data.dataset.cases) {
-      caseInputMap.set(c.caseId, c);
-    }
-
-    const filterResult = filterCases(data.snapshot.cases, caseInputMap, {
-      ...filter,
-      page: 1,
-      pageSize: 100000,
-    });
-
-    const matchingCaseIdSet = new Set(filterResult.allMatching.map((c) => c.caseId));
-    const matchingEvents = data.dataset.events.filter((e) => matchingCaseIdSet.has(e.caseId));
-
-    return {
-      dataset: data.dataset,
-      snapshot: data.snapshot,
-      cases: filterResult.allMatching,
-      matchingEvents,
-      cohortFilter: filter,
-    };
+    const result = filterCases(data.snapshot.cases, new Map(data.dataset.cases.map(c => [c.caseId, c])), { ...filter, page: 1, pageSize: 100 });
+    const ids = new Set(result.allMatching.map(c => c.caseId));
+    return { ...structuredClone(data), cases: result.allMatching as CaseResult[], matchingEvents: data.dataset.events.filter(e => ids.has(e.caseId)), cohortFilter: filter };
   }
 
-  private buildMetadata(
-    row: { id: string; sha256: string; scenario: string; imported_at: number; schema_version: string; input_json: string; status: string },
-    defaultEngineVersion: string,
-    issues: ImportIssue[]
-  ): DatasetMetadata {
-    let casesCount = 0;
-    let eventsCount = 0;
-    let completedCount = 0;
-    let inProgressCount = 0;
-    let unknownCount = 0;
-
-    try {
-      const parsed: NormalizedDataset = JSON.parse(row.input_json);
-      eventsCount = parsed.events?.length ?? 0;
-      casesCount = parsed.cases?.length ?? 0;
-
-      for (const c of parsed.cases || []) {
-        if (c.status === 'Completed') completedCount++;
-        else if (c.status === 'In progress') inProgressCount++;
-        else unknownCount++;
-      }
-    } catch {
-      // json parse fallback
-    }
-
-    const latestSnap = getLatestSnapshotRecord(this.db, row.id);
-    const engineVersion = latestSnap?.engine_version ?? defaultEngineVersion;
-
-    return {
-      id: row.id,
-      datasetId: row.id,
-      name: `${row.scenario} (${row.id})`,
-      sha256: row.sha256,
-      scenario: row.scenario,
-      importedAt: row.imported_at,
-      importedAtMs: row.imported_at,
-      schemaVersion: row.schema_version,
-      engineVersion,
-      status: row.status as 'ready' | 'partial' | 'invalid',
-      counts: {
-        cases: casesCount,
-        events: eventsCount,
-        completed: completedCount,
-        inProgress: inProgressCount,
-        unknown: unknownCount,
-      },
-      health: {
-        datasetId: row.id,
-        status: row.status === 'invalid' ? 'invalid' : 'ready',
-        issues,
-      },
-    };
+  private metadata(row: DatasetRow, dataset: NormalizedDataset, health: ImportResult, engineVersion: string): DatasetMetadata {
+    return { datasetId: row.id, name: row.name || row.scenario, inputHash: row.sha256, scenario: scenarioSchema.parse(row.scenario), importedAtMs: row.imported_at, schemaVersion: row.schema_version, engineVersion, status: health.status === 'ready' ? 'ready' : 'partial', counts: { cases: dataset.cases.length, events: dataset.events.length, completed: dataset.cases.filter(c => c.status === 'Completed').length, inProgress: dataset.cases.filter(c => c.status === 'In progress').length, unknown: dataset.cases.filter(c => c.status === 'Unknown').length }, health };
   }
 }
-
-export const defaultDatasetService = new DatasetService();
+export const datasetService = new DatasetService();
+export const defaultDatasetService = datasetService;

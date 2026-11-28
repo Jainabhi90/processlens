@@ -1,5 +1,5 @@
+export const runtime = 'nodejs';
 import { caseFilterSchema } from '../../../../../../contracts';
-import { serverConfig } from '../../../../../../server/config';
 import { defaultDatasetService } from '../../../../../../server/datasets';
 import { failure, internalFailure, ok } from '../../../../../../server/http';
 
@@ -14,7 +14,7 @@ export async function GET(
       return failure(400, 'MALFORMED_REQUEST', 'Dataset ID is required.');
     }
 
-    const metadata = await defaultDatasetService.getDatasetMetadata(id);
+    const metadata = await defaultDatasetService.getDatasetSnapshot(id);
     if (!metadata) {
       return failure(404, 'DATASET_NOT_FOUND', `Dataset with ID "${id}" was not found.`);
     }
@@ -22,6 +22,7 @@ export async function GET(
     const url = new URL(request.url);
     const rawQuery: Record<string, string> = {};
     for (const [key, value] of url.searchParams.entries()) {
+      if (key in rawQuery) return failure(400, 'INVALID_FILTER', 'Repeated query parameters are not supported.');
       rawQuery[key] = value;
     }
 
@@ -35,13 +36,12 @@ export async function GET(
       return failure(404, 'DATASET_NOT_FOUND', `Dataset with ID "${id}" was not found.`);
     }
 
-    const config = serverConfig();
     return ok(
       casePage,
       {
         datasetId: id,
-        schemaVersion: metadata.schemaVersion || config.schemaVersion,
-        engineVersion: metadata.engineVersion || config.engineVersion,
+        schemaVersion: metadata.metadata.schemaVersion,
+        engineVersion: metadata.metadata.engineVersion,
         filter: casePage.filter as Record<string, string | number>,
       },
       200

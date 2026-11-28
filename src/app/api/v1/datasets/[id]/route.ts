@@ -1,4 +1,4 @@
-import { serverConfig } from '../../../../../server/config';
+export const runtime = 'nodejs';
 import { defaultDatasetService } from '../../../../../server/datasets';
 import { failure, internalFailure, ok } from '../../../../../server/http';
 
@@ -13,18 +13,17 @@ export async function GET(
       return failure(400, 'MALFORMED_REQUEST', 'Dataset ID is required.');
     }
 
-    const dataset = await defaultDatasetService.getDatasetMetadata(id);
+    const dataset = await defaultDatasetService.getDatasetSnapshot(id);
     if (!dataset) {
       return failure(404, 'DATASET_NOT_FOUND', `Dataset with ID "${id}" was not found.`);
     }
 
-    const config = serverConfig();
     return ok(
-      dataset,
+      dataset.metadata,
       {
-        datasetId: dataset.datasetId,
-        schemaVersion: dataset.schemaVersion || config.schemaVersion,
-        engineVersion: dataset.engineVersion || config.engineVersion,
+        datasetId: dataset.metadata.datasetId,
+        schemaVersion: dataset.metadata.schemaVersion,
+        engineVersion: dataset.metadata.engineVersion,
       },
       200
     );

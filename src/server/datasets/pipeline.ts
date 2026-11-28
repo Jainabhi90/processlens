@@ -1,101 +1,43 @@
-import type { CaseResult, Finding, ImportResult, NormalizedDataset, Snapshot } from '../../contracts';
+import type { ConformanceResult, EvaluateConformance, IngestWorkbook, NormalizedDataset, ReconstructCases, Scenario, Snapshot, ValidateDataset, ImportResult, DeepReadonly } from '../../contracts';
+import { ENGINE_VERSION } from '../../contracts';
+import { ingestWorkbook } from '../../core/ingestion';
+import { validateDataset } from '../../core/validation';
+import { reconstructCases } from '../../core/reconstruction';
+import { evaluateConformance } from '../../core/compliance';
 
-export interface PipelineHandlers {
-  ingest?: (
-    bytes: Uint8Array,
-    options: { datasetId: string; scenario: string; maxUploadBytes: number }
-  ) => Promise<{ dataset: NormalizedDataset | null; report: ImportResult }>;
-  reconstruct?: (dataset: NormalizedDataset) => CaseResult[];
-  conformance?: (dataset: NormalizedDataset, cases: CaseResult[]) => { cases: CaseResult[]; findings: Finding[] };
+export type ProductionPipeline = { ingestWorkbook?: IngestWorkbook; validateDataset?: ValidateDataset; reconstructCases?: ReconstructCases; evaluateConformance?: EvaluateConformance };
+const production: Required<ProductionPipeline> = { ingestWorkbook, validateDataset, reconstructCases, evaluateConformance };
+let currentPipeline: ProductionPipeline = production;
+/** Explicit test composition. Production is wired statically and requires no registration. */
+export function setProductionPipeline(pipeline?: ProductionPipeline) { currentPipeline = pipeline ?? production; }
+export function getProductionPipeline() { return currentPipeline; }
+
+export function analyzeDataset(dataset: DeepReadonly<NormalizedDataset>): { snapshot: Snapshot; conformance: ConformanceResult[] } {
+  if (!currentPipeline.reconstructCases || !currentPipeline.evaluateConformance) throw new Error('Missing analysis handlers.');
+  const cases = currentPipeline.reconstructCases(dataset);
+  const conformance = currentPipeline.evaluateConformance({ dataset, cases });
+  const byId = new Map(conformance.map(c => [c.caseId, c]));
+  if (byId.size !== cases.length || conformance.length !== cases.length) throw new Error('Incomplete conformance result.');
+  const analyzed = cases.map(c => {
+    const result = byId.get(c.caseId);
+    if (!result) throw new Error('Missing conformance result.');
+    return { ...c, route: result.route, flags: [...new Set([...c.flags, ...result.flags])], evidenceIds: [...new Set([...c.evidenceIds, ...result.evidenceIds])], dataQuality: c.dataQuality === 'invalid' || result.quality === 'invalid' ? 'invalid' as const : c.dataQuality === 'partial' || result.quality === 'partial' ? 'partial' as const : 'complete' as const };
+  });
+  return { snapshot: { datasetId: dataset.datasetId, inputHash: dataset.inputHash, engineVersion: ENGINE_VERSION, cases: analyzed, findings: conformance.flatMap(c => c.findings) }, conformance };
 }
 
-let registeredHandlers: PipelineHandlers = {};
-
-export function setPipelineHandlers(handlers: PipelineHandlers): void {
-  registeredHandlers = { ...handlers };
-}
-
-export function getPipelineHandlers(): PipelineHandlers {
-  return registeredHandlers;
-}
-
-export function isZipOrXlsx(bytes: Uint8Array): boolean {
-  if (bytes.length < 4) return false;
-  // ZIP local file header signature: PK\x03\x04
-  return bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
-}
-
-export async function executePipeline(
-  bytes: Uint8Array,
-  options: { datasetId: string; scenario: string; maxUploadBytes: number; engineVersion: string }
-): Promise<{ dataset: NormalizedDataset | null; report: ImportResult; snapshot: Snapshot | null }> {
-  if (registeredHandlers.ingest) {
-    const ingestOutput = await registeredHandlers.ingest(bytes, {
-      datasetId: options.datasetId,
-      scenario: options.scenario,
-      maxUploadBytes: options.maxUploadBytes,
-    });
-
-    if (!ingestOutput.dataset || ingestOutput.report.status === 'invalid') {
-      return { dataset: null, report: ingestOutput.report, snapshot: null };
-    }
-
-    const reconstructedCases = registeredHandlers.reconstruct
-      ? registeredHandlers.reconstruct(ingestOutput.dataset)
-      : [];
-
-    const conformanceOutput = registeredHandlers.conformance
-      ? registeredHandlers.conformance(ingestOutput.dataset, reconstructedCases)
-      : { cases: reconstructedCases, findings: [] };
-
-    const snapshot: Snapshot = {
-      datasetId: ingestOutput.dataset.datasetId,
-      inputHash: ingestOutput.dataset.inputHash,
-      engineVersion: options.engineVersion,
-      cases: conformanceOutput.cases,
-      findings: conformanceOutput.findings,
-    };
-
-    return { dataset: ingestOutput.dataset, report: ingestOutput.report, snapshot };
+export async function executeProductionPipeline(bytes: Uint8Array, options: { datasetId: string; name: string; scenario: Scenario; maxUploadBytes: number; maxEventRows: number; maxExpandedBytes: number; maxArchiveEntries: number }): Promise<{ dataset: NormalizedDataset | null; report: ImportResult; snapshot: Snapshot | null; conformance: ConformanceResult[] }> {
+  if (!currentPipeline.ingestWorkbook || !currentPipeline.validateDataset || !currentPipeline.reconstructCases || !currentPipeline.evaluateConformance) {
+    return { dataset: null, snapshot: null, conformance: [], report: { datasetId: null, status: 'rejected', counts: { rawEvents: 0, accepted: 0, ignored: 0, quarantined: 0, cases: 0 }, issues: [{ code: 'MISSING_PIPELINE_HANDLERS', severity: 'fatal', sheet: 'System', row: null, caseId: null, eventIds: [], message: 'Production handlers are unavailable.' }] } };
   }
-
-  // Fallback validator when external upstream pipeline is not yet linked
-  if (!isZipOrXlsx(bytes)) {
-    return {
-      dataset: null,
-      report: {
-        datasetId: null,
-        status: 'invalid',
-        issues: [
-          {
-            sheet: 'workbook',
-            row: null,
-            code: 'INVALID_WORKBOOK',
-            message: 'The uploaded file is not a valid zip or Excel spreadsheet archive.',
-            severity: 'error',
-          },
-        ],
-      },
-      snapshot: null,
-    };
-  }
-
-  // Structural rejection for pending upstream real-pipeline integration
-  return {
-    dataset: null,
-    report: {
-      datasetId: null,
-      status: 'invalid',
-      issues: [
-        {
-          sheet: 'pipeline',
-          row: null,
-          code: 'PENDING_UPSTREAM_INTEGRATION',
-          message: 'Upstream workbook ingestion pipeline (AG-01/AG-02/AG-03) is pending real-pipeline integration.',
-          severity: 'error',
-        },
-      ],
-    },
-    snapshot: null,
-  };
+  const output = await currentPipeline.ingestWorkbook(bytes, options);
+  if (!output.dataset || output.report.status === 'rejected') return { dataset: null, report: output.report, snapshot: null, conformance: [] };
+  const dataset = structuredClone(output.dataset);
+  const additional = currentPipeline.validateDataset(dataset);
+  const seen = new Set(dataset.issues.map(i => JSON.stringify(i)));
+  for (const issue of additional) if (!seen.has(JSON.stringify(issue))) { dataset.issues.push(issue); seen.add(JSON.stringify(issue)); }
+  const fatal = dataset.issues.some(i => i.severity === 'fatal');
+  const report: ImportResult = { ...output.report, issues: structuredClone(dataset.issues), status: fatal ? 'rejected' : output.report.status, datasetId: fatal ? null : dataset.datasetId };
+  if (fatal) { report.counts = { ...report.counts, accepted: 0, ignored: 0, quarantined: report.counts.rawEvents }; return { dataset: null, report, snapshot: null, conformance: [] }; }
+  return { dataset, report, ...analyzeDataset(dataset) };
 }
