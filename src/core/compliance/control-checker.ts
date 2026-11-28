@@ -379,6 +379,8 @@ export function evaluateCase(input: CaseEvaluationInput): ConformanceResult {
       verdict = 'control-gap';
     }
   } else if (
+    flags.has('MISSING_MANDATORY') ||
+    flags.has('MANDATORY_ORDER_GAP') ||
     flags.has('UNAUTHORIZED_ALTERNATIVE') ||
     flags.has('REQUIRED_STEP_GAP') ||
     flags.has('ORDER_DEVIATION') ||

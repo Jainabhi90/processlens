@@ -5,7 +5,7 @@ import type { CandidateRouteEvaluation, ConformanceFlag, ConformanceResult } fro
 
 export const complianceGuard = {
   isSafeConforming(result: ConformanceResult): boolean {
-    return result.verdict === 'conforming' && !result.flags.includes('EVIDENCE_GAP');
+    return result.verdict === 'conforming' && result.quality === 'complete' && result.flags.length > 0 && result.flags.every(flag=>flag==='STANDARD_PATH'||flag==='APPROVED_ALTERNATIVE');
   },
 
   isUnauthorizedAlternative(result: ConformanceResult): boolean {
