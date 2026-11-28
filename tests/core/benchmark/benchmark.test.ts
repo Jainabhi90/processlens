@@ -430,14 +430,14 @@ describe('Benchmark Result Engine & Safe Export', () => {
 
       const multiService: ExportDatasetService = {
         async getDatasetSnapshot(id: string) {
-          if (id === 'dataset-1') return sampleSnapshot;
-          if (id === 'dataset-2') return otherSnapshot;
+          if (id === 'dataset-procurement-01') return sampleSnapshot;
+          if (id === 'dataset-other') return otherSnapshot;
           return null;
         },
       };
 
-      const url1 = new URL('http://localhost:3000/api/v1/datasets/dataset-1/export?format=json');
-      const res1 = await handleDatasetExport('dataset-1', url1, multiService);
+      const url1 = new URL('http://localhost:3000/api/v1/datasets/dataset-procurement-01/export?format=json');
+      const res1 = await handleDatasetExport('dataset-procurement-01', url1, multiService);
       const body1 = (await res1.json()) as { data: { rows: BenchmarkRow[] } };
 
       expect(body1.data.rows.every((r) => r.dataset_id === 'dataset-procurement-01')).toBe(true);

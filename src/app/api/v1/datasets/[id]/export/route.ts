@@ -3,7 +3,7 @@ import { handleDatasetExport } from '@/server/export';
 export const runtime = 'nodejs';
 
 type RouteContext = {
-  params: Promise<{ id: string }> | { id: string };
+  params: Promise<{ id: string }>;
 };
 
 export async function GET(request: Request, context: RouteContext): Promise<Response> {

@@ -1,7 +1,7 @@
 import type { DatasetSnapshot } from '../../src/contracts';
-type PartialTree<T> = T extends readonly unknown[] ? T : T extends object ? { [K in keyof T]?: PartialTree<T[K]> } : T;
+type SnapshotFixture = { metadata?: Partial<DatasetSnapshot['metadata']>; dataset?: Partial<DatasetSnapshot['dataset']>; snapshot?: Partial<DatasetSnapshot['snapshot']>; conformance?: DatasetSnapshot['conformance'] };
 /** Complete canonical synthetic fixtures for focused serializer tests. Never used by production. */
-export function makeSnapshot(value: PartialTree<DatasetSnapshot>): DatasetSnapshot {
+export function makeSnapshot(value: SnapshotFixture): DatasetSnapshot {
   const datasetId = value.metadata?.datasetId ?? 'synthetic-test';
   const inputHash = value.metadata?.inputHash ?? 'synthetic-input';
   const engineVersion = value.metadata?.engineVersion ?? '0.2.0';

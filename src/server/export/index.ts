@@ -1,5 +1,5 @@
 import { exportQuerySchema } from '../../contracts';
-import type { DatasetService } from '../../contracts';
+import type { DatasetService, DeepReadonly, BenchmarkExport } from '../../contracts';
 import { datasetService } from '../datasets/service';
 import type { DatasetSnapshotInput } from '../../core/benchmark';
 import { buildBenchmarkExport, serializeBenchmarkCsv } from '../../core/benchmark';
@@ -54,7 +54,7 @@ export async function handleDatasetExport(
 
   const service = injectedService ?? datasetService;
 
-  let snapshot: DatasetSnapshotInput | null = null;
+  let snapshot: DeepReadonly<DatasetSnapshotInput> | null = null;
   try {
     snapshot = await service.getDatasetSnapshot(datasetId);
   } catch {
@@ -66,7 +66,11 @@ export async function handleDatasetExport(
   }
 
   // Build deterministic benchmark export
-  const benchmarkExport = buildBenchmarkExport(snapshot, cohortFilter);
+  let benchmarkExport: BenchmarkExport;
+  try {
+    if (snapshot.metadata.datasetId !== datasetId) throw new Error('Dataset identity mismatch.');
+    benchmarkExport = buildBenchmarkExport(snapshot, cohortFilter);
+  } catch { return failure(500, 'INVALID_SNAPSHOT', 'Stored snapshot could not be exported.'); }
 
   // Sanitize filename for Content-Disposition
   const safeFilename = `benchmark-${encodeURIComponent(datasetId)}.${format}`;

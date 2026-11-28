@@ -19,7 +19,9 @@ it('imports an actual unseen XLSX, reconstructs and persists independent expecte
     expect(standard.deviation_flags).toContain('STANDARD_PATH');
     expect(output.rows.find(c => c.case_id === 'ARCH-GAP')?.deviation_flags).toContain('MISSING_MANDATORY');
     expect(output.rows.find(c => c.case_id === 'ARCH-ALT')?.deviation_flags).toContain('APPROVED_ALTERNATIVE');
-    expect(output.rows.find(c => c.case_id === 'ARCH-OPEN')?.elapsed_kind).toBe('observed');
+    // Frozen policy requires a valid completion for observed elapsed.
+    expect(output.rows.find(c => c.case_id === 'ARCH-OPEN')?.elapsed_kind).toBe('unknown');
+    expect(output.rows.find(c => c.case_id === 'ARCH-OPEN')?.elapsed_min).toBeNull();
     expect(output.rows.find(c => c.case_id === 'ARCH-OPEN')?.deviation_flags).not.toContain('MISSING_MANDATORY');
     const page = (await service.listCases(report.datasetId!, { site: 'Oslo', page: 1, pageSize: 100 }))!;
     expect(buildBenchmarkExport(data, { site: 'Oslo' }).rows.map(c => c.case_id)).toEqual(page.rows.map(c => c.caseId));
