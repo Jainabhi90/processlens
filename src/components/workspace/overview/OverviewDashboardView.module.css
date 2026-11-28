@@ -151,8 +151,8 @@
   gap: 1rem;
   padding: 1.25rem;
   border-radius: var(--pl-radius-xl, 1.125rem);
-  background: linear-gradient(148deg, #0b1026 0%, #141d3f 100%);
-  border: 1px solid #1f2b52;
+  background: linear-gradient(148deg, var(--pl-navy-950, #111b30) 0%, var(--pl-navy-800, #1e2d50) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   color: #ffffff;
   box-shadow: var(--pl-shadow-hero, 0 14px 32px rgba(11, 16, 38, 0.16));
 }

@@ -1,10 +1,22 @@
-/* ProcessLens Design Tokens: Analytics & Wallet Dribbble-inspired System */
+/* ProcessLens Design Tokens — Linear/Stripe-inspired polish */
 
 .theme {
-  /* Palette: Obsidian Midnight, Slate Workspace, White & Pastel Secondary Surfaces */
+  /* Palette: Ink Navy sidebar, Cobalt accent, Warm canvas */
   --pl-obsidian-950: #0b1026;
   --pl-obsidian-900: #111834;
   --pl-obsidian-800: #1b2447;
+
+  /* Ink navy sidebar palette (Linear-inspired dark-sidebar treatment) */
+  --pl-navy-950: #111b30;
+  --pl-navy-900: #182240;
+  --pl-navy-800: #1e2d50;
+  --pl-navy-700: #263660;
+  --pl-navy-text: #c8d3e8;
+  --pl-navy-muted: #7e93b8;
+  --pl-navy-subtle: #4a5f84;
+  --pl-navy-border: rgba(255, 255, 255, 0.07);
+  --pl-navy-hover: rgba(255, 255, 255, 0.07);
+  --pl-navy-active: #2458db;
 
   --pl-cobalt-700: #1b46b8;
   --pl-cobalt-600: #2458db;
@@ -14,24 +26,26 @@
   --pl-cobalt-100: #e0ebff;
   --pl-cobalt-50: #eef4ff;
 
-  /* Workspace & Sidebar (Light crisp shell per both Dribbble shots) */
+  /* Workspace surfaces */
   --pl-bg-workspace: #f7f6f2;
   --pl-surface: #ffffff;
   --pl-surface-subtle: #f8fafd;
   --pl-surface-muted: #f1f4f9;
 
-  --pl-sidebar-bg: #ffffff;
-  --pl-sidebar-border: #e6ebf2;
-  --pl-sidebar-hover: #f2f5fa;
-  --pl-sidebar-active-bg: #0b1026;
-  --pl-sidebar-text: #475467;
-  --pl-sidebar-muted: #64748b;
+  /* Sidebar — now ink navy (tokens kept for fallback compat) */
+  --pl-sidebar-bg: #111b30;
+  --pl-sidebar-border: rgba(255, 255, 255, 0.07);
+  --pl-sidebar-hover: rgba(255, 255, 255, 0.07);
+  --pl-sidebar-active-bg: #2458db;
+  --pl-sidebar-text: #c8d3e8;
+  --pl-sidebar-muted: #7e93b8;
 
-  /* Bold Hero Card (Wallet Shot #2) */
-  --pl-hero-bg: #0b1026;
-  --pl-hero-surface: rgba(255, 255, 255, 0.08);
-  --pl-hero-border: rgba(255, 255, 255, 0.16);
-  --pl-hero-muted: #cbd5e1;
+  /* Bold Hero Card — Overview onboarding panel */
+  --pl-hero-bg: #111b30;
+  --pl-hero-bg-end: #1e2d50;
+  --pl-hero-surface: rgba(255, 255, 255, 0.07);
+  --pl-hero-border: rgba(255, 255, 255, 0.12);
+  --pl-hero-muted: #c8d3e8;
 
   /* Pastel Secondary Surfaces (Wallet Shot #2) */
   --pl-pastel-peach: #fff5ee;
