@@ -1,5 +1,7 @@
 # Architecture and ownership
 
+Current five-agent boundaries and foundation decisions are maintained in [docs/agent-handoffs.md](docs/agent-handoffs.md) and [docs/contract-decisions.md](docs/contract-decisions.md). Those documents supersede the coarse Abhi ownership below.
+
 ProcessLens uses a local-first Next.js App Router modular monolith. Node 22 provides SQLite via `node:sqlite`; use a single server process, persistent `.data` directory and explicit transactions for immutable normalized dataset and derived snapshot persistence. The core and intelligence layers must remain pure TypeScript independent of React, HTTP and storage.
 
 | Owner | Branch | Paths |

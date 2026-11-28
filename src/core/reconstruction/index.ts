@@ -1,7 +1,16 @@
-import type { Activity, CaseInput, CaseResult, Event } from '../../contracts';
+import type {
+  Activity,
+  CaseInput,
+  CaseResult,
+  DeepReadonly,
+  Event,
+  Issue,
+  ReconstructCases,
+  ReconstructionInput,
+} from '../../contracts';
 
 export interface ReconstructionOptions {
-  /** Optional fallback route name if not determined upstream */
+  /** Optional fallback route name if not determined upstream; defaults to 'Unknown' */
   defaultRoute?: string;
 }
 
@@ -21,17 +30,24 @@ function parseNumericKey(key: string): number | null {
 /**
  * Deterministic activity instance comparator.
  * Sort criteria:
- * 1. Start or available observed timestamp (ascending)
+ * 1. Start or available observed timestamp (ascending); observed timestamps precede unknown
  * 2. Numeric step key when applicable
- * 3. Lexical step key
- * 4. Stable event ID tie-break
+ * 3. Lexical step key (stable UTF-16 code-unit ordering)
+ * 4. Stable event ID tie-break (stable UTF-16 code-unit ordering)
  */
 export function compareActivityInstances(a: Activity, b: Activity): number {
-  // 1. Start or available observed timestamp
-  const aTime = a.startMs ?? a.endMs ?? 0;
-  const bTime = b.startMs ?? b.endMs ?? 0;
-  if (aTime !== bTime) {
-    return aTime - bTime;
+  // 1. Observed timestamp: remove fabricated zero fallbacks, order unknown timestamps deterministically
+  const aTime = a.startMs ?? a.endMs;
+  const bTime = b.startMs ?? b.endMs;
+
+  if (aTime !== null && bTime !== null) {
+    if (aTime !== bTime) {
+      return aTime - bTime;
+    }
+  } else if (aTime !== null) {
+    return -1; // observed timestamps precede unobserved
+  } else if (bTime !== null) {
+    return 1;
   }
 
   // 2. Numeric step key when applicable
@@ -47,16 +63,19 @@ export function compareActivityInstances(a: Activity, b: Activity): number {
     return 1;
   }
 
-  // 3. Lexical step key
-  const keyComp = a.key.localeCompare(b.key);
-  if (keyComp !== 0) {
-    return keyComp;
+  // 3. Lexical step key using stable code-unit ordering
+  if (a.key !== b.key) {
+    return a.key < b.key ? -1 : 1;
   }
 
-  // 4. Stable event ID tie-break
+  // 4. Stable event ID tie-break using stable code-unit ordering
   const aEventId = a.startEventId ?? a.endEventId ?? '';
   const bEventId = b.startEventId ?? b.endEventId ?? '';
-  return aEventId.localeCompare(bEventId);
+  if (aEventId !== bEventId) {
+    return aEventId < bEventId ? -1 : 1;
+  }
+
+  return 0;
 }
 
 /**
@@ -116,8 +135,8 @@ export function pairLifecycleEvents(events: readonly Event[]): Activity[] {
     }
 
     // Sort to break ties deterministically within stepInstance
-    startRecords.sort((a, b) => a.tsMs - b.tsMs || a.eventId.localeCompare(b.eventId));
-    completeRecords.sort((a, b) => a.tsMs - b.tsMs || a.eventId.localeCompare(b.eventId));
+    startRecords.sort((a, b) => a.tsMs - b.tsMs || (a.eventId < b.eventId ? -1 : a.eventId > b.eventId ? 1 : 0));
+    completeRecords.sort((a, b) => a.tsMs - b.tsMs || (a.eventId < b.eventId ? -1 : a.eventId > b.eventId ? 1 : 0));
 
     const flags: string[] = [];
 
@@ -179,6 +198,8 @@ export function pairLifecycleEvents(events: readonly Event[]): Activity[] {
   return activities;
 }
 
+export type ReconstructableIssue = DeepReadonly<Issue> | Issue;
+
 /**
  * Calculates timings (processing, waiting, elapsed, longest wait) for a case.
  */
@@ -186,6 +207,7 @@ export function calculateCaseTiming(
   caseInput: CaseInput,
   rawActivities: readonly Activity[],
   allEventIds: readonly string[],
+  caseIssues?: readonly ReconstructableIssue[],
   options?: ReconstructionOptions
 ): CaseResult {
   // Deep clone activities to guarantee immutability
@@ -226,14 +248,13 @@ export function calculateCaseTiming(
     caseFlags.push('REPEATED_ACTIVITY');
   }
 
-  let prevCompletionMs: number | null = caseInput.openedAtMs;
+  let prevValidCompletionMs: number | null = caseInput.openedAtMs;
   let hasOverlap = false;
   let hasNegativeProcessing = false;
   let hasNegativeWaiting = false;
-  let hasEvidenceGap = false;
+  let hasEvidenceGap = (caseIssues && caseIssues.length > 0) || false;
 
   // Track active intervals to detect any concurrency/overlap
-  // An interval is [startMs, endMs]
   const completedIntervals: Array<{ key: string; endMs: number }> = [];
 
   for (let i = 0; i < activities.length; i++) {
@@ -250,47 +271,50 @@ export function calculateCaseTiming(
     }
 
     // 1. Calculate Waiting Minutes
-    // For the first activity, use case.openedAtMs as previous timestamp.
-    // For subsequent activities, use previous step's endMs.
-    // If a required timestamp is missing, return null.
-    // If previous completion is unknown, subsequent waiting is unknown.
+    // For step 0: previous completion is case.openedAtMs
+    // For step i > 0: previous completion is prevValidCompletionMs
+    // If previous valid completion is unknown, subsequent waiting is null
     if (i === 0) {
       if (caseInput.openedAtMs === null || act.startMs === null) {
         act.waitMin = null;
       } else {
         const waitMs = act.startMs - caseInput.openedAtMs;
-        act.waitMin = waitMs / 60000;
         if (waitMs < 0) {
           hasNegativeWaiting = true;
           hasOverlap = true;
+          act.waitMin = null; // Return null for invalid interval
           if (!act.flags.includes('NEGATIVE_WAITING')) {
             act.flags.push('NEGATIVE_WAITING');
           }
           if (!act.flags.includes('OVERLAP')) {
             act.flags.push('OVERLAP');
           }
+        } else {
+          act.waitMin = waitMs / 60000;
         }
       }
     } else {
-      if (prevCompletionMs === null || act.startMs === null) {
+      if (prevValidCompletionMs === null || act.startMs === null) {
         act.waitMin = null;
       } else {
-        const waitMs = act.startMs - prevCompletionMs;
-        act.waitMin = waitMs / 60000;
+        const waitMs = act.startMs - prevValidCompletionMs;
         if (waitMs < 0) {
           hasNegativeWaiting = true;
           hasOverlap = true;
+          act.waitMin = null; // Return null for invalid interval
           if (!act.flags.includes('NEGATIVE_WAITING')) {
             act.flags.push('NEGATIVE_WAITING');
           }
           if (!act.flags.includes('OVERLAP')) {
             act.flags.push('OVERLAP');
           }
+        } else {
+          act.waitMin = waitMs / 60000;
         }
       }
     }
 
-    // Check general overlap across all prior concurrent intervals
+    // Check general overlap across prior completed intervals
     if (act.startMs !== null) {
       for (const prior of completedIntervals) {
         if (prior.endMs > act.startMs) {
@@ -307,21 +331,31 @@ export function calculateCaseTiming(
       act.processMin = null;
     } else {
       const procMs = act.endMs - act.startMs;
-      act.processMin = procMs / 60000;
       if (procMs < 0) {
         hasNegativeProcessing = true;
+        act.processMin = null; // Return null for invalid negative processing interval
         if (!act.flags.includes('NEGATIVE_PROCESSING')) {
           act.flags.push('NEGATIVE_PROCESSING');
         }
+      } else {
+        act.processMin = procMs / 60000;
       }
     }
 
-    // Update previous completion for sequential queue calculation
-    // If step.endMs is null, prevCompletionMs becomes null so subsequent waiting is unknown
-    prevCompletionMs = act.endMs;
+    // Update previous valid completion anchor
+    // Invalid completion endpoints must NOT become valid anchors for subsequent waiting
+    const hasValidCompletionEndpoint =
+      act.endMs !== null &&
+      !act.flags.includes('NEGATIVE_PROCESSING') &&
+      !act.flags.includes('MISSING_COMPLETE') &&
+      !act.flags.includes('CONFLICTING_LIFECYCLE') &&
+      !act.flags.includes('ACTIVITY_MISMATCH');
 
-    if (act.endMs !== null) {
-      completedIntervals.push({ key: act.key, endMs: act.endMs });
+    if (hasValidCompletionEndpoint) {
+      prevValidCompletionMs = act.endMs;
+      completedIntervals.push({ key: act.key, endMs: act.endMs! });
+    } else {
+      prevValidCompletionMs = null;
     }
   }
 
@@ -343,8 +377,7 @@ export function calculateCaseTiming(
   const completedPath = activities.filter(isValidCompletedInstance).map((a) => a.name);
 
   // Longest Wait
-  // Maximum valid nonnegative waiting interval.
-  // Ties resolve to the earliest ordered activity.
+  // Maximum valid nonnegative waiting interval. Ties resolve to earliest ordered activity.
   let longestWait: {
     activity: string;
     stepKey: string;
@@ -397,6 +430,7 @@ export function calculateCaseTiming(
     // final: completed case with sufficient endpoint evidence
     // observed: incomplete case with measurable elapsed observation
     // unknown: insufficient evidence for elapsed duration
+    // Unknown status must never be interpreted as a completed case
     if (caseInput.status === 'Completed') {
       const lastActivity = activities.length > 0 ? activities[activities.length - 1] : null;
       const endpointValid = lastActivity !== null && isValidCompletedInstance(lastActivity);
@@ -417,13 +451,16 @@ export function calculateCaseTiming(
 
   // Determine overall Data Quality
   // 'complete' | 'partial' | 'invalid'
+  // A correctly paired in-progress case must NOT be marked partial solely because its business status is In progress.
+  // Evidence completeness and business completion are separate concepts.
   let dataQuality: 'complete' | 'partial' | 'invalid' = 'complete';
 
-  if (hasNegativeProcessing || activities.some((a) => a.flags.includes('ACTIVITY_MISMATCH'))) {
+  const hasFatalIssues = caseIssues?.some((iss) => iss.severity === 'fatal') ?? false;
+
+  if (hasNegativeProcessing || activities.some((a) => a.flags.includes('ACTIVITY_MISMATCH')) || hasFatalIssues) {
     dataQuality = 'invalid';
   } else if (
     caseInput.openedAtMs === null ||
-    caseInput.status !== 'Completed' ||
     hasEvidenceGap ||
     hasOverlap ||
     hasNegativeWaiting ||
@@ -442,7 +479,7 @@ export function calculateCaseTiming(
     elapsedMin,
     elapsedKind,
     longestWait,
-    route: options?.defaultRoute ?? '',
+    route: options?.defaultRoute ?? 'Unknown',
     flags: Array.from(new Set(caseFlags)).sort(),
     evidenceIds,
     dataQuality,
@@ -451,19 +488,32 @@ export function calculateCaseTiming(
 
 /**
  * Reconstructs a single case from CaseInput and its events.
+ * Scopes events strictly to target caseId to prevent cross-case pollution.
  */
 export function reconstructCase(
   caseInput: CaseInput,
   events: readonly Event[],
+  caseIssues?: readonly ReconstructableIssue[],
   options?: ReconstructionOptions
 ): CaseResult {
-  const activities = pairLifecycleEvents(events);
-  const eventIds = events.map((e) => e.eventId);
-  return calculateCaseTiming(caseInput, activities, eventIds, options);
+  // Scope events strictly to target caseId to prevent cross-case pollution
+  const scopedEvents = events.filter((e) => e.caseId === caseInput.caseId);
+  const scopedIssues =
+    caseIssues?.filter((iss) => {
+      if (iss.caseId === caseInput.caseId) return true;
+      if (iss.eventIds && iss.eventIds.some((id: string) => scopedEvents.some((e) => e.eventId === id))) {
+        return true;
+      }
+      return false;
+    }) ?? [];
+
+  const activities = pairLifecycleEvents(scopedEvents);
+  const eventIds = scopedEvents.map((e) => e.eventId);
+  return calculateCaseTiming(caseInput, activities, eventIds, scopedIssues, options);
 }
 
 /**
- * Reconstructs all cases from normalized events and case input metadata.
+ * Legacy compatibility signature accepting arrays of cases, events, and optional issues.
  * Time complexity: O(E log E) due to deterministic event and activity sorting.
  * Space complexity: O(E) for grouping and activity storage.
  * Guarantee input immutability: inputs are never mutated.
@@ -471,6 +521,7 @@ export function reconstructCase(
 export function reconstructLifecycle(
   cases: readonly CaseInput[],
   events: readonly Event[],
+  issues?: readonly ReconstructableIssue[],
   options?: ReconstructionOptions
 ): CaseResult[] {
   // Index events by caseId in O(E)
@@ -484,6 +535,21 @@ export function reconstructLifecycle(
     list.push(ev);
   }
 
+  // Index issues by caseId and eventId
+  const issuesByCase = new Map<string, ReconstructableIssue[]>();
+  if (issues) {
+    for (const iss of issues) {
+      if (iss.caseId) {
+        let list = issuesByCase.get(iss.caseId);
+        if (!list) {
+          list = [];
+          issuesByCase.set(iss.caseId, list);
+        }
+        list.push(iss);
+      }
+    }
+  }
+
   const caseMap = new Map<string, CaseInput>();
   for (const c of cases) {
     caseMap.set(c.caseId, c);
@@ -494,7 +560,8 @@ export function reconstructLifecycle(
   // Reconstruct each case in the case inputs
   for (const c of cases) {
     const caseEvents = eventsByCase.get(c.caseId) ?? [];
-    results.push(reconstructCase(c, caseEvents, options));
+    const caseIssues = issuesByCase.get(c.caseId) ?? [];
+    results.push(reconstructCase(c, caseEvents, caseIssues, options));
   }
 
   // If there are orphan events whose case is not in cases, reconstruct them as Unknown status
@@ -510,12 +577,20 @@ export function reconstructLifecycle(
         channel: 'Unknown',
         site: 'Unknown',
       };
-      results.push(reconstructCase(syntheticInput, caseEvents, options));
+      const caseIssues = issuesByCase.get(caseId) ?? [];
+      results.push(reconstructCase(syntheticInput, caseEvents, caseIssues, options));
     }
   }
 
   return results;
 }
 
-// Re-export reconstructCases as alias for convenience
-export const reconstructCases = reconstructLifecycle;
+/**
+ * Canonical ReconstructCases interface implementation required by src/contracts/handoff.ts.
+ * Accepts canonical object input Pick<NormalizedDataset, 'datasetId' | 'events' | 'cases' | 'issues'>.
+ */
+export const reconstructCases: ReconstructCases = (
+  input: DeepReadonly<ReconstructionInput>
+): CaseResult[] => {
+  return reconstructLifecycle(input.cases, input.events, input.issues);
+};

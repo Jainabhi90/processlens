@@ -8,7 +8,7 @@ ProcessLens uses a local-first Next.js App Router modular monolith. Node 22 prov
 | Arya | `feat/arya-intelligence` | `src/intelligence`, `src/components/intelligence`, advanced pages and intelligence API subroutes, intelligence tests |
 | Goral | `feat/goral-workspace` | `src/components/workspace`, workspace layout and overview/imports/cases/compliance/benchmark pages, UI tests |
 
-The shared foundation goes through `feat/abhi-bootstrap` and a PR into the verified default branch. All three feature branches begin at the resulting commit. Shared dependencies and contracts are maintained by Abhi. Each module consumes the same dataset-scoped snapshot.
+An existing scaffold is already on main. AB-01 completion is isolated on feat/abhi-core-engine, with five child implementation branches based on its verified foundation commit. Shared dependencies and contracts are maintained by the central integration lead. Each module consumes the same dataset-scoped snapshot. [Five-agent ownership and handoffs](agent-handoffs.md) supersedes the coarse Abhi row above; [contract decisions](contract-decisions.md) freezes unspecified interface details.
 
 ## Security and runtime
 
