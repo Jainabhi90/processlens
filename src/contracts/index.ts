@@ -78,10 +78,6 @@ export type Finding = {
   limitations: string[];
   recommendation: string;
   quality: "complete" | "partial" | "unknown";
-  code?: string;
-  caseId?: string;
-  message?: string;
-  evidenceIds?: string[];
 };
 export const issueSchema = z.object({
   code: id,

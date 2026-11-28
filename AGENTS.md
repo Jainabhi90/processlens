@@ -1,5 +1,7 @@
 # ProcessLens engineering boundaries
 
+For the final parallel acceptance round, read docs/final-agent-launch.md first. Its exclusive test-path table supersedes all historical Antigravity feature scopes below. Arya personally owns I1–I7 production work; Goral personally owns W1–W7. AG-01 through AG-05 are acceptance-only and may not modify any production code or shared files. Only Codex updates the Notion tracker. No workers are launched by preparing these worktrees.
+
 Read docs/contract-decisions.md, docs/agent-handoffs.md and docs/engineering-ledger.md before implementation. Shared domain types are exclusively in src/contracts. Never fork these types or calculate production values from fixtures.
 
 Use your assigned isolated worktree. Check `pwd`, `git status --short --branch` and `git worktree list` before editing. Another agent may be using the original checkout. Never switch another worktree's branch, overwrite uncommitted work or move an existing branch without checking ownership.

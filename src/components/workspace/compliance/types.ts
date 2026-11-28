@@ -1,4 +1,4 @@
-import type { Finding } from '@/contracts';
+import type { DeepReadonly, Finding } from '@/contracts';
 
 export type ComplianceCategoryKey =
   | 'mandatory_gaps'
@@ -15,7 +15,7 @@ export interface ComplianceCategoryMetrics {
   denominator: number | null;
 }
 
-export interface ComplianceFindingRecord extends Finding {
+export interface ComplianceFindingRecord extends DeepReadonly<Finding> {
   category: ComplianceCategoryKey;
   findingStatus: ComplianceFindingStatus | null;
   evidenceCompleteness: ComplianceEvidenceCompleteness | null;

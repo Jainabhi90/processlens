@@ -75,7 +75,7 @@ describe('Evidence Generation and Resolution', () => {
       datasetId: 'DATASET-TEST',
       kind: 'observation',
       title: 'Missing mandatory control: Invoice match',
-      caseIds: ['CASE-01'],
+      caseIds: ['CASE-01', 'CASE-02'],
       eventIds: ['EVT-101', 'EVT-102'],
       ruleIds: ['P1'],
       method: 'SOP verification',
@@ -86,7 +86,10 @@ describe('Evidence Generation and Resolution', () => {
 
     expect(finding.id).toBe('FND-001');
     expect(finding.datasetId).toBe('DATASET-TEST');
-    expect(finding.caseIds).toEqual(['CASE-01']);
+    expect(finding.caseIds).toEqual(['CASE-01', 'CASE-02']);
+    for (const legacy of ['code', 'caseId', 'message', 'evidenceIds']) {
+      expect(finding).not.toHaveProperty(legacy);
+    }
     expect(finding.title).toBe('Missing mandatory control: Invoice match');
     expect(finding.eventIds).toEqual(['EVT-101', 'EVT-102']);
     expect(finding.limitations).toEqual(['Logging incomplete']);

@@ -1,5 +1,23 @@
 # Engineering ledger
 
+## Final acceptance reassignment, 28 November 2026 IST
+
+New human coordination decision supersedes the previous feature-worktree launch: Arya personally retains I1–I7 and Goral W1–W7. Five existing worktrees are reassigned to independent acceptance only, with exact nonoverlapping test/support/evidence paths in docs/final-agent-launch.md. All production code, existing accepted tests, shared helpers/configuration and Notion are read-only to these agents. No workers launched.
+
+PR #21 was verified at 4cee6c216e00f87264a01440dc7426ecfc61a6f0: exact-head CI 46166541698 is green, current main 9dacbbca925a89b9a4ac76e55e3fae6722a30b39, mergeable, no submitted independent review. It was not merged. The following ownership-only commit changes documentation, preserves A1/A2 production code and reuses existing 321-test/CSS evidence. Current-head CI must be verified again after this documentation update; independent approval is still required. A3 and every Q1–Q8 gate remain unchecked. Earlier feature ownership tables are historical and revoked for acceptance agents.
+
+
+## Final foundation A1/A2 checkpoint, 28 November 2026 IST
+
+Verified remote main: 9dacbbca925a89b9a4ac76e55e3fae6722a30b39, PR #20 merged, exact-head CI green and no open PRs at start. Human explicitly confirmed Arya and Goral have both stopped editing reassigned files. Earlier worktrees and uncommitted source remain preserved.
+
+A1: removed the four legacy optional Finding aliases and producer aliases added in #20. Shared caseIds/eventIds/ruleIds remain canonical; multi-case evidence is never reduced to a guessed first case. toComplianceFindingRecord is a typed UI boundary that accepts readonly findings, clones their evidence/filter data and adds explicit presentation category/status. Unknown quality and null/zero values are preserved. Evidence producer and adapter-to-render regression tests cover this boundary and prevent legacy shared fields from returning.
+
+A2: replaced the ESM require.resolve/catch fallback with a mandatory static @tailwindcss/postcss plugin configuration. Frozen install, typecheck, lint, 321 tests across 45 files and production build pass. Actual generated CSS was served over HTTP, contains compiled Tailwind layers, and has no unresolved Tailwind import or @theme directive. Browser CSSOM parsed three stylesheets (24/77/334 rules); computed body margin=0px, line height=24px, main box-sizing=border-box and heading font=32.256px confirm applied styling. Browser console reported no errors. Raw hashes and browser measurements: output/final-launch/css-verification.json.
+
+Five isolated agent branches will start at this tested correction commit, with exclusive paths in docs/final-agent-launch.md. Exact immutable base and paths are published in the existing Notion tracker and output/final-launch/manifest.json after commit. No workers are started. A3 independent correction review/integration and Q1–Q8 final product gates remain open; neither unit tests nor this CSS inspection are full product acceptance. No direct main push or release tag.
+
+
 ## Compliance CI correction: 28 November 2026 IST
 
 Main was externally advanced to `130fdd296e72b68bf302cb95e7f9145efdc49c10` by PR #1 after the previous blocked checkpoint. Its push CI failed at typecheck with the 11 documented legacy Finding errors. At the user's direct request, the lead corrected the compliance view and tests in an isolated `fix/compliance-finding-contract` worktree based on current main.
