@@ -26,6 +26,7 @@ export function WorkbookImportForm({
   description = 'Choose a workbook, then run the analysis.',
   submitLabel = 'Import & analyze',
   serviceReady = false,
+  checkingConnection = false,
   isSubmitting = false,
   pendingNotice = 'The workspace connection is unavailable. Your file has not been uploaded.',
   onRetryConnection,
@@ -119,7 +120,7 @@ export function WorkbookImportForm({
       interactive
       status={
         <StatusLabel
-          label={isSubmitting ? 'Analyzing…' : serviceReady ? 'Ready' : 'Connection required'}
+          label={isSubmitting ? 'Analyzing…' : serviceReady ? 'Ready' : checkingConnection ? 'Connecting…' : 'Connection unavailable'}
           tone={serviceReady ? 'success' : 'info'}
           size="sm"
         />
@@ -207,7 +208,7 @@ export function WorkbookImportForm({
                 className={styles.selectedFileCard}
               >
                 <div className={styles.selectedFileInfo}>
-                  <strong>Ready to analyze</strong>
+                  <strong>File selected</strong>
                   <p className={styles.selectedFileMeta}>
                     Size: {formatByteSize(selectedFile.size)}
                   </p>
@@ -236,12 +237,12 @@ export function WorkbookImportForm({
           >
 
             <p className={styles.pendingText}>{pendingNotice}</p>
-            {onRetryConnection ? <button className={styles.secondaryButton} type="button" onClick={onRetryConnection}>Retry connection</button> : null}
+            {onRetryConnection && !checkingConnection ? <button className={styles.secondaryButton} type="button" onClick={onRetryConnection}>Retry connection</button> : null}
           </div>
         ) : null}
 
         <div className={styles.submitRow}>
-          <p className={styles.helperText} role="status">{isSubmitting ? 'Validating events and calculating your results. Keep this page open.' : selectedFile ? 'Next: run analysis. Your results will open automatically.' : 'Choose a file to continue.'}</p>
+          <p className={styles.helperText} role="status">{isSubmitting ? 'Validating events and calculating your results. Keep this page open.' : selectedFile ? serviceReady ? 'Next: run analysis. Your results will open automatically.' : 'File selected. Waiting for the workspace connection.' : 'Choose a file to continue.'}</p>
           <button
             type="submit"
             className={styles.submitButton}

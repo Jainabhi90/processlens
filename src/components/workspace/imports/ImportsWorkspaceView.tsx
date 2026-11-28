@@ -42,6 +42,7 @@ export function ImportsWorkspaceView({
   const [uploadError, setUploadError] =
     useState<ImportValidationReportProps['error']>(null);
 
+  const errorRef = useRef<HTMLElement | null>(null);
   const submittingRef = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -76,6 +77,10 @@ export function ImportsWorkspaceView({
       router.push('/');
     }
   }, [report?.datasetId, workspace?.status, workspace?.activeDatasetId, router]);
+
+  useEffect(() => {
+    if (uploadError || report?.status === 'rejected') errorRef.current?.focus();
+  }, [uploadError, report]);
 
   const handleSubmit = useCallback(
     async (payload: { scenario: string; file: File }) => {
@@ -159,6 +164,8 @@ export function ImportsWorkspaceView({
         scenarioOptions={DEFAULT_IMPORT_SCENARIO_OPTIONS}
         maxUploadBytes={maxUploadBytes}
         serviceReady={serviceReady === true}
+        checkingConnection={serviceReady === null}
+        onFileSelect={() => { setReport(null); setUploadError(null); }}
         pendingNotice={serviceReady === null ? 'Checking the workspace connection…' : 'Cannot connect to your workspace. Retry below. Your selected file is still here.'}
         onRetryConnection={() => { setServiceReady(null); setConnectionAttempt(value => value + 1); }}
         isSubmitting={isSubmitting}
@@ -169,7 +176,7 @@ export function ImportsWorkspaceView({
         {workspace?.status === 'error' ? <button type="button" onClick={() => workspace.refreshDatasets(report.datasetId)}>Retry opening results</button> : null}
         {workspace?.activeDatasetId === report.datasetId ? <Link className={actions.actionPrimary} href="/">Open results</Link> : null}
       </div> : null}
-      {uploadError || report?.status === 'rejected' ? <section className={styles.problem} role="alert">
+      {uploadError || report?.status === 'rejected' ? <section ref={errorRef} tabIndex={-1} className={styles.problem} role="alert">
         <h2>{uploadError ? 'Your file could not be imported' : 'This workbook needs a few changes'}</h2>
         <p>{uploadError?.message ?? 'Use the event-log template below. The report identifies the sheets and rows to fix.'}</p>
         {report?.issues?.length ? <ul>{report.issues.slice(0, 5).map((issue, index) => <li key={index}>{issue.reason}</li>)}</ul> : null}

@@ -31,6 +31,7 @@ export interface WorkbookImportFormProps {
   submitLabel?: string;
   /** Keep false until backend upload/import integration is wired up. */
   serviceReady?: boolean;
+  checkingConnection?: boolean;
   isSubmitting?: boolean;
   pendingNotice?: string;
   onRetryConnection?: () => void;
