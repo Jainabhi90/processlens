@@ -5,7 +5,7 @@ import { ingestWorkbook } from '../../../src/core/ingestion';
 import { validateDataset } from '../../../src/core/validation';
 import type { ParseOptions, Scenario } from '../../../src/contracts/handoff';
 
-const PARTICIPANT_PACK_DIR = '/Users/abhijain/Documents/ChatGPT/hackathon/sources/participant-pack';
+const PARTICIPANT_PACK_DIR = process.env.PROCESSLENS_WORKBOOK_DIR ?? path.resolve('tests/fixtures/public');
 
 interface ScenarioFixture {
   file: string;

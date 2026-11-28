@@ -1,13 +1,14 @@
 /**
  * Timestamp normalization and calendar validation for ProcessLens.
  *
- * Requirements:
+ * Requirements (P0-03):
  * - Parse declared ISO local timestamps using IST (+05:30) explicitly.
  * - Internally use epoch milliseconds (number).
  * - Never depend on host machine timezone.
  * - Reject ambiguous or invalid calendar dates (e.g., Feb 29 in non-leap year, Apr 31, month 13).
+ * - Reject out-of-range timezone offsets (offsets outside -14:00 to +14:00).
  * - Never fabricate timestamps.
- * - Support Excel serial timestamps with explicit conversion semantics.
+ * - Support Excel serial timestamps with explicit boundary semantics (1 to 2,958,465).
  */
 
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000; // +05:30 = 19,800,000 ms
@@ -41,45 +42,58 @@ function getDaysInMonth(year: number, month: number): number {
 }
 
 export type ParseTimestampResult =
-  | { success: true; epochMs: number }
-  | { success: false; error: string };
+  { success: true; epochMs: number } | { success: false; error: string };
 
 /**
  * Parses a date string or Excel serial number into epoch milliseconds in IST (+05:30).
  */
 export function parseTimestampToEpochMs(value: unknown): ParseTimestampResult {
-  if (value === null || value === undefined || value === '') {
-    return { success: false, error: 'Timestamp value is missing or empty' };
+  if (value === null || value === undefined || value === "") {
+    return { success: false, error: "Timestamp value is missing or empty" };
   }
 
   // Handle number (Excel serial timestamp)
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value) || value <= 0 || value > 2_958_465) {
-      return { success: false, error: `Invalid Excel serial timestamp: ${value}` };
+  // Day 1 is 1900-01-01. Serial < 1 is unsupported / invalid in Excel date convention.
+  if (typeof value === "number") {
+    if (
+      !Number.isFinite(value) ||
+      value < 1 ||
+      (value >= 60 && value < 61) ||
+      value > 2_958_465
+    ) {
+      return {
+        success: false,
+        error: `Invalid Excel serial timestamp: ${value}`,
+      };
     }
     const totalMs = Math.round(value * MS_PER_DAY);
-    // Excel serial dates represent local calendar time; normalize with IST offset
-    const epochMs = EXCEL_EPOCH_UTC_MS + totalMs - IST_OFFSET_MS;
+    const epochMs =
+      EXCEL_EPOCH_UTC_MS +
+      totalMs +
+      (value < 60 ? MS_PER_DAY : 0) -
+      IST_OFFSET_MS;
     return { success: true, epochMs };
   }
 
-  if (typeof value !== 'string') {
-    return { success: false, error: `Unsupported timestamp type: ${typeof value}` };
+  if (typeof value !== "string") {
+    return {
+      success: false,
+      error: `Unsupported timestamp type: ${typeof value}`,
+    };
   }
 
   const trimmed = value.trim();
-  if (trimmed === '') {
-    return { success: false, error: 'Timestamp string is empty' };
+  if (trimmed === "") {
+    return { success: false, error: "Timestamp string is empty" };
   }
 
   // Check if string is a numeric Excel serial timestamp (e.g. "46000.5")
-  if (/^\d+(?:\.\d+)?$/.test(trimmed) && !trimmed.includes('-') && !trimmed.includes(':')) {
-    const num = Number(trimmed);
-    if (Number.isFinite(num) && num > 0 && num <= 2_958_465) {
-      const totalMs = Math.round(num * MS_PER_DAY);
-      const epochMs = EXCEL_EPOCH_UTC_MS + totalMs - IST_OFFSET_MS;
-      return { success: true, epochMs };
-    }
+  if (
+    /^\d+(?:\.\d+)?$/.test(trimmed) &&
+    !trimmed.includes("-") &&
+    !trimmed.includes(":")
+  ) {
+    return parseTimestampToEpochMs(Number(trimmed));
   }
 
   // ISO formats:
@@ -93,7 +107,10 @@ export function parseTimestampToEpochMs(value: unknown): ParseTimestampResult {
 
   const match = trimmed.match(isoRegex);
   if (!match) {
-    return { success: false, error: `Unparseable timestamp format: "${trimmed}"` };
+    return {
+      success: false,
+      error: `Unparseable timestamp format: "${trimmed}"`,
+    };
   }
 
   const year = parseInt(match[1], 10);
@@ -110,13 +127,16 @@ export function parseTimestampToEpochMs(value: unknown): ParseTimestampResult {
 
   const maxDays = getDaysInMonth(year, month);
   if (day < 1 || day > maxDays) {
-    return { success: false, error: `Invalid calendar day ${day} for month ${month}/${year}` };
+    return {
+      success: false,
+      error: `Invalid calendar day ${day} for month ${month}/${year}`,
+    };
   }
 
   const hour = match[4] !== undefined ? parseInt(match[4], 10) : 0;
   const minute = match[5] !== undefined ? parseInt(match[5], 10) : 0;
   const second = match[6] !== undefined ? parseInt(match[6], 10) : 0;
-  const ms = match[7] !== undefined ? parseInt(match[7].padEnd(3, '0'), 10) : 0;
+  const ms = match[7] !== undefined ? parseInt(match[7].padEnd(3, "0"), 10) : 0;
 
   if (hour < 0 || hour > 23) {
     return { success: false, error: `Invalid hour: ${hour}` };
@@ -131,15 +151,29 @@ export function parseTimestampToEpochMs(value: unknown): ParseTimestampResult {
   const utcLocalMs = Date.UTC(year, month - 1, day, hour, minute, second, ms);
 
   // If explicit offset is given:
-  if (match[8] === 'Z') {
+  if (match[8] === "Z") {
     // Explicit UTC
     return { success: true, epochMs: utcLocalMs };
   } else if (match[9] !== undefined && match[10] !== undefined) {
     // Explicit timezone offset e.g. +05:30
-    const offsetSign = match[9].startsWith('-') ? -1 : 1;
+    const offsetSign = match[9].startsWith("-") ? -1 : 1;
     const offsetHours = Math.abs(parseInt(match[9], 10));
     const offsetMins = parseInt(match[10], 10);
-    const explicitOffsetMs = offsetSign * (offsetHours * 60 + offsetMins) * 60 * 1000;
+
+    // Validate offset ranges (-14:00 to +14:00)
+    if (
+      offsetHours > 14 ||
+      (offsetHours === 14 && offsetMins > 0) ||
+      offsetMins > 59
+    ) {
+      return {
+        success: false,
+        error: `Timezone offset out of range (-14:00 to +14:00): ${match[9]}:${match[10]}`,
+      };
+    }
+
+    const explicitOffsetMs =
+      offsetSign * (offsetHours * 60 + offsetMins) * 60 * 1000;
     return { success: true, epochMs: utcLocalMs - explicitOffsetMs };
   }
 

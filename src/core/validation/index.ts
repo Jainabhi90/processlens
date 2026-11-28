@@ -1,3 +1,4 @@
+import { isPolicySemanticSupported } from "../ingestion/policies";
 /**
  * Dataset Validation Service for ProcessLens.
  *
@@ -9,11 +10,11 @@
  * - Verification of event timing consistency with case opened_at.
  */
 
-import type { Issue, NormalizedDataset } from '../../contracts';
-import type { DeepReadonly, ValidateDataset } from '../../contracts/handoff';
+import type { Issue, NormalizedDataset } from "../../contracts";
+import type { DeepReadonly, ValidateDataset } from "../../contracts/handoff";
 
 export const validateDataset: ValidateDataset = (
-  dataset: DeepReadonly<NormalizedDataset>
+  dataset: DeepReadonly<NormalizedDataset>,
 ): Issue[] => {
   const issues: Issue[] = [];
 
@@ -21,19 +22,19 @@ export const validateDataset: ValidateDataset = (
   for (const c of dataset.cases) {
     if (!c.caseId) {
       issues.push({
-        code: 'INVALID_CASE_ID',
-        severity: 'fatal',
-        sheet: 'Cases',
+        code: "INVALID_CASE_ID",
+        severity: "fatal",
+        sheet: "Cases",
         row: null,
         caseId: null,
         eventIds: [],
-        message: 'Case identifier cannot be empty.',
+        message: "Case identifier cannot be empty.",
       });
     } else if (knownCaseIds.has(c.caseId)) {
       issues.push({
-        code: 'DUPLICATE_CASE',
-        severity: 'warning',
-        sheet: 'Cases',
+        code: "DUPLICATE_CASE",
+        severity: "warning",
+        sheet: "Cases",
         row: null,
         caseId: c.caseId,
         eventIds: [],
@@ -43,11 +44,15 @@ export const validateDataset: ValidateDataset = (
       knownCaseIds.add(c.caseId);
     }
 
-    if (c.status !== 'Completed' && c.status !== 'In progress' && c.status !== 'Unknown') {
+    if (
+      c.status !== "Completed" &&
+      c.status !== "In progress" &&
+      c.status !== "Unknown"
+    ) {
       issues.push({
-        code: 'INVALID_STATUS',
-        severity: 'warning',
-        sheet: 'Cases',
+        code: "INVALID_STATUS",
+        severity: "warning",
+        sheet: "Cases",
         row: null,
         caseId: c.caseId,
         eventIds: [],
@@ -69,31 +74,31 @@ export const validateDataset: ValidateDataset = (
   for (const step of dataset.sop) {
     if (!step.route || !step.activity) {
       issues.push({
-        code: 'INVALID_SOP',
-        severity: 'fatal',
-        sheet: 'SOP',
+        code: "INVALID_SOP",
+        severity: "fatal",
+        sheet: "SOP",
         row: null,
         caseId: null,
         eventIds: [],
-        message: 'SOP route and activity cannot be empty.',
+        message: "SOP route and activity cannot be empty.",
       });
     }
     if (!Number.isInteger(step.sequence) || step.sequence <= 0) {
       issues.push({
-        code: 'INVALID_SOP',
-        severity: 'fatal',
-        sheet: 'SOP',
+        code: "INVALID_SOP",
+        severity: "fatal",
+        sheet: "SOP",
         row: null,
         caseId: null,
         eventIds: [],
         message: `SOP sequence must be positive integer on route "${step.route}": ${step.sequence}.`,
       });
     }
-    if (step.control !== 'Required' && step.control !== 'Mandatory') {
+    if (step.control !== "Required" && step.control !== "Mandatory") {
       issues.push({
-        code: 'INVALID_SOP',
-        severity: 'fatal',
-        sheet: 'SOP',
+        code: "INVALID_SOP",
+        severity: "fatal",
+        sheet: "SOP",
         row: null,
         caseId: null,
         eventIds: [],
@@ -107,9 +112,9 @@ export const validateDataset: ValidateDataset = (
     const seqSet = routeSequences.get(step.route)!;
     if (seqSet.has(step.sequence)) {
       issues.push({
-        code: 'INVALID_SOP',
-        severity: 'fatal',
-        sheet: 'SOP',
+        code: "INVALID_SOP",
+        severity: "fatal",
+        sheet: "SOP",
         row: null,
         caseId: null,
         eventIds: [],
@@ -123,27 +128,16 @@ export const validateDataset: ValidateDataset = (
 
   // Validate policies
   for (const policy of dataset.policies) {
-    const desc = policy.description.toLowerCase();
-    const rule = policy.rule.trim().toUpperCase();
-    let supported = false;
-
-    if (rule === 'P1') {
-      supported = desc.includes('start') && desc.includes('complete');
-    } else if (rule === 'P2') {
-      supported = (desc.includes('wait') || desc.includes('waiting')) && desc.includes('opened_at');
-    } else if (rule === 'P3') {
-      supported = (desc.includes('alternative') || desc.includes('route')) && desc.includes('route_authorization');
-    } else if (rule === 'P4') {
-      supported = desc.includes('incomplete') && (desc.includes('not') || desc.includes('never'));
-    } else if (rule === 'P5') {
-      supported = (desc.includes('repeat') || desc.includes('rework')) && (desc.includes('investigation') || desc.includes('not all') || desc.includes('not automatic'));
-    }
+    const supported = isPolicySemanticSupported(
+      policy.rule,
+      policy.description,
+    );
 
     if (!supported) {
       issues.push({
-        code: 'UNSUPPORTED_POLICY',
-        severity: 'fatal',
-        sheet: 'Policies',
+        code: "UNSUPPORTED_POLICY",
+        severity: "fatal",
+        sheet: "Policies",
         row: null,
         caseId: null,
         eventIds: [],
@@ -162,9 +156,9 @@ export const validateDataset: ValidateDataset = (
   for (const ev of dataset.events) {
     if (!ev.eventId) {
       issues.push({
-        code: 'INVALID_EVENT',
-        severity: 'fatal',
-        sheet: 'Event_Log',
+        code: "INVALID_EVENT",
+        severity: "fatal",
+        sheet: "Event_Log",
         row: ev.sourceRow,
         caseId: ev.caseId || null,
         eventIds: [],
@@ -172,9 +166,9 @@ export const validateDataset: ValidateDataset = (
       });
     } else if (seenEventIds.has(ev.eventId)) {
       issues.push({
-        code: 'DUPLICATE_EVENT_ID',
-        severity: 'warning',
-        sheet: 'Event_Log',
+        code: "DUPLICATE_EVENT_ID",
+        severity: "warning",
+        sheet: "Event_Log",
         row: ev.sourceRow,
         caseId: ev.caseId,
         eventIds: [ev.eventId],
@@ -186,9 +180,9 @@ export const validateDataset: ValidateDataset = (
 
     if (!knownCaseIds.has(ev.caseId)) {
       issues.push({
-        code: 'ORPHAN_CASE',
-        severity: 'warning',
-        sheet: 'Event_Log',
+        code: "ORPHAN_CASE",
+        severity: "warning",
+        sheet: "Event_Log",
         row: ev.sourceRow,
         caseId: ev.caseId,
         eventIds: [ev.eventId],
@@ -196,11 +190,11 @@ export const validateDataset: ValidateDataset = (
       });
     }
 
-    if (ev.lifecycle !== 'Start' && ev.lifecycle !== 'Complete') {
+    if (ev.lifecycle !== "Start" && ev.lifecycle !== "Complete") {
       issues.push({
-        code: 'BAD_LIFECYCLE',
-        severity: 'warning',
-        sheet: 'Event_Log',
+        code: "BAD_LIFECYCLE",
+        severity: "warning",
+        sheet: "Event_Log",
         row: ev.sourceRow,
         caseId: ev.caseId,
         eventIds: [ev.eventId],
@@ -210,9 +204,9 @@ export const validateDataset: ValidateDataset = (
 
     if (ev.actorId && !knownActorIds.has(ev.actorId)) {
       issues.push({
-        code: 'UNKNOWN_ACTOR',
-        severity: 'warning',
-        sheet: 'Event_Log',
+        code: "UNKNOWN_ACTOR",
+        severity: "warning",
+        sheet: "Event_Log",
         row: ev.sourceRow,
         caseId: ev.caseId,
         eventIds: [ev.eventId],
@@ -222,9 +216,9 @@ export const validateDataset: ValidateDataset = (
 
     if (!knownActivities.has(ev.activity)) {
       issues.push({
-        code: 'UNKNOWN_ACTIVITY',
-        severity: 'warning',
-        sheet: 'Event_Log',
+        code: "UNKNOWN_ACTIVITY",
+        severity: "warning",
+        sheet: "Event_Log",
         row: ev.sourceRow,
         caseId: ev.caseId,
         eventIds: [ev.eventId],
@@ -234,11 +228,15 @@ export const validateDataset: ValidateDataset = (
 
     // Check timing against case opening
     const caseMeta = casesMap.get(ev.caseId);
-    if (caseMeta && caseMeta.openedAtMs !== null && ev.tsMs < caseMeta.openedAtMs) {
+    if (
+      caseMeta &&
+      caseMeta.openedAtMs !== null &&
+      ev.tsMs < caseMeta.openedAtMs
+    ) {
       issues.push({
-        code: 'EVENT_BEFORE_OPENING',
-        severity: 'warning',
-        sheet: 'Event_Log',
+        code: "EVENT_BEFORE_OPENING",
+        severity: "warning",
+        sheet: "Event_Log",
         row: ev.sourceRow,
         caseId: ev.caseId,
         eventIds: [ev.eventId],

@@ -111,6 +111,7 @@ describe('Ingestion Edge Cases & Validation (T07-T09, T21)', () => {
       const row2 = ws.getRow(2);
       row2.values = ['Pune', 'Email', 'C1', 'Completed', 'Standard', 'High', 'Low', '2026-08-19 10:00:00'];
       row2.commit();
+      ws.getRow(3).values = ['Bengaluru', 'Portal', 'C2', 'In progress', 'Approved', 'Medium', 'Medium', '2026-08-19 11:00:00'];
     });
 
     const res = await ingestWorkbook(bytes, defaultOptions);

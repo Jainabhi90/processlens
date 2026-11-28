@@ -10,14 +10,18 @@
  * - Full provenance preservation via SourceRecord.
  */
 
-import type { IngestWorkbook, IngestionOutput, ParseOptions } from '../../contracts/handoff';
-import { inspectAndExtractArchive } from './archive';
-import { parseWorkbookStructure } from './parser';
-import { normalizeAndValidateWorkbook } from './normalizer';
+import type {
+  IngestWorkbook,
+  IngestionOutput,
+  ParseOptions,
+} from "../../contracts/handoff";
+import { inspectAndExtractArchive } from "./archive";
+import { parseWorkbookStructure } from "./parser";
+import { normalizeAndValidateWorkbook } from "./normalizer";
 
 export const ingestWorkbook: IngestWorkbook = async (
   bytes: Uint8Array,
-  options: Readonly<ParseOptions>
+  options: Readonly<ParseOptions>,
 ): Promise<IngestionOutput> => {
   // 1. Inspect archive, security boundaries, and upload limits
   const archiveResult = await inspectAndExtractArchive(bytes, options);
@@ -26,7 +30,7 @@ export const ingestWorkbook: IngestWorkbook = async (
       dataset: null,
       report: {
         datasetId: null,
-        status: 'rejected',
+        status: "rejected",
         counts: {
           rawEvents: 0,
           accepted: 0,
@@ -37,8 +41,8 @@ export const ingestWorkbook: IngestWorkbook = async (
         issues: [
           {
             code: archiveResult.code,
-            severity: 'fatal',
-            sheet: 'Workbook',
+            severity: "fatal",
+            sheet: "Workbook",
             row: null,
             caseId: null,
             eventIds: [],
@@ -50,15 +54,18 @@ export const ingestWorkbook: IngestWorkbook = async (
   }
 
   // 2. Parse OpenXML workbook structure & worksheets
-  const structure = parseWorkbookStructure(archiveResult.entries);
+  const structure = parseWorkbookStructure(
+    archiveResult.entries,
+    options.maxEventRows,
+  );
 
   // If fatal issues in parsing structure (missing workbook.xml, missing worksheet entry, bad header, etc.)
-  if (structure.issues.some((i) => i.severity === 'fatal')) {
+  if (structure.issues.some((i) => i.severity === "fatal")) {
     return {
       dataset: null,
       report: {
         datasetId: null,
-        status: 'rejected',
+        status: "rejected",
         counts: {
           rawEvents: 0,
           accepted: 0,
@@ -72,10 +79,14 @@ export const ingestWorkbook: IngestWorkbook = async (
   }
 
   // 3. Normalize & validate rows, headers, and contracts
-  return normalizeAndValidateWorkbook(structure, archiveResult.inputHash, options);
+  return normalizeAndValidateWorkbook(
+    structure,
+    archiveResult.inputHash,
+    options,
+  );
 };
 
-export * from './datetime';
-export * from './archive';
-export * from './parser';
-export * from './normalizer';
+export * from "./datetime";
+export * from "./archive";
+export * from "./parser";
+export * from "./normalizer";
