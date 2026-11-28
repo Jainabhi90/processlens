@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { findingSchema } from './finding';
 import type {
   CaseInput,
   CaseResult,
@@ -42,11 +43,18 @@ export const scenarioSchema = z.enum([
   "onboarding",
 ]);
 export type Scenario = z.infer<typeof scenarioSchema>;
+// Query strings must be decimal integer text. Number('') and Number(null) are
+// zero, so unrestricted coercion would turn missing evidence into a timestamp.
+export const epochMillisecondsSchema = z.number().int().safe();
+const queryTimestampSchema = z.union([
+  epochMillisecondsSchema,
+  z.string().regex(/^-?\d+$/).transform(Number).pipe(epochMillisecondsSchema),
+]);
 export const riskQuerySchema = z
-  .object({ asOfMs: z.coerce.number().int().safe() })
+  .object({ asOfMs: queryTimestampSchema })
   .strict();
 export const replayQuerySchema = z
-  .object({ cursor: z.coerce.number().int().safe().optional() })
+  .object({ cursor: queryTimestampSchema.optional() })
   .strict();
 export const exportQuerySchema = cohortFilterSchema.extend({
   format: z.enum(["csv", "json"]).default("json"),
@@ -287,6 +295,59 @@ export type ReplayTimeline = {
   maxMs: number | null;
   entries: ReplayTimelineEntry[];
 };
+const nullableDurationSchema = z.number().finite().nonnegative().nullable();
+const nonnegativeCountSchema = z.number().int().safe().nonnegative();
+export const riskSchema = z.object({
+  caseId: z.string(),
+  asOfMs: epochMillisecondsSchema,
+  state: z.enum(['waiting', 'processing', 'unknown']),
+  activity: z.string().nullable(),
+  level: z.enum(['normal', 'watch', 'high', 'unknown']),
+  elapsedMin: nullableDurationSchema,
+  p75: nullableDurationSchema,
+  p90: nullableDurationSchema,
+  sampleSize: nonnegativeCountSchema,
+  cohort: z.string(),
+  historicalCaseIds: z.array(z.string()),
+  eventIds: z.array(z.string()),
+  limitations: z.array(z.string()),
+}).strict() satisfies z.ZodType<Risk>;
+export const riskResponseSchema = z.object({
+  asOfMs: epochMillisecondsSchema,
+  trainingCutoffMs: epochMillisecondsSchema,
+  risks: z.array(riskSchema),
+  findings: z.array(findingSchema),
+  limitations: z.array(z.string()),
+}).strict() satisfies z.ZodType<RiskResponse>;
+export const replayStateSchema = z.enum(['waiting', 'processing', 'completed', 'unknown']);
+export const replayCaseSchema = z.object({
+  caseId: z.string(),
+  state: replayStateSchema,
+  activities: z.array(z.string()),
+  elapsedMin: nullableDurationSchema,
+  eventIds: z.array(z.string()),
+  limitations: z.array(z.string()),
+}).strict() satisfies z.ZodType<ReplayCase>;
+export const replaySnapshotSchema = z.object({
+  datasetId: z.string(),
+  asOfMs: epochMillisecondsSchema,
+  counts: z.record(replayStateSchema, nonnegativeCountSchema),
+  cases: z.array(replayCaseSchema),
+  risks: z.array(riskSchema),
+}).strict() satisfies z.ZodType<ReplaySnapshot>;
+export const replayTimelineEntrySchema = z.object({
+  tsMs: epochMillisecondsSchema,
+  kind: z.enum(['opened', 'Start', 'Complete']),
+  caseId: z.string(),
+  eventId: z.string().nullable(),
+  stepInstance: z.string().nullable(),
+}).strict() satisfies z.ZodType<ReplayTimelineEntry>;
+export const replayTimelineSchema = z.object({
+  datasetId: z.string(),
+  minMs: epochMillisecondsSchema.nullable(),
+  maxMs: epochMillisecondsSchema.nullable(),
+  entries: z.array(replayTimelineEntrySchema),
+}).strict() satisfies z.ZodType<ReplayTimeline>;
 export const interventionSchema = z
   .object({
     kind: z.enum(["reduceWait", "reduceRework", "substituteRoute"]),

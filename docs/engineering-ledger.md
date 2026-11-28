@@ -1,5 +1,9 @@
 # Engineering ledger
 
+## Shared schema correction, 28 November 2026 IST
+
+Isolated fix/canonical-runtime-schemas starts from main 9167f6968a84fe5020a4c805f43ddd8a1e767895. C11 implementation adds a canonical Finding runtime schema/type, strict typed risk/replay response schemas, safe integer timestamps and nonnegative duration/count checks. The shared parseQuery helper rejects duplicate parameters; timestamp query schemas no longer coerce blank/null to zero. New tests: 33 pass. Full local typecheck/lint, 359 tests and production build pass; no intelligence/workspace production files changed, and #25 optimizer overlap hardening is untouched. C11 remains pending independent review/integration, while C10 requires Arya route adoption and actual HTTP regression. A separate draft test PR preserves the two failing C17 optimizer regressions without skip/expected-failure or assertion weakening. No unsafe merge or release.
+
 ## Review state change: 28 November 2026 IST
 
 PR #21 was externally merged by Arya into main bec4c0152ced3130efb4022726c3a51272f005a3 during pending-delivery review. Main CI 46167756519 passes, but no submitted independent review is recorded. A3 remains open; Codex did not merge without approval. Reconciled AG-05 service-only evidence is PR #24, synchronized to that accepted foundation, with 323 local tests/build passing. Original AG-03/AG-05 branches stay preserved and HOLD; no Q gate accepted.
