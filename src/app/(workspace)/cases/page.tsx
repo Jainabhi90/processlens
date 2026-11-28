@@ -1,3 +1,5 @@
-export default function Page() {
-  return <section><h1>Cases</h1><p>This module is under development.</p></section>;
+import { CaseListView } from '@/components/workspace/cases';
+
+export default function CasesPage() {
+  return <CaseListView state={{ status: 'empty' }} />;
 }

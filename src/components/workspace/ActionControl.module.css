@@ -1,0 +1,62 @@
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4375rem;
+  padding: 0.5rem 0.9375rem;
+  border-radius: var(--pl-radius-md, 0.5rem);
+  font-family: var(--pl-font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--pl-dur-control, 150ms) var(--pl-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    border-color var(--pl-dur-control, 150ms) var(--pl-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    color var(--pl-dur-control, 150ms) var(--pl-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    transform var(--pl-dur-control, 150ms) var(--pl-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+  box-sizing: border-box;
+}
+
+.action:active {
+  transform: translateY(1px);
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--pl-teal-700, #0f6e66);
+  outline-offset: 2px;
+}
+
+.primary {
+  background-color: var(--pl-teal-700, #0f6e66);
+  color: #ffffff;
+  border-color: var(--pl-teal-700, #0f6e66);
+}
+
+.primary:hover {
+  background-color: var(--pl-teal-800, #0b5750);
+  border-color: var(--pl-teal-800, #0b5750);
+}
+
+.secondary {
+  background-color: var(--pl-surface, #ffffff);
+  color: var(--pl-ink, #17202b);
+  border-color: var(--pl-border-strong, #c9c4b8);
+}
+
+.secondary:hover {
+  background-color: var(--pl-surface-subtle, #f1efe9);
+  border-color: var(--pl-navy-700, #31425b);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action {
+    transition: none;
+  }
+
+  .action:active {
+    transform: none;
+  }
+}

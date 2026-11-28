@@ -1,0 +1,73 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem 1.375rem;
+  background-color: var(--pl-danger-bg, #fdf0ef);
+  border: 1px solid var(--pl-danger-border, #f0c0bc);
+  border-left: 3px solid var(--pl-danger-ink, #8b1e1a);
+  border-radius: var(--pl-radius-lg, 0.625rem);
+  color: var(--pl-ink, #17202b);
+  font-family: var(--pl-font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
+  box-sizing: border-box;
+  animation: plErrorEnter var(--pl-dur-panel, 200ms) var(--pl-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+@keyframes plErrorEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.headerRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--pl-danger-ink, #8b1e1a);
+  line-height: 1.35;
+}
+
+.message {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--pl-ink, #17202b);
+  line-height: 1.5;
+}
+
+.details {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--pl-radius-md, 0.5rem);
+  background-color: var(--pl-surface, #ffffff);
+  border: 1px solid var(--pl-danger-border, #f0c0bc);
+  color: var(--pl-ink, #17202b);
+  font-family: var(--pl-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  overflow-x: auto;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 0.125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .container {
+    animation: none;
+  }
+}
