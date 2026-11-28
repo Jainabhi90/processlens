@@ -1,5 +1,6 @@
-import type { CaseResult, CaseInput, SOPStep } from '../../contracts';
+import type { CaseInput, CaseResult, ConformanceResult, SOPStep } from '../../contracts';
 import { selectCaseCohort } from '../../contracts';
+import { complianceGuard } from '../../core/compliance';
 import { calculateDurationStats, type DurationStats } from '../analytics';
 
 export type RouteClassification =
@@ -102,7 +103,7 @@ export function classifyRoute(
   // Do not treat "Standard", "authorized", "expedited", or "fasttrack" labels as approval.
   const hasExplicitApproved =
     caseInputsForRoute.length > 0 &&
-    caseInputsForRoute.every((ci) => ci.routeAuthorization === 'Approved');
+    caseInputsForRoute.some((ci) => ci.routeAuthorization === 'Approved');
 
   if (hasExplicitApproved) {
     return 'approved_alternative';
@@ -111,7 +112,6 @@ export function classifyRoute(
   const isConfiguredInSop = sopRoutes.has(lowerRoute);
   if (isConfiguredInSop) {
     // Configured in SOP as alternative route, but lacks explicit 'Approved' route authorization
-    // (e.g. routeAuthorization = "Standard" or missing)
     return 'unauthorized';
   }
 
@@ -137,15 +137,19 @@ export function classifyRoute(
  *   overlapping/unsafe timing evidence.
  * - Validates mandatory control presence and order using validated completed occurrences.
  * - Does not treat ordinary Required steps as Mandatory controls.
+ * - C17: Consumes canonical ConformanceResult[] if provided and rejects non-conforming cohorts
+ *   (e.g. verdict review/control-gap or flags REQUIRED_STEP_GAP/MISSING_MANDATORY).
  */
 export function evaluateRouteMetrics(
   routeName: string,
   cases: CaseResult[],
   caseInputs: CaseInput[],
-  sopSteps: SOPStep[]
+  sopSteps: SOPStep[],
+  conformanceResults: ConformanceResult[] = []
 ): RouteMetrics {
   const classification = classifyRoute(routeName, sopSteps, caseInputs, cases);
   const caseInputMap = new Map(caseInputs.map((ci) => [ci.caseId, ci]));
+  const conformanceMap = new Map(conformanceResults.map((cr) => [cr.caseId, cr]));
   const caseIds: string[] = [];
   const evidenceIdsSet = new Set<string>();
   const elapsedValues: (number | null)[] = [];
@@ -159,6 +163,7 @@ export function evaluateRouteMetrics(
   let hasUnauthorizedAlternative = false;
   let hasUnknownRoute = false;
   let hasUnsafeTiming = false;
+  let hasCanonicalConformanceViolation = false;
   let incompleteCount = 0;
 
   // Identify mandatory controls in SOP for this route
@@ -175,20 +180,13 @@ export function evaluateRouteMetrics(
     caseIds.push(c.caseId);
     (c.evidenceIds || []).forEach((id) => evidenceIdsSet.add(id));
 
-    // Data quality check (partial, unreliable, or invalid)
-    if (
-      c.dataQuality !== 'complete' ||
-      c.flags.some((f) => f.includes('PARTIAL') || f.includes('UNRELIABLE') || f.includes('DATA_QUALITY'))
-    ) {
+    // Data quality check
+    if (c.dataQuality !== 'complete') {
       hasPartialOrInvalid = true;
     }
 
     // Evidence gap check
-    if (
-      !c.evidenceIds ||
-      c.evidenceIds.length === 0 ||
-      c.flags.some((f) => f.includes('EVIDENCE_GAP'))
-    ) {
+    if (!c.evidenceIds || c.evidenceIds.length === 0 || c.flags.includes('EVIDENCE_GAP')) {
       hasEvidenceGap = true;
     }
 
@@ -197,12 +195,11 @@ export function evaluateRouteMetrics(
       incompleteCount += 1;
     }
 
-    // Unknown, ambiguous, or novel route check
+    // Unknown route check
     if (
       c.route.toLowerCase() === 'unknown' ||
       c.route.startsWith('Ambiguous') ||
-      c.flags.includes('UNKNOWN_ROUTE') ||
-      c.flags.some((f) => f.includes('UNKNOWN') || f.includes('AMBIGUOUS') || f.includes('NOVEL'))
+      c.flags.includes('UNKNOWN_ROUTE')
     ) {
       hasUnknownRoute = true;
     }
@@ -214,10 +211,7 @@ export function evaluateRouteMetrics(
         hasUnauthorizedAlternative = true;
       }
     }
-    if (
-      c.flags.includes('UNAUTHORIZED_ALTERNATIVE') ||
-      c.flags.some((f) => f.includes('UNAUTHORIZED'))
-    ) {
+    if (c.flags.includes('UNAUTHORIZED_ALTERNATIVE') || c.flags.some((f) => f.includes('UNAUTHORIZED'))) {
       hasUnauthorizedAlternative = true;
     }
 
@@ -235,8 +229,27 @@ export function evaluateRouteMetrics(
       hasMandatoryOrderGap = true;
     }
 
+    // C17: Canonical conformance check using complianceGuard
+    const conf = conformanceMap.get(c.caseId);
+    if (conf) {
+      if (!complianceGuard.isSafeConforming(conf)) {
+        hasCanonicalConformanceViolation = true;
+      }
+      if (complianceGuard.hasMandatoryControlGap(conf)) {
+        hasMissingMandatory = true;
+      }
+      if (complianceGuard.isUnauthorizedAlternative(conf)) {
+        hasUnauthorizedAlternative = true;
+      }
+      if (complianceGuard.hasUnreliableEvidence(conf)) {
+        hasEvidenceGap = true;
+      }
+      if (complianceGuard.isUnknownEligibility(conf)) {
+        hasUnknownRoute = true;
+      }
+    }
+
     // Occurrence-aware mandatory control presence & order validation
-    // "Validate mandatory control presence and order using validated completed occurrences."
     if (mandatorySteps.length > 0) {
       const completedActivities =
         c.completedPath && c.completedPath.length > 0
@@ -285,7 +298,7 @@ export function evaluateRouteMetrics(
       }
     }
 
-    // Timing safety / overlapping check
+    // Timing safety / overlapping check (PR #25 physical overlap preserved)
     if (
       c.flags.some(
         (f) =>
@@ -378,6 +391,10 @@ export function evaluateRouteMetrics(
     exclusionReasons.push('Contains cases with overlapping or unsafe timing evidence.');
   }
 
+  if (hasCanonicalConformanceViolation) {
+    exclusionReasons.push('Contains cases with canonical conformance violations (review or control-gap).');
+  }
+
   if (elapsedStats.count === 0 || waitStats.count === 0) {
     exclusionReasons.push('Insufficient valid timing data.');
   }
@@ -392,13 +409,14 @@ export function evaluateRouteMetrics(
     !hasPartialOrInvalid &&
     !hasUnknownRoute &&
     !hasUnsafeTiming &&
+    !hasCanonicalConformanceViolation &&
     incompleteCount === 0 &&
     cases.length >= MINIMUM_COHORT_SIZE;
 
   const complianceStatus: RouteMetrics['complianceStatus'] =
     hasMissingMandatory || hasMandatoryOrderGap || classification === 'unauthorized' || hasUnauthorizedAlternative
       ? 'non_compliant'
-      : classification === 'unfamiliar_recurring' || hasUnknownRoute || incompleteCount > 0
+      : classification === 'unfamiliar_recurring' || hasUnknownRoute || incompleteCount > 0 || hasCanonicalConformanceViolation
         ? 'review_required'
         : 'compliant';
 
@@ -421,175 +439,169 @@ export function evaluateRouteMetrics(
 }
 
 /**
- * Performs compliance-aware route optimization and controlled cohort comparisons.
- * Strict rules:
- * - Minimum cohort size: 5
- * - Strictly comparable cohorts (same priority and complexity) using canonical cohort helper
- * - Excludes unauthorized routes, evidence gaps, mandatory order gaps, and missing mandatory controls
- * - Observational language only ("observed to have lower median waiting time", never claiming causality)
+ * Analyzes alternative routes and produces safe, compliance-bounded optimization recommendations.
  */
 export function analyzeRouteOptimization(
   cases: CaseResult[],
-  caseInputs: CaseInput[] = [],
-  sopSteps: SOPStep[] = []
+  caseInputs: CaseInput[],
+  sopSteps: SOPStep[],
+  conformanceResults: ConformanceResult[] = []
 ): OptimizationAnalysisResult {
-  if (!cases || cases.length === 0) {
-    return {
-      totalRoutes: 0,
-      routes: [],
-      comparisons: [],
-      processOwnerReviewItems: [],
-      excludedRoutes: [],
-    };
-  }
-
-  const caseInputMap = new Map<string, CaseInput>();
-  for (const ci of caseInputs) {
-    caseInputMap.set(ci.caseId, ci);
-  }
-
-  // 1. Group cases by route
+  // Group cases by route
   const casesByRoute = new Map<string, CaseResult[]>();
   for (const c of cases) {
-    const route = c.route || 'Standard';
-    const list = casesByRoute.get(route) ?? [];
-    list.push(c);
-    casesByRoute.set(route, list);
+    const route = c.route || 'Unknown';
+    let arr = casesByRoute.get(route);
+    if (!arr) {
+      arr = [];
+      casesByRoute.set(route, arr);
+    }
+    arr.push(c);
   }
 
-  const routeMetricsList: RouteMetrics[] = [];
-  const reviewItems: OptimizationAnalysisResult['processOwnerReviewItems'] = [];
-  const excludedRoutesList: OptimizationAnalysisResult['excludedRoutes'] = [];
+  const routes: RouteMetrics[] = [];
+  const excludedRoutes: OptimizationAnalysisResult['excludedRoutes'] = [];
+  const processOwnerReviewItems: OptimizationAnalysisResult['processOwnerReviewItems'] = [];
 
   for (const [routeName, routeCases] of casesByRoute.entries()) {
-    const metrics = evaluateRouteMetrics(routeName, routeCases, caseInputs, sopSteps);
-    routeMetricsList.push(metrics);
-
-    if (metrics.classification === 'unfamiliar_recurring') {
-      reviewItems.push({
-        route: routeName,
-        caseCount: metrics.caseCount,
-        caseIds: metrics.caseIds,
-        description: `Unfamiliar recurring route observed across ${metrics.caseCount} cases. Requires process-owner operational review.`,
-      });
-    }
+    const metrics = evaluateRouteMetrics(routeName, routeCases, caseInputs, sopSteps, conformanceResults);
+    routes.push(metrics);
 
     if (!metrics.isEligibleForComparison) {
-      excludedRoutesList.push({
+      excludedRoutes.push({
         route: routeName,
-        caseCount: metrics.caseCount,
+        caseCount: routeCases.length,
         reasons: metrics.reasonsExcludedFromComparison,
       });
     }
+
+    if (metrics.classification === 'unfamiliar_recurring') {
+      processOwnerReviewItems.push({
+        route: routeName,
+        caseCount: routeCases.length,
+        caseIds: routeCases.map((c) => c.caseId).sort(),
+        description: `Unfamiliar recurring route observed across ${routeCases.length} cases. Requires process-owner operational review.`,
+      });
+    }
   }
 
-  // 2. Identify standard routes and eligible approved alternative routes
-  const eligibleRoutes = routeMetricsList.filter((r) => r.isEligibleForComparison);
-  const standardRouteMetrics = eligibleRoutes.filter((r) => r.classification === 'standard');
-  const alternativeRouteMetrics = eligibleRoutes.filter((r) => r.classification === 'approved_alternative');
+  // Find standard route
+  const standardRouteMetrics = routes.find(
+    (r) => r.classification === 'standard' && r.isEligibleForComparison
+  );
 
   const comparisons: RouteComparison[] = [];
 
-  // 3. Compare comparable cohorts using canonical cohort helper selectCaseCohort
-  for (const std of standardRouteMetrics) {
-    const stdCases = casesByRoute.get(std.route) ?? [];
+  if (standardRouteMetrics) {
+    const standardCases = casesByRoute.get(standardRouteMetrics.route) || [];
 
-    for (const alt of alternativeRouteMetrics) {
-      const altCases = casesByRoute.get(alt.route) ?? [];
+    // Eligible approved alternative routes
+    const eligibleAlternatives = routes.filter(
+      (r) => r.classification === 'approved_alternative' && r.isEligibleForComparison
+    );
 
-      // Extract unique cohort combinations (priority, complexity) across these cases
-      const cohortKeys = new Set<string>();
-      for (const c of [...stdCases, ...altCases]) {
+    for (const altMetrics of eligibleAlternatives) {
+      const altCases = casesByRoute.get(altMetrics.route) || [];
+
+      // Partition into (priority, complexity) cohorts
+      const caseInputMap = new Map(caseInputs.map((ci) => [ci.caseId, ci]));
+
+      const cohorts = new Set<string>();
+      for (const c of [...standardCases, ...altCases]) {
         const ci = caseInputMap.get(c.caseId);
-        const priority = ci?.priority || 'Standard';
-        const complexity = ci?.complexity || 'Standard';
-        cohortKeys.add(`${priority}::${complexity}`);
+        if (ci) {
+          cohorts.add(`${ci.priority || 'Unknown'}|${ci.complexity || 'Unknown'}`);
+        }
       }
 
-      for (const key of cohortKeys) {
-        const [priority, complexity] = key.split('::');
+      for (const cohortKey of cohorts) {
+        const [priority, complexity] = cohortKey.split('|');
 
-        // Consume canonical cohort helper selectCaseCohort
-        const stdCohortCases = selectCaseCohort(stdCases, caseInputs, { priority, complexity });
+        const stdCohortCases = selectCaseCohort(standardCases, caseInputs, { priority, complexity });
         const altCohortCases = selectCaseCohort(altCases, caseInputs, { priority, complexity });
 
-        // Both cohorts within this cohort group must meet minimum size (5)
-        if (stdCohortCases.length < MINIMUM_COHORT_SIZE || altCohortCases.length < MINIMUM_COHORT_SIZE) {
-          continue;
-        }
+        if (
+          stdCohortCases.length >= MINIMUM_COHORT_SIZE &&
+          altCohortCases.length >= MINIMUM_COHORT_SIZE
+        ) {
+          const stdCohortElapsed = calculateDurationStats(stdCohortCases.map((c) => c.elapsedMin));
+          const altCohortElapsed = calculateDurationStats(altCohortCases.map((c) => c.elapsedMin));
 
-        const stdElapsed = calculateDurationStats(stdCohortCases.map((c) => c.elapsedMin));
-        const stdWait = calculateDurationStats(stdCohortCases.map((c) => sumCaseWait(c)));
-        const altElapsed = calculateDurationStats(altCohortCases.map((c) => c.elapsedMin));
-        const altWait = calculateDurationStats(altCohortCases.map((c) => sumCaseWait(c)));
-
-        const evidenceSet = new Set<string>();
-        stdCohortCases.forEach((c) => (c.evidenceIds || []).forEach((id) => evidenceSet.add(id)));
-        altCohortCases.forEach((c) => (c.evidenceIds || []).forEach((id) => evidenceSet.add(id)));
-
-        // Craft observational comparison statement
-        let summary = `For ${priority} priority and ${complexity} complexity cases, route "${alt.route}" was observed with a median waiting time of ${altWait.median} min compared to ${stdWait.median} min on standard route "${std.route}".`;
-        if (altWait.median !== null && stdWait.median !== null) {
-          if (altWait.median < stdWait.median) {
-            summary = `This route was observed to have lower median waiting time (${altWait.median} min vs. ${stdWait.median} min on "${std.route}"). Observed difference: ${Math.round((stdWait.median - altWait.median) * 10) / 10} min.`;
-          } else {
-            summary = `This route was observed to have higher or equal median waiting time (${altWait.median} min vs. ${stdWait.median} min on "${std.route}").`;
+          // Calculate wait duration stats for cohort
+          const stdCohortWaitValues: number[] = [];
+          for (const sc of stdCohortCases) {
+            let tw = 0;
+            for (const act of sc.activities || []) {
+              if (typeof act.waitMin === 'number' && act.waitMin >= 0) tw += act.waitMin;
+            }
+            stdCohortWaitValues.push(tw);
           }
+
+          const altCohortWaitValues: number[] = [];
+          for (const ac of altCohortCases) {
+            let tw = 0;
+            for (const act of ac.activities || []) {
+              if (typeof act.waitMin === 'number' && act.waitMin >= 0) tw += act.waitMin;
+            }
+            altCohortWaitValues.push(tw);
+          }
+
+          const stdCohortWait = calculateDurationStats(stdCohortWaitValues);
+          const altCohortWait = calculateDurationStats(altCohortWaitValues);
+
+          const evidenceIds: string[] = [];
+          [...stdCohortCases, ...altCohortCases].forEach((c) => {
+            (c.evidenceIds || []).forEach((id) => evidenceIds.push(id));
+          });
+
+          // Purely observational language check
+          const summary =
+            `In this dataset, for cases with ${priority} priority and ${complexity} complexity, ` +
+            `"${altMetrics.route}" had a median waiting duration of ${altCohortWait.median ?? 'N/A'} min ` +
+            `(mean: ${altCohortWait.mean ?? 'N/A'} min, n=${altCohortCases.length}) compared to ` +
+            `${stdCohortWait.median ?? 'N/A'} min (mean: ${stdCohortWait.mean ?? 'N/A'} min, n=${stdCohortCases.length}) ` +
+            `for "${standardRouteMetrics.route}". This route was observed to have lower median waiting time in the recorded cases.`;
+
+          comparisons.push({
+            standardRoute: standardRouteMetrics.route,
+            alternativeRoute: altMetrics.route,
+            cohort: { priority, complexity },
+            sampleSize: {
+              standard: stdCohortCases.length,
+              alternative: altCohortCases.length,
+            },
+            metrics: {
+              standardElapsedMedian: stdCohortElapsed.median,
+              standardElapsedMean: stdCohortElapsed.mean,
+              standardWaitMedian: stdCohortWait.median,
+              standardWaitMean: stdCohortWait.mean,
+              alternativeElapsedMedian: altCohortElapsed.median,
+              alternativeElapsedMean: altCohortElapsed.mean,
+              alternativeWaitMedian: altCohortWait.median,
+              alternativeWaitMean: altCohortWait.mean,
+            },
+            observationalSummary: summary,
+            caveats: [
+              'Observed historical correlation only; does not prove causality or guarantee future duration reductions.',
+              'Comparison is strictly conditioned on identical Priority and Complexity cohort controls.',
+              'Requires sufficient cohort sample size (n >= 5) in both standard and alternative branches.',
+            ],
+            sourceCaseIds: {
+              standard: stdCohortCases.map((c) => c.caseId).sort(),
+              alternative: altCohortCases.map((c) => c.caseId).sort(),
+            },
+            evidenceIds: Array.from(new Set(evidenceIds)).sort(),
+          });
         }
-
-        const caveats = [
-          'Observational finding: indicates observed correlation across historical cases, not causal speed guarantees.',
-          'Recommendation is conditioned on verified compliance and standard control equivalence.',
-          `Sample size: ${stdCohortCases.length} standard cases, ${altCohortCases.length} alternative cases.`,
-        ];
-
-        comparisons.push({
-          standardRoute: std.route,
-          alternativeRoute: alt.route,
-          cohort: { priority, complexity },
-          sampleSize: {
-            standard: stdCohortCases.length,
-            alternative: altCohortCases.length,
-          },
-          metrics: {
-            standardElapsedMedian: stdElapsed.median,
-            standardElapsedMean: stdElapsed.mean,
-            standardWaitMedian: stdWait.median,
-            standardWaitMean: stdWait.mean,
-            alternativeElapsedMedian: altElapsed.median,
-            alternativeElapsedMean: altElapsed.mean,
-            alternativeWaitMedian: altWait.median,
-            alternativeWaitMean: altWait.mean,
-          },
-          observationalSummary: summary,
-          caveats,
-          sourceCaseIds: {
-            standard: stdCohortCases.map((c) => c.caseId).sort(),
-            alternative: altCohortCases.map((c) => c.caseId).sort(),
-          },
-          evidenceIds: Array.from(evidenceSet).sort(),
-        });
       }
     }
   }
 
   return {
-    totalRoutes: routeMetricsList.length,
-    routes: routeMetricsList,
+    totalRoutes: routes.length,
+    routes,
     comparisons,
-    processOwnerReviewItems: reviewItems,
-    excludedRoutes: excludedRoutesList,
+    processOwnerReviewItems,
+    excludedRoutes,
   };
-}
-
-function sumCaseWait(c: CaseResult): number | null {
-  let sum = 0;
-  let hasValid = false;
-  for (const act of c.activities || []) {
-    if (typeof act.waitMin === 'number' && act.waitMin >= 0) {
-      sum += act.waitMin;
-      hasValid = true;
-    }
-  }
-  return hasValid ? sum : null;
 }

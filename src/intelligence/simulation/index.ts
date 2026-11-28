@@ -1,10 +1,11 @@
-import type { Activity, CaseResult } from '../../contracts';
+import type { Activity, CaseInput, CaseResult, ConformanceResult, SOPStep } from '../../contracts';
 import type {
   SimulationRequest,
   SimulationResult as CanonicalSimulationResult,
-  SimulationMetrics,
   Statistics,
 } from '../../contracts/handoff';
+import { complianceGuard } from '../../core/compliance';
+import { calculateDurationStats } from '../analytics';
 
 export interface ReduceWaitIntervention {
   activity: string;
@@ -50,11 +51,41 @@ export function validateReduceWaitIntervention(intervention: ReduceWaitIntervent
   return null;
 }
 
-export function evaluateSimulationEligibility(
+/**
+ * Checks whether a case is strictly eligible for simulation intervention.
+ * Enforces canonical compliance and data-quality guardrails:
+ * - Reject non-completed or unknown status cases (status !== 'Completed' or elapsedKind !== 'final')
+ * - Reject null, NaN, or non-finite elapsedMin (C14)
+ * - Reject negative processMin or negative waitMin (C15)
+ * - Reject inverted startMs/endMs
+ * - Reject sequential activity timing overlaps (prev.endMs > curr.startMs) or OVERLAP flag (C15)
+ * - Reject mandatory control gaps (MISSING_MANDATORY, MANDATORY_ORDER_GAP)
+ * - Reject unauthorized alternative routes or unknown/ambiguous routes
+ * - Reject unreliable evidence (EVIDENCE_GAP, empty evidenceIds, partial dataQuality)
+ * - Reject non-conforming canonical ConformanceResult (C13: verdict review/control-gap, flags REQUIRED_STEP_GAP, etc.)
+ */
+export function isCaseEligibleForSimulation(
   c: CaseResult,
+  conformance?: ConformanceResult,
   targetActivity?: string
 ): { eligible: boolean; reason: string | null } {
-  // 1. Data quality validation
+  // 1. Completion & status check
+  if (c.status !== 'Completed' || c.elapsedKind !== 'final') {
+    return {
+      eligible: false,
+      reason: 'Incomplete or in-progress case; simulation requires verified completion.',
+    };
+  }
+
+  // 2. Elapsed duration check (C14: null/NaN/non-finite rejection)
+  if (c.elapsedMin === null || c.elapsedMin === undefined || !Number.isFinite(c.elapsedMin) || Number.isNaN(c.elapsedMin)) {
+    return {
+      eligible: false,
+      reason: 'Case elapsed duration is null, NaN, or non-finite.',
+    };
+  }
+
+  // 3. Data quality check
   if (c.dataQuality !== 'complete') {
     return {
       eligible: false,
@@ -62,7 +93,63 @@ export function evaluateSimulationEligibility(
     };
   }
 
-  // 2. Reject unsafe flags
+  // 4. Evidence gap check
+  if (!c.evidenceIds || c.evidenceIds.length === 0 || c.flags.includes('EVIDENCE_GAP')) {
+    return {
+      eligible: false,
+      reason: 'Case has unverified or missing evidence (EVIDENCE_GAP).',
+    };
+  }
+
+  // 5. Overlap flag check
+  if (c.flags.includes('OVERLAP')) {
+    return {
+      eligible: false,
+      reason: 'Case contains overlapping workflow activities (OVERLAP).',
+    };
+  }
+
+  // 6. Activity-level interval and timing checks (C15: negative wait/process and physical overlap)
+  if (c.activities && c.activities.length > 0) {
+    for (let i = 0; i < c.activities.length; i++) {
+      const act = c.activities[i];
+      if (act.flags && act.flags.includes('OVERLAP')) {
+        return {
+          eligible: false,
+          reason: 'Case contains activity with concurrency overlap.',
+        };
+      }
+      if (typeof act.processMin === 'number' && (act.processMin < 0 || !Number.isFinite(act.processMin))) {
+        return {
+          eligible: false,
+          reason: `Activity "${act.name}" has invalid or negative processing time (${act.processMin}).`,
+        };
+      }
+      if (typeof act.waitMin === 'number' && (act.waitMin < 0 || !Number.isFinite(act.waitMin))) {
+        return {
+          eligible: false,
+          reason: `Activity "${act.name}" has invalid or negative waiting time (${act.waitMin}).`,
+        };
+      }
+      if (act.startMs != null && act.endMs != null && act.endMs < act.startMs) {
+        return {
+          eligible: false,
+          reason: `Activity "${act.name}" has inverted start/end timestamps.`,
+        };
+      }
+      if (i > 0) {
+        const prev = c.activities[i - 1];
+        if (prev.endMs != null && act.startMs != null && act.startMs < prev.endMs) {
+          return {
+            eligible: false,
+            reason: `Unsafe overlapping activity timestamps between "${prev.name}" and "${act.name}".`,
+          };
+        }
+      }
+    }
+  }
+
+  // 7. Route & compliance flags on case
   const unsafeFlags = [
     'OVERLAP',
     'TIMING_GAP',
@@ -86,23 +173,52 @@ export function evaluateSimulationEligibility(
     }
   }
 
-  // 3. Reject sequential activity timing overlaps (prev.endMs > curr.startMs)
-  if (c.activities && c.activities.length > 1) {
-    for (let i = 1; i < c.activities.length; i++) {
-      const prev = c.activities[i - 1];
-      const curr = c.activities[i];
-      if (typeof prev.endMs === 'number' && typeof curr.startMs === 'number') {
-        if (prev.endMs > curr.startMs) {
-          return {
-            eligible: false,
-            reason: `Unsafe overlapping activity timestamps between "${prev.name}" and "${curr.name}".`,
-          };
-        }
-      }
+  if (
+    c.route.toLowerCase() === 'unknown' ||
+    c.route.startsWith('Ambiguous') ||
+    c.flags.includes('UNKNOWN_ROUTE')
+  ) {
+    return {
+      eligible: false,
+      reason: 'Case follows an unknown or ambiguous route.',
+    };
+  }
+
+  // 8. Canonical ConformanceResult check if provided (C13)
+  if (conformance) {
+    if (!complianceGuard.isSafeConforming(conformance)) {
+      return {
+        eligible: false,
+        reason: `Canonical conformance check failed: verdict "${conformance.verdict}", flags: [${conformance.flags.join(', ')}].`,
+      };
+    }
+    if (complianceGuard.hasMandatoryControlGap(conformance)) {
+      return {
+        eligible: false,
+        reason: 'Case conformance evaluated to mandatory control gap.',
+      };
+    }
+    if (complianceGuard.isUnauthorizedAlternative(conformance)) {
+      return {
+        eligible: false,
+        reason: 'Case conformance evaluated to unauthorized alternative.',
+      };
+    }
+    if (complianceGuard.hasUnreliableEvidence(conformance)) {
+      return {
+        eligible: false,
+        reason: 'Case conformance has unreliable evidence.',
+      };
+    }
+    if (complianceGuard.isUnknownEligibility(conformance)) {
+      return {
+        eligible: false,
+        reason: 'Case conformance has unknown eligibility.',
+      };
     }
   }
 
-  // 4. Target activity wait availability
+  // 9. Target activity wait availability check
   if (targetActivity) {
     const matchingWaits = validWaits(c, targetActivity);
     if (matchingWaits.length === 0) {
@@ -116,18 +232,22 @@ export function evaluateSimulationEligibility(
   return { eligible: true, reason: null };
 }
 
+// Backward compatibility alias for existing callers
+export const evaluateSimulationEligibility = isCaseEligibleForSimulation;
+
 function validWaits(c: CaseResult, activity: string): Activity[] {
-  return c.activities.filter(
+  return (c.activities || []).filter(
     (a) =>
       a.name === activity &&
       typeof a.waitMin === 'number' &&
       Number.isFinite(a.waitMin) &&
-      a.waitMin >= 0
+      a.waitMin >= 0 &&
+      (!a.flags || !a.flags.includes('OVERLAP'))
   );
 }
 
 function totalWait(c: CaseResult): number | null {
-  const waits = c.activities
+  const waits = (c.activities || [])
     .map((a) => a.waitMin)
     .filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0);
   return waits.length ? waits.reduce((sum, value) => sum + value, 0) : null;
@@ -147,15 +267,20 @@ function projectedElapsed(c: CaseResult, activity: string, fraction: number): nu
   return Math.max(0, c.elapsedMin - reductions);
 }
 
+/**
+ * Backward-compatible helper for single-intervention simulation.
+ */
 export function simulateReduceWait(
   cases: CaseResult[],
-  intervention: ReduceWaitIntervention
+  intervention: ReduceWaitIntervention,
+  conformanceResults: ConformanceResult[] = []
 ): SimulationResult {
   const validationError = validateReduceWaitIntervention(intervention);
   if (validationError) {
     throw new Error(validationError);
   }
 
+  const confMap = new Map(conformanceResults.map((cr) => [cr.caseId, cr]));
   const results: SimulationCaseResult[] = [];
   const rejectedCases: Array<{ caseId: string; reason: string; evidenceIds: string[] }> = [];
 
@@ -163,7 +288,7 @@ export function simulateReduceWait(
     // Deep defensive clone to guarantee source snapshot immutability
     const c: CaseResult = JSON.parse(JSON.stringify(rawCase));
 
-    const eligibility = evaluateSimulationEligibility(c, intervention.activity);
+    const eligibility = isCaseEligibleForSimulation(c, confMap.get(c.caseId), intervention.activity);
     const baselineWait = totalWait(c);
 
     if (!eligibility.eligible) {
@@ -257,49 +382,165 @@ export function simulateReduceWait(
   };
 }
 
-function computeHandoffStatistics(values: number[]): Statistics {
-  if (values.length === 0) {
-    return {
-      count: 0,
-      mean: null,
-      median: null,
-      p90: null,
-      max: null,
-      sum: null,
-      excludedCount: 0,
-    };
+/**
+ * Executes a full canonical SimulationRequest adhering to Chapter 23 / 24 contract.
+ * Revalidates compliance, guarantees source immutability, and returns before/after comparisons.
+ *
+ * C12: Delta is strictly (projected - baseline) with full numeric precision.
+ * C16: Unsupported intervention kinds (e.g. reduceRework) explicitly throw Error.
+ */
+export function executeSimulation(
+  cases: CaseResult[],
+  request: SimulationRequest,
+  /* eslint-disable @typescript-eslint/no-unused-vars */
+  _caseInputs: CaseInput[] = [],
+  _sopSteps: SOPStep[] = [],
+  /* eslint-enable @typescript-eslint/no-unused-vars */
+  conformanceResults: ConformanceResult[] = []
+): CanonicalSimulationResult {
+  // Validate interventions (C16: explicit rejection of unsupported kinds)
+  for (const intervention of request.interventions) {
+    if (intervention.kind !== 'reduceWait') {
+      throw new Error(`Unsupported intervention kind: "${intervention.kind}". Only "reduceWait" is currently supported.`);
+    }
+    if (!intervention.activity || !intervention.activity.trim()) {
+      throw new Error('reduceWait requires a valid non-empty activity.');
+    }
+    if (!Number.isFinite(intervention.fraction) || intervention.fraction < 0 || intervention.fraction > 1) {
+      throw new Error('Intervention fraction must be a finite number between 0 and 1.');
+    }
   }
-  const sorted = [...values].sort((a, b) => a - b);
-  const sum = sorted.reduce((a, b) => a + b, 0);
-  const count = sorted.length;
-  const mean = Math.round((sum / count) * 100) / 100;
-  const max = sorted[sorted.length - 1];
 
-  const percentile = (p: number) => {
-    if (sorted.length === 1) return sorted[0];
-    const index = (p / 100) * (sorted.length - 1);
-    const lower = Math.floor(index);
-    const upper = Math.ceil(index);
-    const weight = index - lower;
-    return sorted[lower] * (1 - weight) + sorted[upper] * weight;
-  };
+  const confMap = new Map(conformanceResults.map((cr) => [cr.caseId, cr]));
+  const affectedCaseIdSet = new Set<string>();
+  const rejectedCaseIdSet = new Set<string>();
 
-  const median = Math.round(percentile(50) * 100) / 100;
-  const p90 = Math.round(percentile(90) * 100) / 100;
+  // Deep clone cases so original input remains strictly immutable
+  const workingCases: CaseResult[] = JSON.parse(JSON.stringify(cases));
+
+  // Determine initial case-level eligibility (C13, C14, C15)
+  const eligibleCases: CaseResult[] = [];
+  for (const c of workingCases) {
+    const eligibility = isCaseEligibleForSimulation(c, confMap.get(c.caseId));
+    if (eligibility.eligible) {
+      eligibleCases.push(c);
+    } else {
+      rejectedCaseIdSet.add(c.caseId);
+    }
+  }
+
+  // Pre-calculate baseline metrics across eligible population
+  const baselineElapsedList = eligibleCases.map((c) => c.elapsedMin);
+  const baselineWaitList = eligibleCases.map((c) => totalWait(c));
+
+  // Sequentially apply interventions to eligible cases
+  for (const intervention of request.interventions) {
+    if (intervention.kind === 'reduceWait' && intervention.activity) {
+      const activity = intervention.activity;
+      const fraction = intervention.fraction;
+      const targetedSet = intervention.eligibleCaseIds ? new Set(intervention.eligibleCaseIds) : null;
+
+      for (const c of eligibleCases) {
+        if (targetedSet && !targetedSet.has(c.caseId)) {
+          continue;
+        }
+
+        const waits = validWaits(c, activity);
+        if (waits.length > 0 && fraction > 0) {
+          affectedCaseIdSet.add(c.caseId);
+
+          let reductionTotal = 0;
+          for (const a of waits) {
+            const currentWait = a.waitMin ?? 0;
+            const reduction = currentWait * fraction;
+            a.waitMin = Math.max(0, currentWait - reduction);
+            reductionTotal += reduction;
+          }
+
+          if (c.elapsedMin != null && Number.isFinite(c.elapsedMin)) {
+            c.elapsedMin = Math.max(0, c.elapsedMin - reductionTotal);
+          }
+        }
+      }
+    }
+  }
+
+  // Projected metrics across the exact same eligible cohort
+  const projectedElapsedList = eligibleCases.map((c) => c.elapsedMin);
+  const projectedWaitList = eligibleCases.map((c) => totalWait(c));
+
+  const baselineElapsedStats = calculateDurationStats(baselineElapsedList);
+  const baselineWaitStats = calculateDurationStats(baselineWaitList);
+
+  const projectedElapsedStats = calculateDurationStats(projectedElapsedList);
+  const projectedWaitStats = calculateDurationStats(projectedWaitList);
+
+  const toContractStats = (s: ReturnType<typeof calculateDurationStats>): Statistics => ({
+    count: s.count,
+    mean: s.mean,
+    median: s.median,
+    p90: s.p90,
+    max: s.max,
+    sum: s.total,
+    excludedCount: s.excludedCount,
+  });
+
+  // C12: Delta is strictly (projected - baseline) with full numeric precision
+  const medianDiff =
+    projectedElapsedStats.median !== null && baselineElapsedStats.median !== null
+      ? projectedElapsedStats.median - baselineElapsedStats.median
+      : null;
+
+  const meanDiff =
+    projectedElapsedStats.mean !== null && baselineElapsedStats.mean !== null
+      ? projectedElapsedStats.mean - baselineElapsedStats.mean
+      : null;
+
+  const queueDiff =
+    projectedWaitStats.total !== null && baselineWaitStats.total !== null
+      ? projectedWaitStats.total - baselineWaitStats.total
+      : null;
+
+  const assumptions = [
+    'Only valid non-negative queue waiting intervals for selected activities are reduced.',
+    'Processing times and mandatory control steps remain strictly preserved.',
+    'Original dataset cases, events and persisted records are never mutated.',
+    'Mathematical queue-time projection only; does not constitute a financial, operational or causal guarantee.',
+    'Overlapping workflows, missing mandatory controls, unauthorized alternatives, and incomplete evidence are excluded from projection.',
+  ];
+
+  const limitations = [
+    'Projections do not account for external supplier delays, legal requirements, or staffing limits.',
+    'Queue reduction is modeled as independent queue shifts without stochastic queuing network feedback.',
+    'Rejected cases require investigation to address compliance and data-quality gaps before simulation.',
+  ];
 
   return {
-    count,
-    mean,
-    median,
-    p90,
-    max,
-    sum: Math.round(sum * 100) / 100,
-    excludedCount: 0,
+    baseline: {
+      sampleSize: eligibleCases.length,
+      elapsed: toContractStats(baselineElapsedStats),
+      totalQueueMin: baselineWaitStats.total,
+    },
+    projected: {
+      sampleSize: eligibleCases.length,
+      elapsed: toContractStats(projectedElapsedStats),
+      totalQueueMin: projectedWaitStats.total,
+    },
+    affectedCaseIds: Array.from(affectedCaseIdSet).sort(),
+    rejectedCaseIds: Array.from(rejectedCaseIdSet).sort(),
+    assumptions,
+    limitations,
+    delta: {
+      medianElapsedMin: medianDiff,
+      meanElapsedMin: meanDiff,
+      queueMin: queueDiff,
+    },
   };
 }
 
 /**
- * Executes multi-intervention simulation matching canonical handoff contract.
+ * Multi-intervention simulation matching canonical handoff contract.
+ * Wraps executeSimulation.
  */
 export function simulateInterventions(
   cases: CaseResult[],
@@ -307,121 +548,15 @@ export function simulateInterventions(
     interventions: SimulationRequest['interventions'];
     seed?: number;
     filter?: SimulationRequest['filter'];
-  }
+  },
+  caseInputs: CaseInput[] = [],
+  sopSteps: SOPStep[] = [],
+  conformanceResults: ConformanceResult[] = []
 ): CanonicalSimulationResult {
-  // Deep clone to guarantee source snapshot immutability
-  const workingCases: CaseResult[] = JSON.parse(JSON.stringify(cases));
-
-  // Compute baseline metrics
-  const baselineQueueMin = workingCases
-    .map((c) => totalWait(c))
-    .filter((w): w is number => typeof w === 'number' && Number.isFinite(w))
-    .reduce((sum, w) => sum + w, 0);
-
-  const baselineElapsedValues = workingCases
-    .map((c) => c.elapsedMin)
-    .filter((e): e is number => typeof e === 'number' && Number.isFinite(e));
-
-  const baselineStats = computeHandoffStatistics(baselineElapsedValues);
-
-  const baseline: SimulationMetrics = {
-    sampleSize: baselineElapsedValues.length,
-    elapsed: baselineStats,
-    totalQueueMin: baselineElapsedValues.length > 0 ? Math.round(baselineQueueMin * 100) / 100 : null,
+  const normalizedRequest: SimulationRequest = {
+    interventions: request.interventions,
+    seed: request.seed,
+    filter: request.filter ?? {},
   };
-
-  const affectedCaseIdSet = new Set<string>();
-  const rejectedCaseIdSet = new Set<string>();
-
-  // Apply interventions
-  for (const intervention of request.interventions) {
-    if (intervention.kind === 'reduceWait' && intervention.activity) {
-      for (const c of workingCases) {
-        if (intervention.eligibleCaseIds && !intervention.eligibleCaseIds.includes(c.caseId)) {
-          continue;
-        }
-
-        const eligibility = evaluateSimulationEligibility(c, intervention.activity);
-        if (!eligibility.eligible) {
-          rejectedCaseIdSet.add(c.caseId);
-          continue;
-        }
-
-        if (intervention.fraction === 0) {
-          affectedCaseIdSet.add(c.caseId);
-          continue;
-        }
-
-        let savedForCase = 0;
-        for (const act of c.activities) {
-          if (act.name === intervention.activity && typeof act.waitMin === 'number' && act.waitMin >= 0) {
-            const reduction = act.waitMin * intervention.fraction;
-            act.waitMin = Math.max(0, act.waitMin - reduction);
-            savedForCase += reduction;
-          }
-        }
-
-        if (savedForCase > 0) {
-          affectedCaseIdSet.add(c.caseId);
-          if (typeof c.elapsedMin === 'number' && Number.isFinite(c.elapsedMin)) {
-            c.elapsedMin = Math.max(0, c.elapsedMin - savedForCase);
-          }
-        }
-      }
-    }
-  }
-
-  // Compute projected metrics
-  const projectedQueueMin = workingCases
-    .map((c) => totalWait(c))
-    .filter((w): w is number => typeof w === 'number' && Number.isFinite(w))
-    .reduce((sum, w) => sum + w, 0);
-
-  const projectedElapsedValues = workingCases
-    .map((c) => c.elapsedMin)
-    .filter((e): e is number => typeof e === 'number' && Number.isFinite(e));
-
-  const projectedStats = computeHandoffStatistics(projectedElapsedValues);
-
-  const projected: SimulationMetrics = {
-    sampleSize: projectedElapsedValues.length,
-    elapsed: projectedStats,
-    totalQueueMin: projectedElapsedValues.length > 0 ? Math.round(projectedQueueMin * 100) / 100 : null,
-  };
-
-  const deltaMedian =
-    baseline.elapsed.median !== null && projected.elapsed.median !== null
-      ? Math.round((baseline.elapsed.median - projected.elapsed.median) * 100) / 100
-      : null;
-
-  const deltaMean =
-    baseline.elapsed.mean !== null && projected.elapsed.mean !== null
-      ? Math.round((baseline.elapsed.mean - projected.elapsed.mean) * 100) / 100
-      : null;
-
-  const deltaQueue =
-    baseline.totalQueueMin !== null && projected.totalQueueMin !== null
-      ? Math.round((baseline.totalQueueMin - projected.totalQueueMin) * 100) / 100
-      : null;
-
-  return {
-    baseline,
-    projected,
-    affectedCaseIds: Array.from(affectedCaseIdSet),
-    rejectedCaseIds: Array.from(rejectedCaseIdSet),
-    assumptions: [
-      'Mathematical queue reduction applied per eligible activity instance.',
-      'Source case data and persistent storage remain strictly immutable.',
-      'Cases with evidence gaps, timing overlaps, or missing mandatory controls are excluded from projection.',
-    ],
-    limitations: [
-      'Queue reduction is purely mathematical sensitivity analysis; not a causal or operational guarantee.',
-      'Assumes independent activity steps without downstream worker starvation or bottleneck shifting.',
-    ],
-    delta: {
-      medianElapsedMin: deltaMedian,
-      meanElapsedMin: deltaMean,
-      queueMin: deltaQueue,
-    },
-  };
+  return executeSimulation(cases, normalizedRequest, caseInputs, sopSteps, conformanceResults);
 }

@@ -155,12 +155,12 @@ describe('AR-05 case-level simulation', () => {
       ],
     });
 
-    expect(canonical.baseline.sampleSize).toBe(3);
-    expect(canonical.baseline.totalQueueMin).toBe(40); // 10 + 20 + 10
+    expect(canonical.baseline.sampleSize).toBe(2);
+    expect(canonical.baseline.totalQueueMin).toBe(30); // 10 + 20
     expect(canonical.affectedCaseIds).toEqual(['C1', 'C2']);
     expect(canonical.rejectedCaseIds).toEqual(['C-BAD']);
-    expect(canonical.delta.queueMin).toBe(15); // 0.5 * 10 + 0.5 * 20 = 15
-    expect(canonical.projected.totalQueueMin).toBe(25); // 40 - 15 = 25
+    expect(canonical.delta.queueMin).toBe(-15); // projected - baseline = 15 - 30 = -15
+    expect(canonical.projected.totalQueueMin).toBe(15); // 30 - 15 = 15
     expect(canonical.assumptions.length).toBeGreaterThan(0);
     expect(canonical.limitations.length).toBeGreaterThan(0);
   });
