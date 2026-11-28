@@ -301,4 +301,107 @@ describe('AR-04: Compliance-Aware Route Optimization', () => {
       'Unauthorized alternative route rejected by policy.'
     );
   });
+
+  it('rejects cohorts with OVERLAP flags or overlapping activity timing', () => {
+    // 5 cases with OVERLAP flag
+    const overlapCases = [1, 2, 3, 4, 5].map((i) =>
+      createMockCase(`OVL-${i}`, 'FastTrack', 5, 10, ['Intake', 'Approval', 'Execution'], 'Completed', 'complete', ['OVERLAP'])
+    );
+    const overlapInputs = [1, 2, 3, 4, 5].map((i) =>
+      createMockInput(`OVL-${i}`, 'High', 'Low', 'Approved')
+    );
+
+    const metrics = evaluateRouteMetrics('FastTrack', overlapCases, overlapInputs, sop);
+    expect(metrics.isEligibleForComparison).toBe(false);
+    expect(
+      metrics.reasonsExcludedFromComparison.some((r) => r.includes('overlapping or unsafe timing'))
+    ).toBe(true);
+
+    // Cases with physical timestamp overlap: activity 2 starts before activity 1 ends
+    const timingOverlapCases: CaseResult[] = [1, 2, 3, 4, 5].map((i) => {
+      const c = createMockCase(`TIMEOVL-${i}`, 'FastTrack', 5, 10);
+      c.activities = [
+        {
+          key: `c${i}-1`,
+          name: 'Intake',
+          startMs: 1000,
+          endMs: 3000,
+          waitMin: 1,
+          processMin: 2,
+          startEventId: 'e1',
+          endEventId: 'e2',
+          flags: [],
+        },
+        {
+          key: `c${i}-2`,
+          name: 'Approval',
+          startMs: 2000, // starts at 2000, before previous ended at 3000!
+          endMs: 4000,
+          waitMin: 1,
+          processMin: 2,
+          startEventId: 'e3',
+          endEventId: 'e4',
+          flags: [],
+        },
+      ];
+      return c;
+    });
+    const timingOverlapInputs = [1, 2, 3, 4, 5].map((i) =>
+      createMockInput(`TIMEOVL-${i}`, 'High', 'Low', 'Approved')
+    );
+
+    const timingMetrics = evaluateRouteMetrics('FastTrack', timingOverlapCases, timingOverlapInputs, sop);
+    expect(timingMetrics.isEligibleForComparison).toBe(false);
+    expect(
+      timingMetrics.reasonsExcludedFromComparison.some((r) => r.includes('overlapping or unsafe timing'))
+    ).toBe(true);
+  });
+
+  it('rejects routes with unknown, ambiguous, or novel route classifications', () => {
+    const unknownCases = [1, 2, 3, 4, 5].map((i) =>
+      createMockCase(`UNK-${i}`, 'unknown', 5, 10, ['Intake', 'Approval', 'Execution'], 'Completed', 'complete', ['UNKNOWN_ROUTE'])
+    );
+    const unknownInputs = [1, 2, 3, 4, 5].map((i) =>
+      createMockInput(`UNK-${i}`, 'High', 'Low', 'Approved')
+    );
+
+    const unknownMetrics = evaluateRouteMetrics('unknown', unknownCases, unknownInputs, sop);
+    expect(unknownMetrics.isEligibleForComparison).toBe(false);
+    expect(
+      unknownMetrics.reasonsExcludedFromComparison.some((r) => r.includes('unknown route or ambiguous'))
+    ).toBe(true);
+
+    const ambiguousCases = [1, 2, 3, 4, 5].map((i) =>
+      createMockCase(`AMB-${i}`, 'Ambiguous Route', 5, 10, ['Intake', 'Approval', 'Execution'], 'Completed', 'complete', ['AMBIGUOUS_PATH'])
+    );
+    const ambiguousInputs = [1, 2, 3, 4, 5].map((i) =>
+      createMockInput(`AMB-${i}`, 'High', 'Low', 'Approved')
+    );
+
+    const ambMetrics = evaluateRouteMetrics('Ambiguous Route', ambiguousCases, ambiguousInputs, sop);
+    expect(ambMetrics.isEligibleForComparison).toBe(false);
+    expect(
+      ambMetrics.reasonsExcludedFromComparison.some((r) => r.includes('unknown route or ambiguous'))
+    ).toBe(true);
+  });
+
+  it('rejects alternative route if even one case lacks explicit Approved routeAuthorization', () => {
+    const cases = [1, 2, 3, 4, 5].map((i) =>
+      createMockCase(`MIX-${i}`, 'FastTrack', 5, 10, ['Intake', 'Approval', 'Execution'])
+    );
+    // 4 approved, 1 unapproved
+    const inputs = [
+      createMockInput('MIX-1', 'High', 'Low', 'Approved'),
+      createMockInput('MIX-2', 'High', 'Low', 'Approved'),
+      createMockInput('MIX-3', 'High', 'Low', 'Approved'),
+      createMockInput('MIX-4', 'High', 'Low', 'Approved'),
+      createMockInput('MIX-5', 'High', 'Low', 'Pending'), // Not Approved!
+    ];
+
+    const metrics = evaluateRouteMetrics('FastTrack', cases, inputs, sop);
+    expect(metrics.isEligibleForComparison).toBe(false);
+    expect(
+      metrics.reasonsExcludedFromComparison.some((r) => r.includes('Unauthorized alternative route'))
+    ).toBe(true);
+  });
 });
