@@ -176,3 +176,4 @@ export const simulationSchema = z.object({
 });
 export type SimulationInput = z.infer<typeof simulationSchema>;
 export * from "./handoff";
+export { matchesCaseFilter, compareCaseIds, selectCaseCohort } from './filters';
