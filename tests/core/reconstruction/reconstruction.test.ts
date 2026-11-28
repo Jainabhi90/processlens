@@ -193,7 +193,7 @@ describe('AB-03: Lifecycle Reconstruction and Timing', () => {
       expect(res.elapsedMin).toBe(100);
       expect(res.elapsedKind).toBe('observed');
       expect(res.flags).toContain('INCOMPLETE');
-      expect(res.dataQuality).toBe('partial');
+      expect(res.dataQuality).toBe('complete'); // Business status is independent of observed evidence completeness.
     });
   });
 
@@ -525,7 +525,7 @@ describe('AB-03: Lifecycle Reconstruction and Timing', () => {
       expect(res.activities[0].flags).toContain('MISSING_START');
 
       // Step 2 has known previous completion (T0920) so waitMin is (T0930 - T0920)/60000 = 10 min
-      expect(res.activities[1].waitMin).toBe(10);
+      expect(res.activities[1].waitMin).toBeNull(); // Missing Start invalidates the prior endpoint anchor.
       expect(res.activities[1].processMin).toBe(10);
 
       expect(res.path).toEqual(['StepWithoutStart', 'Step2']);
@@ -807,7 +807,7 @@ describe('AB-03: Lifecycle Reconstruction and Timing', () => {
       ];
 
       const res = reconstructCase(caseInput, events);
-      expect(res.activities[0].processMin).toBe(-10);
+      expect(res.activities[0].processMin).toBeNull(); // Invalid intervals are unknown, never measured negative work.
       expect(res.activities[0].flags).toContain('NEGATIVE_PROCESSING');
       expect(res.flags).toContain('NEGATIVE_PROCESSING');
       expect(res.completedPath).toEqual([]);
@@ -880,7 +880,7 @@ describe('AB-03: Lifecycle Reconstruction and Timing', () => {
       ];
 
       const res = reconstructCase(caseInput, events);
-      expect(res.activities[1].waitMin).toBe(-10);
+      expect(res.activities[1].waitMin).toBeNull(); // Overlap is flagged and excluded from measured waiting.
       expect(res.activities[1].flags).toContain('NEGATIVE_WAITING');
       expect(res.activities[1].flags).toContain('OVERLAP');
       expect(res.flags).toContain('OVERLAP');
