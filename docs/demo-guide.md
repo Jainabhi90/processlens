@@ -1,8 +1,8 @@
 # ProcessLens Standalone Workspace Demo & QA Guide
 
 - **Branch**: `feat/goral-workspace`
-- **Commit SHA tested**: `e2184db5563846da8594fe7f9cebb5edf25e8519` (`e2184db`)
-- **Scope**: Standalone, API-independent workspace shell and module UIs (GO-01 through GO-06)
+- **Commit SHA tested**: `ec5b3bde5a7a0411838dc47f101f0c088c9101e2` (`ec5b3bd`)
+- **Scope**: Standalone, API-independent workspace shell, dataset selector state, and module UIs (GO-01 through GO-06)
 
 ---
 
@@ -33,7 +33,7 @@ Open **`http://127.0.0.1:3000`** in Chrome.
 
 ## 2. Current Workspace Walkthrough
 
-The workspace shell (`src/app/(workspace)/layout.tsx` and `src/components/workspace/navigation/WorkspaceShell.tsx`) frames all nine App Router destinations in a navy, teal, and neutral palette with visible `:focus-visible` keyboard outlines, a skip link (`#workspace-main`), a persistent desktop sidebar (`>= 960px`), and a modal mobile navigation drawer (`< 960px`).
+The workspace shell (`src/app/(workspace)/layout.tsx` and `src/components/workspace/navigation/WorkspaceShell.tsx`) frames all nine App Router destinations in a navy, teal, and neutral palette with visible `:focus-visible` keyboard outlines, a skip link (`#workspace-main`), a persistent desktop sidebar (`>= 960px`), a modal mobile navigation drawer (`< 960px`), and a header `DatasetSelector` backed by `WorkspaceDatasetProvider` (showing `Dataset unavailable (API pending)` on normal routes until `GET /api/v1/datasets` is wired).
 
 | Route | Current UI Behavior | Integration Boundary |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ The workspace shell (`src/app/(workspace)/layout.tsx` and `src/components/worksp
 ### Pending Integration Scope
 The following capabilities remain **Pending integration** until backend ingestion, persistence, query, and export APIs are connected:
 - **Live workbook import** (`POST /api/v1/datasets`, workbook parsing, and dataset history)
-- **Dataset switching** (active dataset selector and dataset-scoped state)
+- **Dataset switching** (`GET /api/v1/datasets` and `GET /api/v1/datasets/:id` live wiring)
 - **Server filters and pagination** (`status`, `priority`, `complexity`, `site`, `channel`, `variant`, `q`, `page`, `pageSize`)
 - **Live evidence resolution** (persisted case detail, source event lookups, and finding classification/totals)
 - **CSV/JSON downloads** (`GET /api/v1/datasets/:id/export`)
@@ -58,68 +58,65 @@ All standalone UI unit tests and local previews use synthetic data from `src/fix
 
 ---
 
-## 3. Verification Results on `e2184db`
+## 3. Verification Results on `ec5b3bd`
 
 | Check | Status | Command / Reproduction | Actual Result |
 | --- | --- | --- | --- |
-| Typecheck | **Pass** | `pnpm --config.verify-deps-before-run=false typecheck` (`tsc --noEmit`) | Exit code `0`; 0 TypeScript errors. |
-| Lint | **Pass** | `pnpm --config.verify-deps-before-run=false lint` (`eslint .`) | Exit code `0`; 0 ESLint errors or warnings. |
-| Unit & Component Tests | **Pass** | `pnpm --config.verify-deps-before-run=false test` (`vitest run`) | Exit code `0`; 6 test files passed, 33 tests passed (`contracts.test.ts`: 2, `overview.test.ts`: 8, `imports.test.ts`: 9, `cases.test.ts`: 7, `compliance.test.ts`: 4, `benchmark.test.ts`: 3). |
-| Production Build | **Pass** | `pnpm --config.verify-deps-before-run=false build` (`next build --webpack`) | Exit code `0`; compiled cleanly and built 13/13 static routes plus dynamic routes (`/cases/[caseId]` and `/api/v1/*`). |
-| Consolidated GO-07 Desktop Browser Walkthrough | **Not run** | Automated browser tools (`chrome_devtools` MCP) unavailable in this session, and manual consolidated walkthrough at `>= 1280px` on `e2184db` was not run. | Not run on `e2184db` (checklist retained in Section 4). |
-| Consolidated GO-07 `375px` Browser Walkthrough | **Not run** | Automated browser tools (`chrome_devtools` MCP) unavailable in this session, and manual consolidated walkthrough at `375px` on `e2184db` was not run. | Not run on `e2184db` (checklist retained in Section 4). |
+| Typecheck | **Pass** | `pnpm --config.verify-deps-before-run=false typecheck` (`tsc --noEmit`) | Exit code `0`; 0 TypeScript errors (verified on `ec5b3bd` implementation). |
+| Lint | **Pass** | `pnpm --config.verify-deps-before-run=false lint` (`eslint .`) | Exit code `0`; 0 ESLint errors or warnings (verified on `ec5b3bd` implementation). |
+| Unit & Component Tests | **Pass** | `pnpm --config.verify-deps-before-run=false test` (`vitest run`) | Exit code `0`; 7 test files passed, 39 tests passed (`contracts.test.ts`: 2, `overview.test.ts`: 8, `imports.test.ts`: 9, `cases.test.ts`: 7, `compliance.test.ts`: 4, `benchmark.test.ts`: 3, `datasetSelection.test.ts`: 6). |
+| Production Build | **Pass** | `pnpm --config.verify-deps-before-run=false build` (`next build --webpack`) | Exit code `0`; compiled cleanly across all workspace routes and `/api/v1/*`. |
+| Consolidated GO-07 Desktop Browser Walkthrough (`>= 1280px`) | **User-verified (Pass)** | User ran all 8 checklist items against `http://127.0.0.1:3000` on `ec5b3bd`. | All 8 items passed at desktop width. |
+| Consolidated GO-07 `375px` Browser Walkthrough | **User-verified (Pass)** | User ran all 8 checklist items at `375px` against `http://127.0.0.1:3000` on `ec5b3bd`. | All 8 items passed at `375px` with no horizontal overflow. |
 
 ### Earlier Module-by-Module User-Verified Browser Results
 The following browser checks were explicitly confirmed as passed by the user at each preceding commit on `feat/goral-workspace`:
-- **GO-01 (`c8a43cc`) — User-verified**: Desktop navigation across all 9 sidebar links, **Cases** active highlight at `/cases/CASE-101`, and `375px` mobile drawer horizontal fit, `Tab`/`Shift+Tab` focus trapping, and `Escape` close + focus return.
+- **GO-01 Shell (`c8a43cc`) — User-verified**: Desktop navigation across all 9 sidebar links, **Cases** active highlight at `/cases/CASE-101`, and `375px` mobile drawer horizontal fit, `Tab`/`Shift+Tab` focus trapping, and `Escape` close + focus return.
 - **GO-02 (`e0205ff`) — User-verified**: Overview empty state (`/`) with `/imports` link and temporary synthetic populated preview (`0`, `Unknown`, long variant path) at desktop width and `375px`.
 - **GO-03 (`c679506`) — User-verified**: `/imports` keyboard access, `.xlsx` selection/clearing, unsupported-file error, disabled `Import workbook` action, and temporary synthetic partial validation report (`Partial` badge, `0`, `Unknown`, sheet/row/reason) at desktop width and `375px`.
 - **GO-04 (`708a8ff`) — User-verified**: `/cases` empty state, `/cases/[caseId]` unavailable state, and temporary synthetic populated case list and detail views at desktop width and `375px`.
 - **GO-05 (`605009d`) — User-verified**: `/compliance` empty state and temporary synthetic Compliance preview (multiple flags, pending finding, evidence labels, and case drilldown) at desktop width and `375px`.
 - **GO-06 (`e2184db`) — User-verified**: `/benchmark` empty state and temporary synthetic populated Benchmark preview at desktop width and `375px`.
+- **GO-01 Dataset Selector (`ec5b3bd`) — User-verified**: Temporary `/dataset-preview` keyboard dataset switching, stale case selection clearing, and return to `/cases` on switch from `/dataset-preview/cases/SYN-1` at desktop width and `375px`.
 
 ---
 
 ## 4. QA Checklist (Desktop & `375px`)
 
-Run at desktop width (`>= 1280px`) and mobile width (`375px × 812px`) against `http://127.0.0.1:3000`:
+Verified on `ec5b3bd` at desktop width (`>= 1280px`) and mobile width (`375px × 812px`) against `http://127.0.0.1:3000`:
 
-1. **Navigation**
+1. **Navigation** — **User-verified (Pass on `ec5b3bd`)**
    - Visit `/`, `/imports`, `/cases`, `/compliance`, `/benchmark`, `/process`, `/intelligence`, `/simulator`, and `/replay`.
    - Confirm only the matching sidebar link has active styling (`aria-current="page"`).
    - Visit `http://127.0.0.1:3000/cases/SYN-1` and confirm **Cases** remains highlighted.
-   - Status on `e2184db`: **Not run** in GO-07 consolidated pass (**User-verified** on `c8a43cc`).
 
-2. **Mobile Keyboard Access (`375px`)**
+2. **Mobile Keyboard Access (`375px`)** — **User-verified (Pass on `ec5b3bd`)**
    - Confirm `document.documentElement.scrollWidth <= window.innerWidth` (no horizontal overflow).
    - Press `Tab` to reach the header menu button, press `Enter`/`Space` to open the drawer.
    - Press `Tab` and `Shift+Tab` across all controls inside the drawer and confirm focus wraps within the dialog without escaping behind the backdrop.
    - Press `Escape` and confirm the drawer closes and focus returns to the menu toggle button.
-   - Status on `e2184db`: **Not run** in GO-07 consolidated pass (**User-verified** on `c8a43cc`).
 
-3. **Overview (`/`)**
+3. **Overview (`/`)** — **User-verified (Pass on `ec5b3bd`)**
    - Confirm `Overview` heading, `No dataset loaded` badge, honest empty state (`No dataset imported yet`), and working `Go to Imports` link to `/imports`.
    - Verify no horizontal overflow at `375px`.
-   - Status on `e2184db`: **Not run** in GO-07 consolidated pass (**User-verified** on `e0205ff`).
 
-4. **Workbook Selection & Clearing (`/imports`)**
+4. **Workbook Selection & Clearing (`/imports`)** — **User-verified (Pass on `ec5b3bd`)**
    - Use `Tab` and arrow keys to focus the **Scenario** `<select>` (`Procurement`) and `.xlsx` `<input type="file">`.
    - Select a `.xlsx` file and confirm filename + size appear, then test **Replace file** and **Clear file** (confirm focus returns to the file input on clear).
    - Select a non-`.xlsx` file (e.g., `.csv` via All Files) and confirm the `Invalid file` error banner appears without staging the file.
    - Confirm `Import service is pending` notice is visible and **Import workbook** stays `disabled`.
    - Confirm empty `No validation report yet` state and zero horizontal overflow at `375px`.
-   - Status on `e2184db`: **Not run** in GO-07 consolidated pass (**User-verified** on `c679506`).
 
-5. **Case Explorer (`/cases` and `/cases/[caseId]`)**
+5. **Case Explorer (`/cases` and `/cases/[caseId]`)** — **User-verified (Pass on `ec5b3bd`)**
    - On `/cases`: confirm honest empty state with working `Go to Imports` link and no search/filter/pagination controls.
    - On `/cases/SYN-1`: confirm `Case SYN-1` heading, `Case data unavailable` state, **Back to Cases** (`/cases`), `Return to Cases`, and `Go to Imports` links, and zero horizontal overflow at `375px`.
-   - Status on `e2184db`: **Not run** in GO-07 consolidated pass (**User-verified** on `708a8ff`).
 
-6. **Compliance (`/compliance`)**
+6. **Compliance (`/compliance`)** — **User-verified (Pass on `ec5b3bd`)**
    - Confirm `Compliance` heading, `No dataset loaded` badge, honest empty state (`No compliance findings yet`) with working `Go to Imports` link, and zero horizontal overflow at `375px`.
-   - Status on `e2184db`: **Not run** in GO-07 consolidated pass (**User-verified** on `605009d`).
 
-7. **Benchmark Lab (`/benchmark`)**
+7. **Benchmark Lab (`/benchmark`)** — **User-verified (Pass on `ec5b3bd`)**
    - Confirm `Scenario: Procurement` and `Benchmark dataset: None loaded` badges, reused `WorkbookImportForm` (`.xlsx` picker + clear/replace), `Export pending` notice, empty `No benchmark results yet` panel, and **Import workbook**, **Download CSV**, and **Download JSON** all `disabled`.
    - Verify zero horizontal overflow at `375px`.
-   - Status on `e2184db`: **Not run** in GO-07 consolidated pass (**User-verified** on `e2184db`).
+
+8. **Dataset Selector API Pending State** — **User-verified (Pass on `ec5b3bd`)**
+   - Confirm the header dataset selector is `disabled`, displays `Dataset unavailable (API pending)` (`API pending` pill at `>= 768px`), and fits cleanly inside the `375px` header without horizontal scrolling.
