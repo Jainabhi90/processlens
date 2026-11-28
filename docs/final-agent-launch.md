@@ -1,33 +1,47 @@
-# Final correction launch
+# Final parallel acceptance launch
 
-This assignment supersedes the historical five-agent module ownership in agent-handoffs.md. The human confirmed on 28 November 2026 that Arya and Goral have both stopped editing reassigned files. Codex is the only Notion tracker writer. Preparing worktrees does not start workers; this manager uses zero subagents.
+This coordination decision supersedes every earlier Antigravity feature assignment, including the previous version of this file. Arya personally completes I1–I7 using the intelligence handoff. Goral personally completes W1–W7 using the workspace handoff. Their earlier stop confirmation is historical and no longer means their production scope is reassigned. The five existing isolated worktrees are acceptance-only. No feature implementation workers may be launched from them.
 
-## Frozen base and integration
+Codex is the sole Notion tracker writer and integration/release manager. ZERO subagents or delegated workers are started by this manager. Preparing branches is not executing or accepting their assigned tests.
 
-All five final branches must begin at the same tested A1/A2 correction commit. Its exact SHA, correction PR, CI and absolute worktree paths are published in the existing Notion tracker and output/final-launch/manifest.json. Agents must compare their initial HEAD with that published SHA before editing. The initial immutable SHA remains the launch base after main advances; never reset someone else's checkout.
+## Base and gates
 
-Correction and agent PRs target main, with the A1/A2 foundation PR integrated first. If the foundation PR awaits independent approval, implementation can proceed from the published base, but no child PR may merge ahead of that dependency. Each PR reports task IDs, initial base, exact head, changed paths, real checks and blockers. No direct main push, force push, automatic merge, test weakening or release tag. Codex reviews incremental diffs, exact-head CI, latest-main compatibility and applicable independent approval before merging. Q1–Q8 remain open until their actual integrated acceptance evidence exists.
+A1/A2 code base: `4cee6c216e00f87264a01440dc7426ecfc61a6f0` in PR #21. Its 321 tests, typecheck, lint, production build, generated/applied browser CSS and exact-head CI are existing verified evidence. The acceptance reassignment commit changes documentation only. Its exact SHA and all worktree heads are published in the existing Notion tracker and output/final-launch/manifest.json.
 
-## Exclusive editable paths
+Agents must record initial base, tested production candidate SHA, exact test head, commands, actual outputs, changed paths, failures and blockers. Acceptance must be rerun against the combined Arya/Goral integration candidate before Q1–Q8 can be checked. Green baseline tests alone do not accept unfinished feature behavior. Never silently retest stale production code while reporting current-main acceptance.
 
-Paths below are repository-relative. An unlisted path is read-only until the lead explicitly assigns it. UI styling stays with its owning view. Shared files must not be edited in parallel.
+PR #21 requires exact-current-head CI and applicable independent approval before merge. Test PRs target main and cannot merge ahead of that dependency. Codex reviews incremental diffs, exclusive-path compliance, test independence, exact-head checks and latest-main compatibility. No direct main pushes, force pushes, destructive resets, test weakening or release before all gates pass. A3 and Q1–Q8 remain unchecked until genuinely accepted.
 
-| Agent / branch | Task IDs | Exclusive implementation and test paths |
-| --- | --- | --- |
-| AG-01 / feat/final-ag01-workspace | W1–W7; workspace side of I1 | src/app/(workspace)/{layout.tsx,page.tsx,imports/**,cases/**,compliance/**,benchmark/**,preview/**}; src/components/workspace/** except compliance/{adapter.ts,types.ts,index.ts}; tests/ui/workspace/** except finding-adapter.test.ts and fixtureBoundaryIntegration.test.ts |
-| AG-02 / feat/final-ag02-intelligence | I1–I3; its part of I7 | src/intelligence/{analytics,discovery,root-cause,optimization}/**; src/components/intelligence/{analytics,graph,optimization,root-cause}/**; src/app/(workspace)/{process,intelligence}/**; src/app/api/v1/datasets/[id]/{process,analytics,alternatives,root-cause}/**; matching tests/intelligence/{analytics,discovery,root-cause,optimization}/**; tests/integration/lead-optimization.test.ts; tests/ui/workspace/fixtureBoundaryIntegration.test.ts |
-| AG-03 / feat/final-ag03-simulation | I4; its part of I7 | src/intelligence/simulation/**; src/components/intelligence/simulation/**; src/app/(workspace)/simulator/**; src/app/api/v1/datasets/[id]/simulate/**; tests/intelligence/simulation/**; tests/acceptance/simulation/** |
-| AG-04 / feat/final-ag04-risk-replay | I5–I6; its part of I7 | src/intelligence/{prediction,replay}/**; src/components/intelligence/{risk,replay}/**; src/app/(workspace)/replay/**; src/app/api/v1/datasets/[id]/{risk,replay}/**; tests/intelligence/{prediction,replay}/**; tests/acceptance/risk-replay/** |
-| AG-05 / test/final-ag05-acceptance | Q1–Q8 verification with Codex | tests/acceptance/integrated/**; tests/acceptance/fixtures/**; scripts/acceptance/**; output/final-acceptance/** (local evidence, ignored). Report product defects to the owning agent; do not patch other agents' files or check Notion tasks. |
+## Exclusive editable test paths
 
-AG-01 owns the dataset provider/navigation. AG-02 owns its consumers in intelligence/process. AG-04 supplies risk components for AG-02 to compose into the intelligence page; it does not edit that page. All agents consume the canonical DatasetService and existing frozen shared contracts. New endpoint/domain contract decisions go to Codex before implementation, rather than independent response shapes.
+Paths below are repository-relative prefixes. Only the listed prefixes are writable. Existing branch names are retained for history; words such as workspace, intelligence or simulation in a branch name confer no production ownership.
 
-## Lead-only files
+| Agent / existing branch | Acceptance assignment | Exclusive writable test/support paths | Gate contributions |
+| --- | --- | --- | --- |
+| AG-01 / feat/final-ag01-workspace | Core security and backend regression | tests/acceptance/core-security/**; tests/acceptance/fixtures/ag01/**; scripts/acceptance/core-security/** | Q3 backend isolation/filter/export/restart; Q5 upload/archive/XML/CSV/fixture/security; Q7 backend regression evidence |
+| AG-02 / feat/final-ag02-intelligence | Intelligence algorithm regression | tests/acceptance/intelligence-algorithms/**; tests/acceptance/fixtures/ag02/**; scripts/acceptance/intelligence-algorithms/** | Q4 historical terminal/cutoff/replay/overlap/simulation negatives; Q5 evidence/validation/no synthetic fallback; I1–I7 verification reports |
+| AG-03 / feat/final-ag03-simulation | Official and unseen workbook acceptance | tests/acceptance/workbooks/**; tests/acceptance/fixtures/ag03/**; scripts/acceptance/workbooks/** | Q1 four official plus independently calculated unseen XLSX; Q3 per-workbook persistence/filter/export parity |
+| AG-04 / feat/final-ag04-risk-replay | Browser E2E and workspace acceptance | tests/acceptance/browser/**; tests/acceptance/fixtures/ag04/**; scripts/acceptance/browser/** | Q2 real upload-to-export journey; Q3 selection/races/overlapping IDs; Q5 visible errors/empty/loading; Q6 applied CSS; W1–W7 verification reports |
+| AG-05 / test/final-ag05-acceptance | Performance, offline demo and release QA | tests/acceptance/release/**; tests/acceptance/fixtures/ag05/**; scripts/acceptance/release/** | Q6 actual import-to-persistence vs 3 seconds and offline demo; Q7 clean install/checks/CI evidence; Q8 consolidated F01–F10/T01–T24 and issue/release-gate report |
 
-AGENTS.md; docs/**; src/contracts/**; src/core/**; src/server/**; package/dependency/lock files; root build/CSS/test/CI configuration; src/app/{layout.tsx,globals.css}; src/fixtures/**; tests/core/**; tests/fixtures/public/**; tests/helpers/**; src/components/workspace/compliance/{adapter.ts,types.ts,index.ts}; tests/ui/workspace/finding-adapter.test.ts. Base dataset/import/export API routes and existing accepted pipeline remain lead-owned. Ask the lead for any necessary shared change and continue independent owned work.
+Each agent alone writes its local evidence directory output/final-acceptance/ag01/** through output/final-acceptance/ag05/**, matching its ID. These ignored artifacts are not automatically committed. Use isolated temporary databases, upload files, caches, ports and browser sessions; never write another worker's DATA_DIR or existing historical evidence. Agents may read another agent's published fixture/report but may not edit it. Reusable shared helpers/configuration require a Codex change rather than cross-agent edits. No agent writes Notion.
 
-## Required implementation behavior
+## Read-only production and shared files
 
-Use real persisted datasets and explicit active dataset IDs. No fixture production imports, synthetic fallback results or first-dataset selection. Use shared filters before pagination; exports must cover the full cohort. Treat null as unknown and measured zero as zero. Canonical Finding keeps caseIds/eventIds/ruleIds; toComplianceFindingRecord adapts presentation metadata without modifying domain objects or guessing a case/status.
+For all five acceptance agents: all src/**, existing tests/core/**, tests/intelligence/**, tests/integration/**, tests/ui/**, tests/fixtures/public/**, tests/helpers/**, all docs/** and AGENTS.md are read-only. Package manifests, lockfiles, root test/build/PostCSS/CI configuration and existing scripts outside the assigned prefix are also read-only. No agent may patch, cast around, mock away or weaken teammate-owned implementation to make acceptance pass. New dependencies, browser runners and shared configuration require Codex review. Do not overwrite accepted tests or derive expected values from the engine under test.
 
-AG-02 must reuse the canonical compliance guard and reproduce overlapping/unauthorized/unknown-route and evidence failures. AG-03 revalidates compliance after interventions. AG-04 verifies historical terminal state, cutoff-safe cohorts and sorted deterministic replay. AG-05 independently calculates unseen workbook results and tests the real upload-to-export browser journey, races/isolation, persistence, security, CSS, offline behavior and performance. Passing a unit test or a static source check is not browser or product acceptance.
+Report each defect with task/gate ID, exact production SHA, minimal reproduction, independently expected and actual behavior, severity and evidence path. Arya fixes intelligence production defects, Goral fixes workspace production defects, and Codex handles canonical contracts/core/storage/build integration. Failed acceptance stays failed until the real fix is independently retested; never replace a failing probe with a permissive assertion.
+
+## Existing isolated worktrees
+
+Absolute root: /Users/abhijain/Documents/ChatGPT/hackathon/work
+
+| Agent | Worktree |
+| --- | --- |
+| AG-01 | /Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag01-workspace |
+| AG-02 | /Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag02-intelligence |
+| AG-03 | /Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag03-simulation |
+| AG-04 | /Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag04-risk-replay |
+| AG-05 | /Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag05-acceptance |
+
+These worktrees are prepared for human-controlled acceptance execution. No previously assigned Antigravity feature implementations are authorized by this launch manifest. Release remains blocked until Codex reconciles all independently verified Q1–Q8 evidence against the actual integrated candidate.
