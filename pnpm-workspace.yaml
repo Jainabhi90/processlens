@@ -1,3 +1,7 @@
 # esbuild needs its installation script to prepare the platform binary used by Vitest.
 allowBuilds:
   esbuild: true
+fetchTimeout: 600000
+# ExcelJS only consumes UUID's CommonJS v4 API. 11.1.1 fixes GHSA-w5hq-g745-h8pq.
+overrides:
+  'exceljs>uuid': 11.1.1
