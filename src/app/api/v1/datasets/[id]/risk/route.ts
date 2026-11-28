@@ -1,5 +1,56 @@
-import { failure } from '@/server/http';
+import type { NextRequest } from 'next/server';
+import type { Event, CaseInput, SOPStep } from '@/contracts';
+import { ok, failure, internalFailure } from '@/server/http';
+import { defaultDatasetService } from '@/server/datasets';
+import { computeHistoricalRisks } from '@/intelligence/prediction';
 
-export function GET() {
-  return failure(501, 'NOT_IMPLEMENTED', 'This endpoint is under development.');
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    if (!id || typeof id !== 'string' || id.trim().length === 0) {
+      return failure(400, 'BAD_REQUEST', 'Dataset ID is required.');
+    }
+
+    const { searchParams } = new URL(request.url);
+    const asOfParam = searchParams.get('asOfMs');
+    if (!asOfParam || asOfParam.trim().length === 0) {
+      return failure(400, 'BAD_REQUEST', 'Query parameter asOfMs is required.');
+    }
+
+    const asOfMs = Number(asOfParam);
+    if (!Number.isFinite(asOfMs) || !Number.isInteger(asOfMs) || asOfMs <= 0) {
+      return failure(400, 'BAD_REQUEST', 'Query parameter asOfMs must be a positive finite integer.');
+    }
+
+    const data = await defaultDatasetService.getDatasetSnapshot(id);
+    if (!data) {
+      return failure(404, 'DATASET_NOT_FOUND', `Dataset or snapshot '${id}' not found.`);
+    }
+
+    const { dataset, metadata } = data;
+    const riskResponse = computeHistoricalRisks(
+      id,
+      asOfMs,
+      dataset.events as Event[],
+      dataset.cases as CaseInput[],
+      { sopSteps: dataset.sop as unknown as SOPStep[] }
+    );
+
+    return ok(
+      riskResponse,
+      {
+        datasetId: metadata.datasetId,
+        schemaVersion: metadata.schemaVersion,
+        engineVersion: metadata.engineVersion,
+      }
+    );
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Unexpected failure in GET /api/v1/datasets/[id]/risk:', error);
+    }
+    return internalFailure();
+  }
 }

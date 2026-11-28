@@ -1,6 +1,15 @@
 import type { Event, CaseInput } from '../../contracts';
+import type {
+  ReplaySnapshot,
+  ReplayTimeline,
+  ReplayTimelineEntry,
+  ReplayCase,
+  ReplayState,
+} from '../../contracts/handoff';
 import {
   estimateHistoricalPredictiveRisk,
+  hasDefensibleTerminalEvidence,
+  computeHistoricalRisks,
   type PredictiveRiskAssessment,
   type PredictiveRiskOptions,
 } from '../prediction';
@@ -9,7 +18,7 @@ export type ReplayPlaybackStatus = 'stopped' | 'playing' | 'paused';
 
 export type ReplaySpeed = 1 | 2 | 5 | 10;
 
-export type CaseHistoricalState = 'queued' | 'active' | 'completed' | 'unknown';
+export type CaseHistoricalState = 'queued' | 'active' | 'completed' | 'unknown' | 'waiting';
 
 export interface CaseReplayState {
   caseId: string;
@@ -93,14 +102,19 @@ export function buildReplayTimeline(events: Event[], cases: CaseInput[]): Replay
     }
   }
 
-  // Sort strictly by tsMs, type, and id
+  // Sort strictly by tsMs, lifecycle rank, and id
   items.sort((a, b) => {
     if (a.tsMs !== b.tsMs) {
       return a.tsMs - b.tsMs;
     }
-    // Case opening prioritized if same timestamp
-    if (a.type !== b.type) {
-      return a.type === 'case_opened' ? -1 : 1;
+    const rank = (item: ReplayTimelineItem) => {
+      if (item.type === 'case_opened') return 0;
+      if (item.lifecycle === 'Start') return 1;
+      return 2;
+    };
+    const rankDiff = rank(a) - rank(b);
+    if (rankDiff !== 0) {
+      return rankDiff;
     }
     // Stable ID tie-breaking
     return a.id.localeCompare(b.id);
@@ -126,10 +140,17 @@ export function computeReplaySnapshotAtCursor(
   const minTsMs = timeline.length > 0 ? timeline[0].tsMs : cursorMs;
   const maxTsMs = timeline.length > 0 ? timeline[timeline.length - 1].tsMs : cursorMs;
 
-  // Filter events strictly on or before cursor
-  const eventsUpToCursor = events.filter(
-    (e) => typeof e.tsMs === 'number' && Number.isFinite(e.tsMs) && e.tsMs <= cursorMs
-  );
+  // Filter events strictly on or before cursor and sort deterministically
+  const eventsUpToCursor = events
+    .filter((e) => typeof e.tsMs === 'number' && Number.isFinite(e.tsMs) && e.tsMs <= cursorMs)
+    .sort((a, b) => {
+      if (a.tsMs !== b.tsMs) return a.tsMs - b.tsMs;
+      const rank = (ev: Event) => (ev.lifecycle === 'Start' ? 0 : 1);
+      const rankDiff = rank(a) - rank(b);
+      if (rankDiff !== 0) return rankDiff;
+      if (a.sourceRow !== b.sourceRow) return a.sourceRow - b.sourceRow;
+      return a.eventId.localeCompare(b.eventId);
+    });
 
   const eventsByCase = new Map<string, Event[]>();
 
@@ -234,8 +255,19 @@ export function computeReplaySnapshotAtCursor(
       const sortedOpen = openEntries.sort((a, b) => b[1].startMs - a[1].startMs);
       currentActivity = sortedOpen[0][1].activity;
     } else if (lastEvent.lifecycle === 'Complete') {
-      state = 'completed';
-      currentActivity = lastEvent.activity;
+      const isTerminal = hasDefensibleTerminalEvidence(
+        completedActivities,
+        lastEvent.activity,
+        options?.riskOptions
+      );
+      if (isTerminal) {
+        state = 'completed';
+        currentActivity = lastEvent.activity;
+      } else {
+        // A case waiting between completed steps is waiting, not completed.
+        state = 'waiting';
+        currentActivity = lastEvent.activity;
+      }
     } else if (lastEvent.lifecycle === 'Start') {
       state = 'active';
       currentActivity = lastEvent.activity;
@@ -246,6 +278,7 @@ export function computeReplaySnapshotAtCursor(
 
     if (state === 'active') activeCount++;
     else if (state === 'completed') completedCount++;
+    else if (state === 'waiting') queuedCount++;
     else unknownCount++;
 
     const observedWaitMs = Math.max(0, observedElapsedMs - totalActiveMs);
@@ -436,4 +469,106 @@ export class ReplayController {
     }
     this.playbackStatus = 'stopped';
   }
+}
+
+/**
+ * Maps internal CaseHistoricalState to canonical ReplayState contract.
+ */
+export function toCanonicalReplayState(state: CaseHistoricalState): ReplayState {
+  switch (state) {
+    case 'active':
+      return 'processing';
+    case 'queued':
+    case 'waiting':
+      return 'waiting';
+    case 'completed':
+      return 'completed';
+    default:
+      return 'unknown';
+  }
+}
+
+/**
+ * Builds canonical ReplaySnapshot matching the frozen contract.
+ */
+export function buildCanonicalReplaySnapshot(
+  datasetId: string,
+  allEvents: Event[],
+  allCases: CaseInput[],
+  cursorMs: number,
+  options?: ReplayEngineOptions
+): ReplaySnapshot {
+  const snapshot = computeReplaySnapshotAtCursor(datasetId, allEvents, allCases, cursorMs, options);
+
+  const cases: ReplayCase[] = Object.values(snapshot.cases).map((c) => {
+    const elapsedMin =
+      typeof c.observedElapsedMs === 'number'
+        ? Math.round((c.observedElapsedMs / 60000) * 100) / 100
+        : null;
+
+    return {
+      caseId: c.caseId,
+      state: toCanonicalReplayState(c.state),
+      activities: [...c.completedActivities],
+      elapsedMin,
+      eventIds: [...c.evidenceIds],
+      limitations: [
+        'Historical reconstructed state as of specified replay cursor timestamp.',
+        'Durations reflect observed elapsed times without projecting future completion.',
+      ],
+    };
+  });
+
+  const counts: Record<ReplayState, number> = {
+    waiting: 0,
+    processing: 0,
+    completed: 0,
+    unknown: 0,
+  };
+
+  for (const c of cases) {
+    counts[c.state] = (counts[c.state] || 0) + 1;
+  }
+
+  const risks = computeHistoricalRisks(
+    datasetId,
+    cursorMs,
+    allEvents,
+    allCases,
+    options?.riskOptions
+  ).risks;
+
+  return {
+    datasetId,
+    asOfMs: cursorMs,
+    counts,
+    cases,
+    risks,
+  };
+}
+
+/**
+ * Builds canonical ReplayTimeline matching the frozen contract.
+ */
+export function buildCanonicalReplayTimeline(
+  datasetId: string,
+  allEvents: Event[],
+  allCases: CaseInput[]
+): ReplayTimeline {
+  const items = buildReplayTimeline(allEvents, allCases);
+
+  const entries: ReplayTimelineEntry[] = items.map((item) => ({
+    tsMs: item.tsMs,
+    kind: item.type === 'case_opened' ? 'opened' : (item.lifecycle ?? 'Start'),
+    caseId: item.caseId,
+    eventId: item.type === 'case_opened' ? null : item.id,
+    stepInstance: item.stepInstance ?? null,
+  }));
+
+  return {
+    datasetId,
+    minMs: entries.length > 0 ? entries[0].tsMs : null,
+    maxMs: entries.length > 0 ? entries[entries.length - 1].tsMs : null,
+    entries,
+  };
 }
