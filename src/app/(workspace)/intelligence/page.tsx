@@ -2,9 +2,7 @@
 
 import React, { useEffect, useState, useTransition } from 'react';
 import type { ProcessAnalyticsSummary } from '@/intelligence/analytics';
-import { computeProcessAnalytics } from '@/intelligence/analytics';
 import { BottleneckDashboard } from '@/components/intelligence/analytics';
-import { getSyntheticFixture } from '@/fixtures/synthetic';
 
 export default function IntelligencePage() {
   const [analytics, setAnalytics] = useState<ProcessAnalyticsSummary | null>(null);
@@ -42,35 +40,18 @@ export default function IntelligencePage() {
               }
             });
         } else {
-          // Empty / development fallback with visible label
-          const fixture = getSyntheticFixture();
-          const localAnalytics = computeProcessAnalytics(
-            fixture.snapshot.cases,
-            fixture.dataset.cases,
-            fixture.dataset.events
-          );
-          setAnalytics(localAnalytics);
-          setSourceLabel('Development Fixture (Synthetic Demo)');
+          setAnalytics(null);
+          setSourceLabel('No persisted dataset selected');
+          setError('Upload and select a dataset to view analytics.');
           setLoading(false);
         }
       })
       .catch(() => {
         if (cancelled) return;
-        // In local development before datasets are uploaded, use canonical fixture with clear labeling
-        try {
-          const fixture = getSyntheticFixture();
-          const localAnalytics = computeProcessAnalytics(
-            fixture.snapshot.cases,
-            fixture.dataset.cases,
-            fixture.dataset.events
-          );
-          setAnalytics(localAnalytics);
-          setSourceLabel('Development Fixture (Synthetic Demo)');
-        } catch (e) {
-          setError(e instanceof Error ? e.message : 'Failed to compute analytics');
-        } finally {
-          setLoading(false);
-        }
+        setAnalytics(null);
+        setSourceLabel('Dataset API unavailable');
+        setError('Analytics are unavailable until a persisted dataset can be loaded.');
+        setLoading(false);
       });
 
     return () => {
@@ -97,6 +78,14 @@ export default function IntelligencePage() {
                 }
               });
           }
+          setAnalytics(null);
+          setSourceLabel('No persisted dataset selected');
+          setError('Upload and select a dataset to view analytics.');
+        })
+        .catch(() => {
+          setAnalytics(null);
+          setSourceLabel('Dataset API unavailable');
+          setError('Analytics are unavailable until a persisted dataset can be loaded.');
         })
         .finally(() => setLoading(false));
     });
