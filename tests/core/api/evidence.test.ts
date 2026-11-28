@@ -11,7 +11,7 @@ describe('Source Evidence Resolution & Row Preservation (T20)', () => {
     datasetId: 'ds-evidence',
     inputHash: 'evidence-hash',
     scenario: 'procurement',
-    schemaVersion: '1',
+    schemaVersion: '2',
     cases: [
       { caseId: 'CASE-EVD-1', openedAtMs: 1000, status: 'Completed', routeAuthorization: 'Standard Auth', priority: 'High', complexity: 'Low', channel: 'Web', site: 'HQ' },
     ],
@@ -25,12 +25,15 @@ describe('Source Evidence Resolution & Row Preservation (T20)', () => {
       { eventId: 'EVT-102', caseId: 'CASE-EVD-1', activity: 'PR Creation', lifecycle: 'Complete', tsMs: 1200, actorId: 'User-A', department: 'Supply', system: 'SAP', stepInstance: 'S1', sourceRow: 43 },
     ],
     policies: [],
+    actors: [],
+    sourceRecords: [],
+    issues: [{ sheet: 'Events', row: 42, code: 'TIMING_NOTE', message: 'Note', severity: 'warning', caseId: 'CASE-EVD-1', eventIds: ['EVT-101'] }],
   };
 
   const snapshot: Snapshot = {
     datasetId: 'ds-evidence',
     inputHash: 'evidence-hash',
-    engineVersion: '0.1.0',
+    engineVersion: '0.2.0',
     cases: [
       {
         caseId: 'CASE-EVD-1',
@@ -54,9 +57,7 @@ describe('Source Evidence Resolution & Row Preservation (T20)', () => {
     db = createDatabase(':memory:');
     setDatabase(db);
     service = new DatasetService(() => db);
-    service.saveDatasetAtomic(dataset, snapshot, [
-      { sheet: 'Events', row: 42, code: 'TIMING_NOTE', message: 'Note for CASE-EVD-1', severity: 'warning' },
-    ]);
+    service.saveDatasetAtomic(dataset, snapshot);
   });
 
   afterEach(() => {
@@ -69,7 +70,7 @@ describe('Source Evidence Resolution & Row Preservation (T20)', () => {
   });
 
   it('resolves source events and preserves exact original source rows (T20)', async () => {
-    const detail = await service.getCaseDetail('ds-evidence', 'CASE-EVD-1');
+    const detail = await service.getCase('ds-evidence', 'CASE-EVD-1');
     expect(detail).not.toBeNull();
 
     // Verify source event resolution
@@ -88,7 +89,7 @@ describe('Source Evidence Resolution & Row Preservation (T20)', () => {
     expect(detail?.issues[0].row).toBe(42);
 
     // Verify metadata
-    expect(detail?.metadata.datasetId).toBe('ds-evidence');
-    expect(detail?.metadata.engineVersion).toBe('0.1.0');
+    expect((await service.getDatasetSnapshot('ds-evidence'))?.metadata.datasetId).toBe('ds-evidence');
+    expect((await service.getDatasetSnapshot('ds-evidence'))?.metadata.engineVersion).toBe('0.2.0');
   });
 });

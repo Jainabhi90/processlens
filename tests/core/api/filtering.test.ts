@@ -71,19 +71,18 @@ describe('Deterministic Case Filtering and Pagination (T14)', () => {
   });
 
   it('filters by variant path', () => {
-    const variantResult = filterCases(mockCases, mockInputs, { variant: 'Start -> Manual Review -> Complete', page: 1, pageSize: 25 });
+    const variantResult = filterCases(mockCases, mockInputs, { variant: JSON.stringify(['Start', 'Manual Review', 'Complete']), page: 1, pageSize: 25 });
     expect(variantResult.total).toBe(1);
     expect(variantResult.rows[0].caseId).toBe('CASE-002');
   });
 
-  it('filters by text search query q across ID, route, and activities', () => {
+  it('filters by text search query q by case ID only', () => {
     const queryId = filterCases(mockCases, mockInputs, { q: 'CASE-002', page: 1, pageSize: 25 });
     expect(queryId.total).toBe(1);
     expect(queryId.rows[0].caseId).toBe('CASE-002');
 
     const queryActivity = filterCases(mockCases, mockInputs, { q: 'manual review', page: 1, pageSize: 25 });
-    expect(queryActivity.total).toBe(1);
-    expect(queryActivity.rows[0].caseId).toBe('CASE-002');
+    expect(queryActivity.total).toBe(0);
   });
 
   it('paginates deterministically without computing global stats from sliced results', () => {

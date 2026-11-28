@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { NormalizedDataset, Snapshot } from '../../../src/contracts';
 import { createDatabase, DatabaseSync, setDatabase } from '../../../src/server/database';
 import { DatasetService } from '../../../src/server/datasets/service';
-import { setPipelineHandlers } from '../../../src/server/datasets/pipeline';
+import { getProductionPipeline, setProductionPipeline } from '../../../src/server/datasets/pipeline';
 
 describe('DatasetService Orchestration & Lifecycle', () => {
   let db: DatabaseSync;
@@ -12,7 +12,7 @@ describe('DatasetService Orchestration & Lifecycle', () => {
     datasetId: 'ds-test-1',
     inputHash: 'sample-hash-123',
     scenario: 'procurement',
-    schemaVersion: '1',
+    schemaVersion: '2',
     cases: [
       { caseId: 'C1', openedAtMs: 1000, status: 'Completed', routeAuthorization: 'Auth', priority: 'Normal', complexity: 'Low', channel: 'Web', site: 'HQ' },
       { caseId: 'C2', openedAtMs: 2000, status: 'In progress', routeAuthorization: 'None', priority: 'High', complexity: 'Medium', channel: 'API', site: 'Branch' },
@@ -27,6 +27,9 @@ describe('DatasetService Orchestration & Lifecycle', () => {
       { eventId: 'E3', caseId: 'C2', activity: 'Purchase Request', lifecycle: 'Start', tsMs: 2100, actorId: 'U2', department: 'Sales', system: 'ERP', stepInstance: 'S2', sourceRow: 4 },
     ],
     policies: [],
+    actors: [],
+    issues: [],
+    sourceRecords: [],
   };
 
   const sampleSnapshot: Snapshot = {
@@ -73,7 +76,7 @@ describe('DatasetService Orchestration & Lifecycle', () => {
   });
 
   afterEach(() => {
-    setPipelineHandlers({});
+    setProductionPipeline();
     setDatabase(undefined);
     try {
       db.close();
@@ -101,8 +104,9 @@ describe('DatasetService Orchestration & Lifecycle', () => {
     service.saveDatasetAtomic(sampleDataset, sampleSnapshot);
 
     // Register a pipeline reconstruction handler for engine 0.2.0
-    setPipelineHandlers({
-      reconstruct: () => [
+    setProductionPipeline({
+      ...getProductionPipeline(),
+      reconstructCases: () => [
         {
           caseId: 'C1',
           path: ['Purchase Request (v2)'],
