@@ -231,37 +231,11 @@ function WorkspaceShellContent({
         Skip to main content
       </a>
 
-      <header className={styles.header}>
-        <div className={styles.headerLeft}>
-          <button
-            ref={menuButtonRef}
-            type="button"
-            className={styles.menuButton}
-            aria-label={
-              isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'
-            }
-            aria-expanded={isMobileMenuOpen}
-            aria-controls={mobileDrawerId}
-            onClick={isMobileMenuOpen ? dismissMobileMenu : openMobileMenu}
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M4 7h16" />
-              <path d="M4 12h16" />
-              <path d="M4 17h16" />
-            </svg>
-          </button>
-
+      <aside
+        className={styles.desktopSidebar}
+        aria-label="Workspace navigation"
+      >
+        <div className={styles.sidebarBrandWrap}>
           <Link href="/" className={styles.brandLink}>
             <span className={styles.brandMark} aria-hidden="true">
               <svg
@@ -283,28 +257,99 @@ function WorkspaceShellContent({
             </span>
             <span className={styles.brandTextGroup}>
               <span className={styles.brandTitle}>ProcessLens</span>
-              <span className={styles.brandTag}>Process Workspace</span>
+              <span className={styles.brandTag}>Audit & Conformance</span>
             </span>
           </Link>
         </div>
 
-        <div className={styles.headerRight}>
-          <DatasetSelector onDatasetChange={handleDatasetChange} />
-        </div>
-      </header>
+        <nav aria-label="Primary" className={styles.sidebarNav}>
+          <WorkspaceNavGroups pathname={pathname} />
+        </nav>
 
-      <div className={styles.body}>
-        <aside
-          className={styles.desktopSidebar}
-          aria-label="Workspace navigation"
-        >
-          <nav aria-label="Primary">
-            <WorkspaceNavGroups pathname={pathname} />
-          </nav>
-          <div className={styles.sidebarFooter}>
-            <span>ProcessLens Workspace Shell</span>
+        <div className={styles.sidebarFooter}>
+          <div className={styles.sidebarFooterCard}>
+            <span className={styles.sidebarFooterBadge} aria-hidden="true">
+              PL
+            </span>
+            <div className={styles.sidebarFooterText}>
+              <span className={styles.sidebarFooterLabel}>Audit Workspace</span>
+              <span className={styles.sidebarFooterSub}>
+                Process telemetry &amp; SOP QA
+              </span>
+            </div>
           </div>
-        </aside>
+        </div>
+      </aside>
+
+      <div className={styles.workspaceColumn}>
+        <header className={styles.header}>
+          <div className={styles.headerLeft}>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className={styles.menuButton}
+              aria-label={
+                isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'
+              }
+              aria-expanded={isMobileMenuOpen}
+              aria-controls={mobileDrawerId}
+              onClick={isMobileMenuOpen ? dismissMobileMenu : openMobileMenu}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M4 7h16" />
+                <path d="M4 12h16" />
+                <path d="M4 17h16" />
+              </svg>
+            </button>
+
+            <Link href="/" className={styles.mobileBrandLink}>
+              <span className={styles.brandMark} aria-hidden="true">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  focusable="false"
+                >
+                  <circle cx="11" cy="11" r="6.5" />
+                  <path d="m16 16 4.5 4.5" />
+                  <path d="M8.5 11h5" />
+                  <path d="M11 8.5v5" />
+                </svg>
+              </span>
+              <span className={styles.mobileBrandTitle}>ProcessLens</span>
+            </Link>
+
+            <div className={styles.topBarContext}>
+              <span className={styles.topBarTitle}>ProcessLens</span>
+              <span className={styles.topBarDivider} aria-hidden="true">
+                /
+              </span>
+              <span className={styles.topBarSubtitle}>
+                Workspace Analytics &amp; Audit
+              </span>
+            </div>
+          </div>
+
+          <div className={styles.headerRight}>
+            <DatasetSelector onDatasetChange={handleDatasetChange} />
+          </div>
+        </header>
 
         {isMobileMenuOpen ? (
           <div className={styles.mobileDrawerHost}>

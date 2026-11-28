@@ -2,6 +2,7 @@
 
 import type { ChangeEvent, FormEvent } from 'react';
 import { useId, useRef, useState } from 'react';
+import { ActionPanel } from '../ActionPanel';
 import { StatusLabel } from '../StatusLabel';
 import {
   DEFAULT_IMPORT_SCENARIO_OPTIONS,
@@ -30,7 +31,6 @@ export function WorkbookImportForm({
   onSubmit,
   className,
 }: WorkbookImportFormProps) {
-  const headingId = useId();
   const scenarioId = useId();
   const scenarioHelpId = useId();
   const fileInputId = useId();
@@ -111,27 +111,24 @@ export function WorkbookImportForm({
     onSubmit?.({ scenario: selectedScenario, file: selectedFile });
   };
 
-  const rootClassName = [styles.card, className].filter(Boolean).join(' ');
   const fileDescribedBy = fileError
     ? `${fileHelpId} ${fileErrorId}`
     : fileHelpId;
 
   return (
-    <section className={rootClassName} aria-labelledby={headingId}>
-      <div className={styles.header}>
-        <div className={styles.headerText}>
-          <h2 id={headingId} className={styles.title}>
-            {title}
-          </h2>
-          <p className={styles.description}>{description}</p>
-        </div>
+    <ActionPanel
+      title={title}
+      description={description}
+      interactive
+      status={
         <StatusLabel
           label={serviceReady ? 'Ready' : 'Import pending'}
           tone={serviceReady ? 'success' : 'info'}
           size="sm"
         />
-      </div>
-
+      }
+      className={className}
+    >
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
         <div className={styles.field}>
           <label htmlFor={scenarioId} className={styles.label}>
@@ -173,7 +170,7 @@ export function WorkbookImportForm({
             ) : null}
           </div>
 
-          <div className={styles.fileControlBox}>
+          <div className={styles.dropzone}>
             <input
               ref={fileInputRef}
               id={fileInputId}
@@ -190,6 +187,7 @@ export function WorkbookImportForm({
 
             {fileError ? (
               <div
+                key={fileError}
                 id={fileErrorId}
                 className={styles.errorBanner}
                 role="alert"
@@ -209,7 +207,10 @@ export function WorkbookImportForm({
             ) : null}
 
             {selectedFile ? (
-              <div className={styles.selectedFileCard}>
+              <div
+                key={`${selectedFile.name}-${selectedFile.size}`}
+                className={styles.selectedFileCard}
+              >
                 <div className={styles.selectedFileInfo}>
                   <div className={styles.selectedFileHeader}>
                     <StatusLabel label="Selected" tone="info" size="sm" />
@@ -265,6 +266,6 @@ export function WorkbookImportForm({
           </button>
         </div>
       </form>
-    </section>
+    </ActionPanel>
   );
 }

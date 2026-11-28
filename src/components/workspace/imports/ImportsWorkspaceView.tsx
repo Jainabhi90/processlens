@@ -14,7 +14,7 @@ export interface ImportsWorkspaceViewProps {
 
 /**
  * Standalone Imports view pairing the reusable workbook upload form with
- * the validation-report display.
+ * the validation-report display in a side-by-side desktop composition.
  */
 export function ImportsWorkspaceView({
   report = null,
@@ -25,24 +25,30 @@ export function ImportsWorkspaceView({
         <div className={styles.headerText}>
           <h1 className={styles.title}>Imports</h1>
           <p className={styles.subtitle}>
-            Stage a single .xlsx process workbook and review sheet-level
-            validation diagnostics.
+            Select a scenario, stage a single .xlsx process workbook, and review
+            sheet-level validation diagnostics.
           </p>
         </div>
         <StatusLabel label="Import service pending" tone="info" size="md" />
       </header>
 
-      <WorkbookImportForm
-        title="1. Select Scenario & Workbook"
-        scenarioOptions={DEFAULT_IMPORT_SCENARIO_OPTIONS}
-        maxUploadBytes={DEFAULT_MAX_UPLOAD_BYTES}
-        serviceReady={false}
-      />
+      <div className={styles.twoPane}>
+        <div className={styles.formColumn}>
+          <WorkbookImportForm
+            title="1. Select Scenario & Workbook"
+            scenarioOptions={DEFAULT_IMPORT_SCENARIO_OPTIONS}
+            maxUploadBytes={DEFAULT_MAX_UPLOAD_BYTES}
+            serviceReady={false}
+          />
+        </div>
 
-      <ImportValidationReport
-        title="2. Validation Report"
-        report={report}
-      />
+        <div className={styles.reportColumn}>
+          <ImportValidationReport
+            title="2. Validation Report"
+            report={report}
+          />
+        </div>
+      </div>
     </div>
   );
 }

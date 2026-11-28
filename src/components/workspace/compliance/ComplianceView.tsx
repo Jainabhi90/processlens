@@ -1,7 +1,8 @@
 import { useId } from 'react';
 import Link from 'next/link';
+import { ActionPanel } from '../ActionPanel';
+import { AnalysisPanel } from '../AnalysisPanel';
 import { getDefaultCaseHref } from '../cases';
-import { EmptyState } from '../EmptyState';
 import { ErrorState } from '../ErrorState';
 import { KpiCard } from '../KpiCard';
 import { LoadingState } from '../LoadingState';
@@ -43,6 +44,14 @@ function getHeaderStatus(state: ComplianceViewProps['state']): {
   }
 }
 
+const CATEGORY_SURFACE_MAP = {
+  mandatory_gaps: 'hero',
+  unauthorized_routes: 'peach',
+  review_rework: 'ice',
+  incomplete_cases: 'lavender',
+  evidence_gaps: 'mint',
+} as const;
+
 function PopulatedCompliance({
   data,
   getCaseHref,
@@ -51,11 +60,10 @@ function PopulatedCompliance({
   getCaseHref: (caseId: string) => string;
 }) {
   const categoriesHeadingId = useId();
-  const findingsHeadingId = useId();
   const findings = data.findings;
 
   return (
-    <>
+    <div className={styles.populatedStack}>
       <section aria-labelledby={categoriesHeadingId}>
         <h2 id={categoriesHeadingId} className={styles.sectionHeading}>
           Compliance categories
@@ -83,27 +91,17 @@ function PopulatedCompliance({
                 value={formatComplianceCount(count)}
                 subtitle={`Denominator: ${formatComplianceCount(denominator)} cases`}
                 status={statusBadge}
-                accent={
-                  count !== null && count > 0
-                    ? 'navy'
-                    : count === 0
-                      ? 'teal'
-                      : 'neutral'
-                }
+                surface={CATEGORY_SURFACE_MAP[categoryKey]}
               />
             );
           })}
         </div>
       </section>
 
-      <section
-        className={styles.findingsPanel}
-        aria-labelledby={findingsHeadingId}
-      >
-        <div className={styles.panelHeader}>
-          <h2 id={findingsHeadingId} className={styles.panelTitle}>
-            Compliance Findings
-          </h2>
+      <AnalysisPanel
+        title="Compliance Findings"
+        subtitle="Audit records showing factual pending/final status, evidence completeness, and case drilldowns"
+        headerMeta={
           <div className={styles.headerBadges}>
             {data.totalFindings !== undefined ||
             data.totalCasesDenominator !== undefined ? (
@@ -127,8 +125,9 @@ function PopulatedCompliance({
               size="sm"
             />
           </div>
-        </div>
-
+        }
+        flushBody={findings !== null && findings.length > 0}
+      >
         {findings === null ? (
           <p className={styles.mutedNote}>
             Findings list: Unknown. No finding records were supplied in this
@@ -151,7 +150,7 @@ function PopulatedCompliance({
               return (
                 <li
                   key={`${finding.id}-${index}`}
-                  className={styles.findingCard}
+                  className={styles.findingRow}
                 >
                   <div className={styles.findingTop}>
                     <div className={styles.findingTags}>
@@ -187,46 +186,48 @@ function PopulatedCompliance({
                     {formatComplianceText(finding.message)}
                   </p>
 
-                  {finding.flags && finding.flags.length > 0 ? (
+                  <div className={styles.findingMetaRow}>
+                    {finding.flags && finding.flags.length > 0 ? (
+                      <div className={styles.metaSection}>
+                        <p className={styles.metaLabel}>Case Flags</p>
+                        <div className={styles.chipList}>
+                          {finding.flags.map((flag, flagIndex) => (
+                            <StatusLabel
+                              key={`${finding.id}-flag-${flagIndex}-${flag}`}
+                              label={formatComplianceText(flag)}
+                              tone="warning"
+                              size="sm"
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
                     <div className={styles.metaSection}>
-                      <p className={styles.metaLabel}>Case Flags</p>
+                      <p className={styles.metaLabel}>Source Evidence IDs</p>
                       <div className={styles.chipList}>
-                        {finding.flags.map((flag, flagIndex) => (
+                        {finding.evidenceIds.length > 0 ? (
+                          finding.evidenceIds.map((eventId, evIndex) => (
+                            <span
+                              key={`${finding.id}-ev-${evIndex}-${eventId}`}
+                              className={styles.codePill}
+                            >
+                              {eventId}
+                            </span>
+                          ))
+                        ) : (
                           <StatusLabel
-                            key={`${finding.id}-flag-${flagIndex}-${flag}`}
-                            label={formatComplianceText(flag)}
+                            label={COMPLIANCE_MISSING_EVIDENCE_LABEL}
                             tone="warning"
                             size="sm"
                           />
-                        ))}
+                        )}
                       </div>
-                    </div>
-                  ) : null}
-
-                  <div className={styles.metaSection}>
-                    <p className={styles.metaLabel}>Source Evidence IDs</p>
-                    <div className={styles.chipList}>
-                      {finding.evidenceIds.length > 0 ? (
-                        finding.evidenceIds.map((eventId, evIndex) => (
-                          <span
-                            key={`${finding.id}-ev-${evIndex}-${eventId}`}
-                            className={styles.codePill}
-                          >
-                            {eventId}
-                          </span>
-                        ))
-                      ) : (
-                        <StatusLabel
-                          label={COMPLIANCE_MISSING_EVIDENCE_LABEL}
-                          tone="warning"
-                          size="sm"
-                        />
-                      )}
                     </div>
                   </div>
 
                   {finding.limitations.length > 0 ? (
-                    <div className={styles.metaSection}>
+                    <div className={styles.limitationsBox}>
                       <p className={styles.metaLabel}>Record Limitations</p>
                       <ul className={styles.limitationsList}>
                         {finding.limitations.map((limitation, limIndex) => (
@@ -242,8 +243,8 @@ function PopulatedCompliance({
             })}
           </ul>
         )}
-      </section>
-    </>
+      </AnalysisPanel>
+    </div>
   );
 }
 
@@ -270,6 +271,7 @@ export function ComplianceView({
             review/rework, incomplete cases, and evidence gaps.
           </p>
         </div>
+
         <StatusLabel
           label={headerStatus.label}
           tone={headerStatus.tone}
@@ -278,14 +280,16 @@ export function ComplianceView({
       </header>
 
       {state.status === 'empty' ? (
-        <EmptyState
-          statusLabel="Awaiting import"
+        <ActionPanel
+          tone="hero"
+          eyebrow="Conformance Checks"
           title={state.title ?? 'No compliance findings yet'}
           description={
             state.description ??
             'Import a process event log workbook on the Imports page to inspect categorized findings, evidence completeness, and case drilldowns.'
           }
-          action={{ label: 'Go to Imports', href: importHref }}
+          status={<StatusLabel label="Awaiting import" tone="neutral" />}
+          primaryAction={{ label: 'Go to Imports', href: importHref }}
         />
       ) : null}
 

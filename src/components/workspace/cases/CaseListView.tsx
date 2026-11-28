@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { EmptyState } from '../EmptyState';
+import { ActionPanel } from '../ActionPanel';
+import { AnalysisPanel } from '../AnalysisPanel';
 import { ErrorState } from '../ErrorState';
 import { LoadingState } from '../LoadingState';
 import { StatusLabel, type StatusTone } from '../StatusLabel';
@@ -41,8 +42,9 @@ function getHeaderStatus(state: CaseListViewProps['state']): {
 }
 
 /**
- * Responsive Case List view displaying prepared CaseResult rows or honest
- * empty, loading, and error states without search, filtering, or pagination.
+ * Responsive Case Explorer view rendering a semantic case ledger table on
+ * tablet/desktop and stacked cards on narrow screens, with honest empty,
+ * loading, and error states.
  */
 export function CaseListView({
   state,
@@ -63,22 +65,27 @@ export function CaseListView({
             and conformance flags.
           </p>
         </div>
-        <StatusLabel
-          label={headerStatus.label}
-          tone={headerStatus.tone}
-          size="md"
-        />
+
+        <div className={styles.headerActions}>
+          <StatusLabel
+            label={headerStatus.label}
+            tone={headerStatus.tone}
+            size="md"
+          />
+        </div>
       </header>
 
       {state.status === 'empty' ? (
-        <EmptyState
-          statusLabel="Awaiting import"
+        <ActionPanel
+          tone="hero"
+          eyebrow="Case Reconstruction"
           title={state.title ?? 'No cases available yet'}
           description={
             state.description ??
             'Import a process event log workbook on the Imports page to inspect reconstructed cases, elapsed times, and flags.'
           }
-          action={{ label: 'Go to Imports', href: importHref }}
+          status={<StatusLabel label="Awaiting import" tone="neutral" />}
+          primaryAction={{ label: 'Go to Imports', href: importHref }}
         />
       ) : null}
 
@@ -107,97 +114,123 @@ export function CaseListView({
 
       {state.status === 'ready' ? (
         state.rows.length === 0 ? (
-          <EmptyState
-            statusLabel="0 cases"
+          <ActionPanel
             title="0 cases in this prepared view"
             description="No case records were returned for this prepared list."
-            action={{ label: 'Go to Imports', href: importHref }}
+            status={<StatusLabel label="0 cases" tone="neutral" />}
+            primaryAction={{ label: 'Go to Imports', href: importHref }}
           />
         ) : (
-          <section className={styles.listContainer} aria-label="Case list">
-            <div className={styles.listHeader} aria-hidden="true">
-              <span>Case ID</span>
-              <span>Status</span>
-              <span>Route</span>
-              <span>Elapsed Time</span>
-              <span>Flags</span>
-            </div>
+          <AnalysisPanel
+            title="Case Ledger"
+            subtitle="Select a Case ID to inspect ordered IST activity evidence and conformance paths."
+            headerMeta={
+              <StatusLabel
+                label={`${formatCaseCount(state.rows.length)} ${
+                  state.rows.length === 1 ? 'case' : 'cases'
+                }`}
+                tone="info"
+                size="sm"
+              />
+            }
+            flushBody
+          >
+            <div className={styles.tableWrap}>
+              <table className={styles.table} aria-label="Case list">
+                <thead className={styles.thead}>
+                  <tr>
+                    <th scope="col" className={styles.th}>
+                      Case ID
+                    </th>
+                    <th scope="col" className={styles.th}>
+                      Status
+                    </th>
+                    <th scope="col" className={styles.th}>
+                      Route
+                    </th>
+                    <th scope="col" className={styles.th}>
+                      Elapsed Time
+                    </th>
+                    <th scope="col" className={styles.th}>
+                      Flags
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className={styles.tbody}>
+                  {state.rows.map((row) => {
+                    const statusMeta = formatCaseStatus(row.status);
+                    const elapsedKindMeta = formatElapsedKind(row.elapsedKind);
 
-            <ul className={styles.rowList}>
-              {state.rows.map((row) => {
-                const statusMeta = formatCaseStatus(row.status);
-                const elapsedKindMeta = formatElapsedKind(row.elapsedKind);
+                    return (
+                      <tr key={row.caseId} className={styles.tr}>
+                        <td className={`${styles.td} ${styles.tdId}`}>
+                          <span className={styles.cellLabel}>Case ID</span>
+                          <Link
+                            href={getCaseHref(row.caseId)}
+                            className={styles.caseLink}
+                          >
+                            {formatCaseText(row.caseId)}
+                          </Link>
+                        </td>
 
-                return (
-                  <li key={row.caseId} className={styles.rowCard}>
-                    <div className={styles.cellGroup}>
-                      <span className={styles.cellLabel}>Case ID</span>
-                      <Link
-                        href={getCaseHref(row.caseId)}
-                        className={styles.caseLink}
-                      >
-                        {formatCaseText(row.caseId)}
-                      </Link>
-                    </div>
-
-                    <div className={styles.cellGroup}>
-                      <span className={styles.cellLabel}>Status</span>
-                      <div>
-                        <StatusLabel
-                          label={statusMeta.label}
-                          tone={statusMeta.tone}
-                          size="sm"
-                        />
-                      </div>
-                    </div>
-
-                    <div className={styles.cellGroup}>
-                      <span className={styles.cellLabel}>Route</span>
-                      <p className={styles.routeValue}>
-                        {formatCaseText(row.route)}
-                      </p>
-                    </div>
-
-                    <div className={styles.cellGroup}>
-                      <span className={styles.cellLabel}>Elapsed Time</span>
-                      <div className={styles.elapsedPair}>
-                        <span className={styles.elapsedValue}>
-                          {formatCaseMinutes(row.elapsedMin)}
-                        </span>
-                        <StatusLabel
-                          label={elapsedKindMeta.label}
-                          tone={elapsedKindMeta.tone}
-                          size="sm"
-                        />
-                      </div>
-                    </div>
-
-                    <div className={styles.cellGroup}>
-                      <span className={styles.cellLabel}>Flags</span>
-                      <div className={styles.flagsList}>
-                        {row.flags.length === 0 ? (
+                        <td className={styles.td}>
+                          <span className={styles.cellLabel}>Status</span>
                           <StatusLabel
-                            label="0 flags"
-                            tone="neutral"
+                            label={statusMeta.label}
+                            tone={statusMeta.tone}
                             size="sm"
                           />
-                        ) : (
-                          row.flags.map((flag, index) => (
+                        </td>
+
+                        <td className={`${styles.td} ${styles.tdRoute}`}>
+                          <span className={styles.cellLabel}>Route</span>
+                          <span className={styles.routeValue}>
+                            {formatCaseText(row.route)}
+                          </span>
+                        </td>
+
+                        <td className={`${styles.td} ${styles.tdElapsed}`}>
+                          <span className={styles.cellLabel}>Elapsed Time</span>
+                          <div className={styles.elapsedPair}>
+                            <span className={styles.elapsedValue}>
+                              {formatCaseMinutes(row.elapsedMin)}
+                            </span>
                             <StatusLabel
-                              key={`${row.caseId}-flag-${index}-${flag}`}
-                              label={formatCaseText(flag)}
-                              tone="warning"
+                              label={elapsedKindMeta.label}
+                              tone={elapsedKindMeta.tone}
                               size="sm"
                             />
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+                          </div>
+                        </td>
+
+                        <td className={styles.td}>
+                          <span className={styles.cellLabel}>Flags</span>
+                          <div className={styles.flagsList}>
+                            {row.flags.length === 0 ? (
+                              <StatusLabel
+                                label="0 flags"
+                                tone="neutral"
+                                size="sm"
+                              />
+                            ) : (
+                              row.flags.map((flag, index) => (
+                                <StatusLabel
+                                  key={`${row.caseId}-flag-${index}-${flag}`}
+                                  label={formatCaseText(flag)}
+                                  tone="warning"
+                                  size="sm"
+                                />
+                              ))
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </AnalysisPanel>
         )
       ) : null}
     </div>
