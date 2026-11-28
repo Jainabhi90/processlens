@@ -2,6 +2,8 @@
 
 ## PR #21 prerequisite
 
+During review, Arya externally merged PR #21 into main at bec4c0152ced3130efb4022726c3a51272f005a3. Main push CI 46167756519 passes. GitHub still has no submitted independent review, so the review-evidence gap and A3 remain open. Codex did not perform this merge. The intake checkpoint below is retained as history.
+
 At review start, PR #21 was open at f7a7819a5ad6806b94f597dd0b54399eedcbec73, with exact-head merge-candidate CI 46167215882 successful and no submitted independent review. Main remains 9dacbbca925a89b9a4ac76e55e3fae6722a30b39. No merge is permitted without the applicable independent approval. A3 remains open.
 
 ## AG-03: preserve, HOLD, do not integrate feature delivery

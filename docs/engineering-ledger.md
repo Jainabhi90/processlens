@@ -1,5 +1,9 @@
 # Engineering ledger
 
+## Review state change: 28 November 2026 IST
+
+PR #21 was externally merged by Arya into main bec4c0152ced3130efb4022726c3a51272f005a3 during pending-delivery review. Main CI 46167756519 passes, but no submitted independent review is recorded. A3 remains open; Codex did not merge without approval. Reconciled AG-05 service-only evidence is PR #24, synchronized to that accepted foundation, with 323 local tests/build passing. Original AG-03/AG-05 branches stay preserved and HOLD; no Q gate accepted.
+
 ## Pending deliveries reviewed, 28 November 2026 IST
 
 PR #21 f7a7819 has green exact-head CI but no submitted independent approval; not merged. Preserved AG-03 31f315a (330 local tests/build pass, no PR/remote CI at intake), but eight independent probes expose six safety failures. Actual persisted HTTP reproduces reversed delta (+104.585 vs -104.585) and unsupported intervention HTTP 200; 0% identity/source immutability pass. Browser simulator remains blocked by the unavailable workspace selector. Production remains Arya-owned; superseded feature delivery stays HOLD/unmerged.
