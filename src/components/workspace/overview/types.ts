@@ -39,6 +39,7 @@ export interface OverviewMetricsData {
   incompleteCases: number | null;
   mandatoryGaps: number | null;
   medianElapsedMin: number | null;
+  elapsedSubtitle?: string;
   leadingBottleneck: OverviewBottleneckSummary | null;
   topVariants: readonly OverviewVariantSummary[] | null;
   periods?: readonly OverviewPeriod[];

@@ -178,7 +178,7 @@ function PopulatedOverview({ data }: { data: OverviewMetricsData }) {
           sparkline={periods?.map((period) => period.incompleteCases)} />
         <KpiCard label={periods ? 'Median cycle time' : 'Median Elapsed Time (min)'}
           value={periods && durationInHours !== null ? `${formatOverviewNumber(durationInHours)} h` : formatOverviewNumber(data.medianElapsedMin)}
-          subtitle={periods ? 'Opening to completed payment' : 'Prepared duration'} surface="ice"
+          subtitle={data.elapsedSubtitle ?? (periods ? 'Opening to completed payment' : 'Prepared duration')} surface="ice"
           sparkline={durationSparkline} />
       </section>
 
