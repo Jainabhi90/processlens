@@ -1,5 +1,11 @@
 # Engineering ledger
 
+## Acceptance activation, 28 November 2026 IST
+
+Main remains 9167f6968a84fe5020a4c805f43ddd8a1e767895. #27 e5705212859ae55d61fde9dcf5fe922b29c38c12 retains 359 passing tests/typecheck/lint/build/CI and is not approved or merged. #28 1eb43024b4ae680caf15e6fc50f4c43c1ad66364 remains draft with two unsuppressed canonical safety failures. Five existing clean acceptance worktrees and their remote branches were fast-forwarded from f7a7819 to the #27 candidate for a consistent test base. No worker was launched.
+
+docs/parallel-acceptance-launch.md contains five compact launch prompts and exactly one primary acceptance reporter for each C01–C27, with disjoint test/support/fixture prefixes. Existing src, tests, docs/config and production ownership remain read-only to agents. Goral workspace and Arya intelligence corrections remain blocking; all independent-review requirements remain open. Prepared tests and unmerged-candidate results do not accept the gates. A3/Q1–Q8 remain unchecked; no unsafe feature merge or release.
+
 ## Correction planning checkpoint: 28 November 2026 IST
 
 Current main is 9167f6968a84fe5020a4c805f43ddd8a1e767895: Arya externally merged #25 (399bfdc) and #24 (6501102). Exact-head CI for both and current main passes, but #21/#24/#25 each have zero submitted independent reviews. Historical entries below describe earlier checkpoints; external merges do not satisfy the review gate. No merge was performed by Codex.

@@ -1,5 +1,7 @@
 # Final parallel acceptance launch
 
+Current activation: see docs/parallel-acceptance-launch.md for the exact candidate e5705212859ae55d61fde9dcf5fe922b29c38c12, existing worktree paths, C01–C27 exclusive acceptance mapping, executable work and dependency blocks. It supersedes the historical base/worktree-head statements below; all production boundaries remain unchanged. PR #27 is review-pending and is not accepted main. No workers were launched.
+
 This coordination decision supersedes every earlier Antigravity feature assignment, including the previous version of this file. Arya personally completes I1–I7 using the intelligence handoff. Goral personally completes W1–W7 using the workspace handoff. Their earlier stop confirmation is historical and no longer means their production scope is reassigned. The five existing isolated worktrees are acceptance-only. No feature implementation workers may be launched from them.
 
 Codex is the sole Notion tracker writer and integration/release manager. ZERO subagents or delegated workers are started by this manager. Preparing branches is not executing or accepting their assigned tests.
