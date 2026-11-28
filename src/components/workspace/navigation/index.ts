@@ -1,5 +1,9 @@
 export { WorkspaceShell } from './WorkspaceShell';
 export type { WorkspaceShellProps } from './WorkspaceShell';
+export {
+  ConnectedWorkspaceLayout,
+  notifyDatasetImported,
+} from './ConnectedWorkspaceLayout';
 export { DatasetSelector } from './DatasetSelector';
 export type { DatasetSelectorProps } from './DatasetSelector';
 export {

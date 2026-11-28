@@ -1,4 +1,5 @@
 export { OverviewDashboardView } from './OverviewDashboardView';
+export { mapToOverviewMetrics } from './adapter';
 export {
   OVERVIEW_UNKNOWN_LABEL,
   formatOverviewCount,

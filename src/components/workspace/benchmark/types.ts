@@ -50,6 +50,9 @@ export interface BenchmarkWorkspaceViewProps {
   maxUploadBytes?: number;
   importReady?: boolean;
   exportReady?: boolean;
+  onExportCsv?: () => void;
+  onExportJson?: () => void;
+  onSubmit?: (payload: { scenario: string; file: File }) => void;
   getCaseHref?: (caseId: string) => string;
   className?: string;
 }

@@ -1,5 +1,10 @@
 export { ComplianceView } from './ComplianceView';
 export {
+  adaptConformanceToComplianceData,
+  adaptFindingToRecord,
+  categorizeFinding,
+} from './adapter';
+export {
   COMPLIANCE_CATEGORY_LABELS,
   COMPLIANCE_CATEGORY_ORDER,
   COMPLIANCE_MISSING_EVIDENCE_LABEL,

@@ -23,6 +23,9 @@ export function BenchmarkWorkspaceView({
   maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
   importReady = false,
   exportReady = false,
+  onExportCsv,
+  onExportJson,
+  onSubmit,
   getCaseHref,
   className,
 }: BenchmarkWorkspaceViewProps) {
@@ -82,6 +85,7 @@ export function BenchmarkWorkspaceView({
             onScenarioChange={setSelectedScenario}
             maxUploadBytes={maxUploadBytes}
             serviceReady={importReady}
+            onSubmit={onSubmit}
             pendingNotice="Import and export are pending until connected to the dataset ingestion and export APIs."
           />
         </section>
@@ -92,6 +96,8 @@ export function BenchmarkWorkspaceView({
             dataset={dataset}
             selectedScenarioLabel={selectedScenarioLabel}
             exportReady={exportReady}
+            onExportCsv={onExportCsv}
+            onExportJson={onExportJson}
             getCaseHref={getCaseHref}
           />
         </section>
