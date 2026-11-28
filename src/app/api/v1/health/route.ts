@@ -1,3 +1,15 @@
+import { ENGINE_VERSION, SCHEMA_VERSION } from "@/contracts";
+import { ok } from "@/server/http";
+
+export const runtime = "nodejs";
+
 export function GET() {
-  return Response.json({ data: { status: 'ok' }, meta: { schemaVersion: '1', engineVersion: '0.1.0' } }, { headers: { 'Cache-Control': 'no-store' } });
+  return ok(
+    { status: "ok" },
+    {
+      datasetId: null,
+      schemaVersion: SCHEMA_VERSION,
+      engineVersion: ENGINE_VERSION,
+    },
+  );
 }
