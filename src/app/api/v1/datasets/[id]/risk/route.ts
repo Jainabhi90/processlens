@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import type { Event, CaseInput, SOPStep } from '@/contracts';
-import { ok, failure, internalFailure } from '@/server/http';
+import { riskQuerySchema } from '@/contracts/handoff';
+import { ok, failure, internalFailure, parseQuery } from '@/server/http';
 import { defaultDatasetService } from '@/server/datasets';
 import { computeHistoricalRisks } from '@/intelligence/prediction';
 
@@ -15,12 +16,15 @@ export async function GET(
     }
 
     const { searchParams } = new URL(request.url);
-    const asOfParam = searchParams.get('asOfMs');
-    if (!asOfParam || asOfParam.trim().length === 0) {
-      return failure(400, 'BAD_REQUEST', 'Query parameter asOfMs is required.');
+    let parsed: { asOfMs: number };
+    try {
+      parsed = parseQuery(searchParams, riskQuerySchema);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Invalid query parameters.';
+      return failure(400, 'BAD_REQUEST', message);
     }
 
-    const asOfMs = Number(asOfParam);
+    const asOfMs = parsed.asOfMs;
     if (!Number.isFinite(asOfMs) || !Number.isInteger(asOfMs) || asOfMs <= 0) {
       return failure(400, 'BAD_REQUEST', 'Query parameter asOfMs must be a positive finite integer.');
     }

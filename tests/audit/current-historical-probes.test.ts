@@ -1,0 +1,13 @@
+import {expect,it} from 'vitest';
+import type {CaseInput,Event,SOPStep} from '../../src/contracts';
+import {buildCanonicalReplaySnapshot} from '../../src/intelligence/replay';
+import {estimateHistoricalPredictiveRisk} from '../../src/intelligence/prediction';
+const c:CaseInput={caseId:'C',openedAtMs:0,status:'Completed',routeAuthorization:'Standard',priority:'High',complexity:'Low',channel:'Web',site:'S'};
+const ev=(eventId:string,lifecycle:'Start'|'Complete',tsMs:number,activity:string):Event=>({eventId,caseId:'C',activity,lifecycle,tsMs,actorId:null,department:'D',system:'S',stepInstance:activity,sourceRow:1});
+const events=[ev('a-s','Start',1000,'A'),ev('a-e','Complete',2000,'A'),ev('b-s','Start',4000,'B'),ev('b-e','Complete',5000,'B')];
+const sop:SOPStep[]=[{route:'Standard',sequence:1,activity:'A',control:'Mandatory'},{route:'Standard',sequence:2,activity:'B',control:'Required'}];
+it('known intermediate completion remains historical waiting',()=>expect(buildCanonicalReplaySnapshot('ds',events,[c],3000,{riskOptions:{sopSteps:sop}}).cases[0].state).toBe('waiting'));
+it('shuffled events preserve complete canonical snapshot',()=>expect(buildCanonicalReplaySnapshot('ds',[...events].reverse(),[c],4500,{riskOptions:{sopSteps:sop}})).toEqual(buildCanonicalReplaySnapshot('ds',events,[c],4500,{riskOptions:{sopSteps:sop}})));
+it('future events cannot alter terminal state at an earlier cursor',()=>{const prefix=events.slice(0,2);const single=sop.slice(0,1);const before=buildCanonicalReplaySnapshot('ds',prefix,[c],3000,{riskOptions:{sopSteps:single}});const after=buildCanonicalReplaySnapshot('ds',[...prefix,ev('future','Start',9000,'A')],[c],3000,{riskOptions:{sopSteps:single}});expect(after.cases).toEqual(before.cases);});
+it('completed case elapsed stops at its terminal completion',()=>{const x=buildCanonicalReplaySnapshot('ds',events,[c],6000,{riskOptions:{sopSteps:sop}}).cases[0];const y=buildCanonicalReplaySnapshot('ds',events,[c],9000,{riskOptions:{sopSteps:sop}}).cases[0];expect(x.state).toBe('completed');expect(y.elapsedMin).toBe(x.elapsedMin);expect(y.elapsedMin).toBe(5000/60000);});
+it('a mandatory control Start without Complete is pending, not satisfied',()=>{const r=estimateHistoricalPredictiveRisk('C',1500,[ev('start','Start',1000,'A')],[{...c,status:'In progress'}],{mandatoryActivities:['A'],sopSteps:sop});expect(r.controlRisk.status).toBe('pending_control');});

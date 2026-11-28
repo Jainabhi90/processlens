@@ -408,9 +408,11 @@ export function estimateHistoricalPredictiveRisk(
 
   const evidenceIds = [...targetState.evidenceIds];
 
-  // Check mandatory controls executed up to asOfMs
-  const executedActivities = new Set(targetCaseEvents.map((e) => e.activity));
-  const missingMandatory = mandatoryActivities.filter((act) => !executedActivities.has(act));
+  // Check mandatory controls completed up to asOfMs (C09: A Start without Complete is pending, not satisfied)
+  const completedActivities = new Set(
+    targetCaseEvents.filter((e) => e.lifecycle === 'Complete').map((e) => e.activity)
+  );
+  const missingMandatory = mandatoryActivities.filter((act) => !completedActivities.has(act));
 
   let controlRiskStatus: ControlComplianceRisk = 'none';
   let controlRiskDetails = 'All evaluated mandatory controls satisfied or pending normal execution.';

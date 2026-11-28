@@ -1,17 +1,25 @@
 import type { NextRequest } from 'next/server';
 import type { CaseInput, CaseResult, Event, SOPStep } from '@/contracts';
-import { ok, failure } from '@/server/http';
+import { rootCauseQuerySchema } from '@/contracts';
+import { ok, failure, parseQuery } from '@/server/http';
 import { computeProcessAnalytics } from '@/intelligence/analytics';
 import { defaultDatasetService } from '@/server/datasets';
 
 export function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   // Await the route param Promise in Next.js 15/16 App Router
   return context.params.then(async ({ id }) => {
     if (!id || id.trim().length === 0) {
       return failure(400, 'BAD_REQUEST', 'Dataset ID is required.');
+    }
+
+    try {
+      parseQuery(request.nextUrl.searchParams, rootCauseQuerySchema);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Invalid query parameters.';
+      return failure(400, 'BAD_REQUEST', message);
     }
 
     try {

@@ -1,5 +1,21 @@
 # Engineering ledger
 
+## Master Engineering Takeover Launch, 29 November 2026 IST
+
+Master Engineering Takeover initiated by Abhi (sole remaining production owner). Sarief involvement cancelled; invitations inactive. Arya/Goral deliveries preserved.
+- Main checkpoint verified: `33fe7b2292237172cedd0d8e414698786c55b909` (PR #29 merged).
+- Reconciled PR #27 (`e5705212859ae55d61fde9dcf5fe922b29c38c12`, canonical runtime schemas) and Goral's PR #30 (`7f14a6ab52b3c346fe43e6a9147730a38ab90dd7`, live workspace integration).
+- Combined Candidate SHA: `7a54aae47fd551a794ccb7ee0cfbed070e593f9e`.
+- Verification of combined candidate: clean `pnpm typecheck`, `pnpm lint`, 54 test files / 419 vitest tests pass, Next.js webpack production build passes in 3.7s with all 14 static and dynamic routes.
+- PR #28 red regression assertions preserved (`tests/intelligence/optimization/canonical-eligibility.test.ts`).
+- Prepared 5 isolated exclusive worktrees from `7a54aae47fd551a794ccb7ee0cfbed070e593f9e`:
+  1. AG-01: `/Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag01-workspace` (`feat/final-ag01-workspace`)
+  2. AG-02: `/Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag02-intelligence` (`feat/final-ag02-intelligence`)
+  3. AG-03: `/Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag03-simulation` (`feat/final-ag03-simulation`)
+  4. AG-04: `/Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag04-risk-replay` (`feat/final-ag04-risk-replay`)
+  5. AG-05: `/Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag05-acceptance` (`test/final-ag05-acceptance`)
+- Readiness: Master-owned P0 changes verified. Disjoint production file boundaries established for AG-02 (simulation/optimization) and AG-03 (historical risk/replay).
+
 ## Shared schema correction, 28 November 2026 IST
 
 Isolated fix/canonical-runtime-schemas starts from main 9167f6968a84fe5020a4c805f43ddd8a1e767895. C11 implementation adds a canonical Finding runtime schema/type, strict typed risk/replay response schemas, safe integer timestamps and nonnegative duration/count checks. The shared parseQuery helper rejects duplicate parameters; timestamp query schemas no longer coerce blank/null to zero. New tests: 33 pass. Full local typecheck/lint, 359 tests and production build pass; no intelligence/workspace production files changed, and #25 optimizer overlap hardening is untouched. C11 remains pending independent review/integration, while C10 requires Arya route adoption and actual HTTP regression. A separate draft test PR preserves the two failing C17 optimizer regressions without skip/expected-failure or assertion weakening. No unsafe merge or release.

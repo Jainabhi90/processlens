@@ -1,0 +1,11 @@
+import {expect,it} from 'vitest';
+import type { CaseResult } from '../../src/contracts';
+import {simulateInterventions,evaluateSimulationEligibility} from '../../src/intelligence/simulation';
+const c:CaseResult={caseId:'C',path:['A','B'],completedPath:['A','B'],status:'Completed',route:'Standard',elapsedMin:4,elapsedKind:'final',longestWait:null,flags:['STANDARD_PATH'],evidenceIds:['a-s','a-e','b-s','b-e'],dataQuality:'complete',activities:[{key:'1',name:'A',startMs:60000,endMs:120000,waitMin:1,processMin:1,startEventId:'a-s',endEventId:'a-e',flags:[]},{key:'2',name:'B',startMs:180000,endMs:240000,waitMin:1,processMin:1,startEventId:'b-s',endEventId:'b-e',flags:[]}]};
+const request={interventions:[{kind:'reduceWait' as const,activity:'B',fraction:0.5}],filter:{}};
+it('C12 projected minus baseline -0.5',()=>{const r=simulateInterventions([c],request);expect(r.delta.medianElapsedMin).toBe(-0.5);expect(r.delta.queueMin).toBe(-0.5)});
+it('C14 unknown elapsed rejected',()=>expect(evaluateSimulationEligibility({...c,elapsedMin:null},'B').eligible).toBe(false));
+it('C15 negative process rejected',()=>{const bad=structuredClone(c);bad.activities[0].processMin=-1;expect(evaluateSimulationEligibility(bad,'B').eligible).toBe(false)});
+it('C16 unsupported intervention throws',()=>expect(()=>simulateInterventions([c],{interventions:[{kind:'reduceRework',fraction:1}],filter:{}})).toThrow());
+it('zero percent metrics identity and source immutability',()=>{const before=structuredClone(c);const r=simulateInterventions([c],{...request,interventions:[{...request.interventions[0],fraction:0}]});expect(r.baseline).toEqual(r.projected);expect(c).toEqual(before)});
+it('physical overlap rejected',()=>{const bad=structuredClone(c);bad.activities[1].startMs=90000;expect(evaluateSimulationEligibility(bad,'B').eligible).toBe(false)});

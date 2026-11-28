@@ -56,6 +56,53 @@ export const riskQuerySchema = z
 export const replayQuerySchema = z
   .object({ cursor: queryTimestampSchema.optional() })
   .strict();
+export const rootCauseQuerySchema = z
+  .object({
+    minSampleSize: z
+      .union([
+        z.number().int().positive(),
+        z.string().regex(/^[1-9]\d*$/, 'minSampleSize must be a positive integer').transform(Number),
+      ])
+      .optional(),
+    delayThresholdPercentile: z
+      .union([
+        z.number().min(0).max(100),
+        z
+          .string()
+          .regex(/^(?:100(?:\.0+)?|\d{1,2}(?:\.\d+)?)$/, 'delayThresholdPercentile must be between 0 and 100')
+          .transform(Number),
+      ])
+      .refine((v) => v >= 0 && v <= 100, 'delayThresholdPercentile must be between 0 and 100')
+      .optional(),
+    explicitDelayThresholdMin: z
+      .union([
+        z.number().nonnegative(),
+        z
+          .string()
+          .regex(/^\d+(?:\.\d+)?$/, 'explicitDelayThresholdMin must be non-negative')
+          .transform(Number),
+      ])
+      .refine((v) => v >= 0, 'explicitDelayThresholdMin must be non-negative')
+      .optional(),
+    significanceLevel: z
+      .union([
+        z.number().gt(0).lt(1),
+        z
+          .string()
+          .regex(/^0?\.\d+$/, 'significanceLevel must be between 0 and 1')
+          .transform(Number),
+      ])
+      .refine((v) => v > 0 && v < 1, 'significanceLevel must be between 0 and 1')
+      .optional(),
+    status: z.string().optional(),
+    priority: z.string().optional(),
+    complexity: z.string().optional(),
+    site: z.string().optional(),
+    channel: z.string().optional(),
+    variant: z.string().optional(),
+    q: z.string().optional(),
+  })
+  .strict();
 export const exportQuerySchema = cohortFilterSchema.extend({
   format: z.enum(["csv", "json"]).default("json"),
 });

@@ -281,14 +281,22 @@ export function computeReplaySnapshotAtCursor(
     else if (state === 'waiting') queuedCount++;
     else unknownCount++;
 
-    const observedWaitMs = Math.max(0, observedElapsedMs - totalActiveMs);
+    // C08: If the case has reached terminal completion, its observed elapsed duration
+    // stops at the terminal completion event timestamp, rather than growing with cursorMs.
+    let finalObservedElapsedMs = observedElapsedMs;
+    if (state === 'completed') {
+      const terminalTs = lastEvent.tsMs;
+      finalObservedElapsedMs = Math.max(0, terminalTs - effectiveStartMs);
+    }
+
+    const observedWaitMs = Math.max(0, finalObservedElapsedMs - totalActiveMs);
 
     const caseStateObj: CaseReplayState = {
       caseId: c.caseId,
       state,
       openedAtMs: hasOpening ? openedAtMs : null,
       currentActivity,
-      observedElapsedMs,
+      observedElapsedMs: finalObservedElapsedMs,
       observedWaitMs,
       observedActiveDurationMs: totalActiveMs,
       completedActivities,
@@ -503,7 +511,7 @@ export function buildCanonicalReplaySnapshot(
   const cases: ReplayCase[] = Object.values(snapshot.cases).map((c) => {
     const elapsedMin =
       typeof c.observedElapsedMs === 'number'
-        ? Math.round((c.observedElapsedMs / 60000) * 100) / 100
+        ? c.observedElapsedMs / 60000
         : null;
 
     return {

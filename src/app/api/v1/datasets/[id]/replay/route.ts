@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import type { Event, CaseInput } from '@/contracts';
 import { replayQuerySchema } from '@/contracts/handoff';
-import { ok, failure, internalFailure } from '@/server/http';
+import { ok, failure, internalFailure, parseQuery } from '@/server/http';
 import { defaultDatasetService } from '@/server/datasets';
 import {
   buildCanonicalReplaySnapshot,
@@ -19,15 +19,21 @@ export async function GET(
     }
 
     const { searchParams } = new URL(request.url);
-    const cursorParam = searchParams.get('cursor') ?? searchParams.get('cursorMs') ?? searchParams.get('asOfMs');
-
     let cursor: number | null = null;
-    if (cursorParam !== null) {
-      const parsed = replayQuerySchema.safeParse({ cursor: cursorParam });
-      if (!parsed.success || parsed.data.cursor === undefined || parsed.data.cursor < 0) {
-        return failure(400, 'BAD_REQUEST', 'Query parameter cursor must be a non-negative safe integer.');
+    if (searchParams.toString().length > 0) {
+      let parsed: { cursor?: number };
+      try {
+        parsed = parseQuery(searchParams, replayQuerySchema);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Invalid query parameters.';
+        return failure(400, 'BAD_REQUEST', message);
       }
-      cursor = parsed.data.cursor;
+      if (parsed.cursor !== undefined) {
+        if (!Number.isFinite(parsed.cursor) || !Number.isInteger(parsed.cursor) || parsed.cursor < 0) {
+          return failure(400, 'BAD_REQUEST', 'Query parameter cursor must be a non-negative safe integer.');
+        }
+        cursor = parsed.cursor;
+      }
     }
 
     const data = await defaultDatasetService.getDatasetSnapshot(id);

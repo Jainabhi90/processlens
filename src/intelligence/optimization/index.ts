@@ -1,5 +1,6 @@
-import type { CaseResult, CaseInput, SOPStep } from '../../contracts';
+import type { CaseResult, CaseInput, ConformanceResult, SOPStep } from '../../contracts';
 import { selectCaseCohort } from '../../contracts';
+import { complianceGuard } from '../../core/compliance';
 import { calculateDurationStats, type DurationStats } from '../analytics';
 
 export type RouteClassification =
@@ -142,10 +143,12 @@ export function evaluateRouteMetrics(
   routeName: string,
   cases: CaseResult[],
   caseInputs: CaseInput[],
-  sopSteps: SOPStep[]
+  sopSteps: SOPStep[],
+  conformanceResults: ConformanceResult[] = []
 ): RouteMetrics {
   const classification = classifyRoute(routeName, sopSteps, caseInputs, cases);
   const caseInputMap = new Map(caseInputs.map((ci) => [ci.caseId, ci]));
+  const conformanceMap = new Map(conformanceResults.map((cr) => [cr.caseId, cr]));
   const caseIds: string[] = [];
   const evidenceIdsSet = new Set<string>();
   const elapsedValues: (number | null)[] = [];
@@ -159,6 +162,7 @@ export function evaluateRouteMetrics(
   let hasUnauthorizedAlternative = false;
   let hasUnknownRoute = false;
   let hasUnsafeTiming = false;
+  let hasConformanceViolation = false;
   let incompleteCount = 0;
 
   // Identify mandatory controls in SOP for this route
@@ -174,6 +178,14 @@ export function evaluateRouteMetrics(
   for (const c of cases) {
     caseIds.push(c.caseId);
     (c.evidenceIds || []).forEach((id) => evidenceIdsSet.add(id));
+
+    // C17: Canonical ConformanceResult check
+    const conf = conformanceMap.get(c.caseId);
+    if (conf) {
+      if (!complianceGuard.isSafeConforming(conf)) {
+        hasConformanceViolation = true;
+      }
+    }
 
     // Data quality check (partial, unreliable, or invalid)
     if (
@@ -378,6 +390,10 @@ export function evaluateRouteMetrics(
     exclusionReasons.push('Contains cases with overlapping or unsafe timing evidence.');
   }
 
+  if (hasConformanceViolation) {
+    exclusionReasons.push('Contains cases with canonical compliance violations or non-conforming verdicts.');
+  }
+
   if (elapsedStats.count === 0 || waitStats.count === 0) {
     exclusionReasons.push('Insufficient valid timing data.');
   }
@@ -392,6 +408,7 @@ export function evaluateRouteMetrics(
     !hasPartialOrInvalid &&
     !hasUnknownRoute &&
     !hasUnsafeTiming &&
+    !hasConformanceViolation &&
     incompleteCount === 0 &&
     cases.length >= MINIMUM_COHORT_SIZE;
 

@@ -208,8 +208,12 @@ export default function SimulatorPage() {
               <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>
                 {result.projected.totalQueueMin !== null ? `${result.projected.totalQueueMin} min` : 'N/A'}
               </div>
-              <span style={{ fontSize: '0.8rem', color: result.delta.queueMin && result.delta.queueMin > 0 ? '#16a34a' : '#64748b' }}>
-                {result.delta.queueMin !== null ? `Saved ${result.delta.queueMin} min` : 'No reduction'}
+              <span style={{ fontSize: '0.8rem', color: result.delta.queueMin && result.delta.queueMin < 0 ? '#16a34a' : '#64748b' }}>
+                {result.delta.queueMin !== null
+                  ? result.delta.queueMin < 0
+                    ? `Saved ${Math.abs(result.delta.queueMin)} min`
+                    : `+${result.delta.queueMin} min`
+                  : 'No reduction'}
               </span>
             </div>
 
