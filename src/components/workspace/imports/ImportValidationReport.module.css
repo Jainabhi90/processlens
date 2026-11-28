@@ -1,0 +1,158 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.375rem 1.25rem;
+  background-color: var(--pl-surface, #ffffff);
+  border: 1px solid var(--pl-neutral-200, #e2e8f0);
+  border-radius: 0.75rem;
+  color: var(--pl-neutral-900, #0f172a);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  min-width: 0;
+}
+
+.section,
+.section *,
+.section *::before,
+.section *::after {
+  box-sizing: border-box;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding-bottom: 0.875rem;
+  border-bottom: 1px solid var(--pl-neutral-200, #e2e8f0);
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--pl-navy-950, #091526);
+  line-height: 1.3;
+}
+
+.metaText {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--pl-neutral-600, #475569);
+  overflow-wrap: anywhere;
+}
+
+.countsGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
+.issuesBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.issuesHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.issuesTitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--pl-navy-950, #091526);
+}
+
+.mutedNote {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--pl-neutral-600, #475569);
+  line-height: 1.5;
+}
+
+.issueList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.issueItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.625rem;
+  background-color: var(--pl-neutral-50, #f8fafc);
+  border: 1px solid var(--pl-neutral-200, #e2e8f0);
+  min-width: 0;
+}
+
+.issueTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+}
+
+.issueLocation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--pl-neutral-600, #475569);
+  font-variant-numeric: tabular-nums;
+}
+
+.issueLocationStrong {
+  font-weight: 600;
+  color: var(--pl-navy-900, #0f223d);
+}
+
+.issueCode {
+  padding: 0.125rem 0.4375rem;
+  border-radius: 0.375rem;
+  background-color: var(--pl-neutral-100, #f1f5f9);
+  border: 1px solid var(--pl-neutral-300, #cbd5e1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  color: var(--pl-navy-900, #0f223d);
+}
+
+.issueReason {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--pl-neutral-900, #0f172a);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 520px) {
+  .countsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .countsGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
