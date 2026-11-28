@@ -15,6 +15,7 @@ describe('AR-07: Replay Screen UI Integration', () => {
       selectDataset: vi.fn(),
       selectCase: vi.fn(),
       clearCaseSelection: vi.fn(),
+      refreshDatasets: vi.fn().mockResolvedValue(undefined),
     });
 
     const html = renderToStaticMarkup(createElement(ReplayPage));
@@ -31,6 +32,7 @@ describe('AR-07: Replay Screen UI Integration', () => {
       selectDataset: vi.fn(),
       selectCase: vi.fn(),
       clearCaseSelection: vi.fn(),
+      refreshDatasets: vi.fn().mockResolvedValue(undefined),
     });
 
     const html = renderToStaticMarkup(createElement(ReplayPage));
@@ -47,6 +49,7 @@ describe('AR-07: Replay Screen UI Integration', () => {
       selectDataset: vi.fn(),
       selectCase: vi.fn(),
       clearCaseSelection: vi.fn(),
+      refreshDatasets: vi.fn().mockResolvedValue(undefined),
     });
 
     const html = renderToStaticMarkup(createElement(ReplayPage));

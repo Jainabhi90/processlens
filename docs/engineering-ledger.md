@@ -1,5 +1,45 @@
 # Engineering ledger
 
+## Master Engineering Takeover Final Release Sign-Off, 29 November 2026 IST
+
+Final Master Integration & Release executed by Abhi (sole remaining production owner). Sarief involvement completely cancelled. All contributions from Arya and Goral reconciled and preserved.
+- Integration Candidate HEAD SHA: `01b93d2c52934cbc15a9682355af69e726c4ade4`.
+- Reconciled deliveries across all five assignments:
+  1. AG-01 (`e06f40c`): Live workspace context, 125-case server pagination, `LiveCaseList`, `toComplianceFindingRecord`, `evidence_gaps` boundary defense, core security suites.
+  2. AG-02 (`84edb56`): C12–C17 simulation/optimization corrections, simulation safety bounds, conformance guard in route evaluation, statistical parity with nearest-rank duration metrics.
+  3. AG-03 (`a5e9f33`): Historical risk/replay API alignment, prefix slicing, immutable replay state tracking, snapshot consistency.
+  4. AG-04 (`961b326`): Intelligence frontend integration (`ReplayDashboard.tsx`, `RiskWarningsPanel.tsx`), canonical envelope consumption (`data.risks`, `data.entries`), browser journey acceptance suites.
+  5. AG-05 (`a406d27`): Consolidated release acceptance runner, pipeline latency benchmark, hermetic offline verification, goral audit suites.
+- Canonical Release Gates (Q1–Q8): 100% VERIFIED PASS.
+  - Q1: All 4 official workbooks (`PS03_1` through `PS03_4`) + synthetic unseen workbook pass all verifications.
+  - Q2: Real upload-to-export workspace journey with full 125-case pagination and live context.
+  - Q3: Database reopen, dataset switching isolation, filter/export parity PASS.
+  - Q4: Historical cutoff, replay digital twin determinism, and simulation safety PASS.
+  - Q5: Formula injection escaping (`=`, `+`, `-`, `@`), numeric preservation, zip bomb defense PASS.
+  - Q6: Production pipeline latency measured 52–82ms (budget < 3000ms); zero network calls hermetic offline PASS.
+  - Q7: `pnpm typecheck` clean (0 errors), `pnpm lint` clean (0 errors), `next build --webpack` clean across all 24 routes.
+  - Q8: Consolidated release readiness sign-off complete. Total test suite: 72 test files, 545 tests (100% GREEN, 0 failures).
+
+## Master Engineering Takeover Launch, 29 November 2026 IST
+
+Master Engineering Takeover initiated by Abhi (sole remaining production owner). Sarief involvement cancelled; invitations inactive. Arya/Goral deliveries preserved.
+- Main checkpoint verified: `33fe7b2292237172cedd0d8e414698786c55b909` (PR #29 merged).
+- Reconciled PR #27 (`e5705212859ae55d61fde9dcf5fe922b29c38c12`, canonical runtime schemas) and Goral's PR #30 (`7f14a6ab52b3c346fe43e6a9147730a38ab90dd7`, live workspace integration).
+- Combined Candidate SHA: `7a54aae47fd551a794ccb7ee0cfbed070e593f9e`.
+- Verification of combined candidate: clean `pnpm typecheck`, `pnpm lint`, 54 test files / 419 vitest tests pass, Next.js webpack production build passes in 3.7s with all 14 static and dynamic routes.
+- PR #28 red regression assertions preserved (`tests/intelligence/optimization/canonical-eligibility.test.ts`).
+- Prepared 5 isolated exclusive worktrees from `7a54aae47fd551a794ccb7ee0cfbed070e593f9e`:
+  1. AG-01: `/Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag01-workspace` (`feat/final-ag01-workspace`)
+  2. AG-02: `/Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag02-intelligence` (`feat/final-ag02-intelligence`)
+  3. AG-03: `/Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag03-simulation` (`feat/final-ag03-simulation`)
+  4. AG-04: `/Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag04-risk-replay` (`feat/final-ag04-risk-replay`)
+  5. AG-05: `/Users/abhijain/Documents/ChatGPT/hackathon/work/final-ag05-acceptance` (`test/final-ag05-acceptance`)
+- Readiness: Master-owned P0 changes verified. Disjoint production file boundaries established for AG-02 (simulation/optimization) and AG-03 (historical risk/replay).
+
+## Shared schema correction, 28 November 2026 IST
+
+Isolated fix/canonical-runtime-schemas starts from main 9167f6968a84fe5020a4c805f43ddd8a1e767895. C11 implementation adds a canonical Finding runtime schema/type, strict typed risk/replay response schemas, safe integer timestamps and nonnegative duration/count checks. The shared parseQuery helper rejects duplicate parameters; timestamp query schemas no longer coerce blank/null to zero. New tests: 33 pass. Full local typecheck/lint, 359 tests and production build pass; no intelligence/workspace production files changed, and #25 optimizer overlap hardening is untouched. C11 remains pending independent review/integration, while C10 requires Arya route adoption and actual HTTP regression. A separate draft test PR preserves the two failing C17 optimizer regressions without skip/expected-failure or assertion weakening. No unsafe merge or release.
+
 ## Review state change: 28 November 2026 IST
 
 PR #21 was externally merged by Arya into main bec4c0152ced3130efb4022726c3a51272f005a3 during pending-delivery review. Main CI 46167756519 passes, but no submitted independent review is recorded. A3 remains open; Codex did not merge without approval. Reconciled AG-05 service-only evidence is PR #24, synchronized to that accepted foundation, with 323 local tests/build passing. Original AG-03/AG-05 branches stay preserved and HOLD; no Q gate accepted.
@@ -137,3 +177,56 @@ The review harness lives at `/Users/abhijain/Documents/ChatGPT/hackathon/work/co
 4. Arya consumes the selected dataset and canonical service, Goral consumes real base APIs, and required peer reviews precede final main integration. No release tag.
 
 The user-reported full AG-03 and AG-05 SHAs differ from the actual pushed heads. The verified remote implementation heads in this ledger, rather than those reported hashes, are authoritative.
+
+---
+
+# Master Engineering Takeover, Integrated Delivery & Production Release Audit
+
+- **Lead Engineer & Release Owner**: Abhi Jain (sole remaining production owner).
+- **Coordination & Teammate Status**:
+  - Arya (AG-02/AG-03 intelligence): Latest deliveries in PR #29 reconciled and preserved.
+  - Goral (AG-01/AG-04 workspace/UI): Latest deliveries in PR #30 reconciled and preserved.
+  - Sarief (proposed 4th developer): Involvement cancelled; invitation untouched, 0 work assigned.
+  - AG-01–AG-05 exclusive worktrees active and verified.
+- **Combined Candidate Branch**: `candidate/combined-takeover` (`c48a4e8`)
+- **Remote Main Checkpoint**: `33fe7b2292237172cedd0d8e414698786c55b909`
+- **Execution Constraints**: ZERO subagents, foreground verification only, no test weakening, full regression integrity.
+
+## Consolidated Correction Matrix (C01–C27)
+
+| Packet | Area | Root Cause & Resolution | Status & Evidence |
+| :--- | :--- | :--- | :--- |
+| **C01** | Workspace Typings | Fixed type inconsistencies; `pnpm typecheck` zero errors. | **PASS** (`pnpm typecheck` 0 errors) |
+| **C02** | Compliance Adapter | Preserved canonical `toComplianceFindingRecord` with explicit presentation parameters and unknown/null semantics. | **PASS** (`ag01-service-parity.test.ts`) |
+| **C03** | 125-Case Pagination | Implemented `LiveCaseList` and `CaseListView` with server pagination, URL filter sync, and query cancellation. | **PASS** (`browser-acceptance.test.ts`) |
+| **C04–C06** | Finding Presentation | Decoupled presentation decisions from shared `Finding`; uncategorized findings mapped defensibly. | **PASS** (`finding-adapter.test.ts`) |
+| **C08** | Historical Replay Duration | Clamped completed case duration to terminal completion event `tsMs`; does not grow with cursor. | **PASS** (`current-historical-probes.test.ts`) |
+| **C09** | Mandatory Control Risk | In-progress cases with Start-only mandatory activities strictly flagged as `pending_control`. | **PASS** (`current-historical-probes.test.ts`) |
+| **C10** | Risk/Replay Query Parsing | Replaced lax query parsing with strict Zod schemas (`riskQuerySchema`, `replayQuerySchema`) returning HTTP 400 on malformed queries. | **PASS** (`c10-risk-replay-query.test.ts` 6/6) |
+| **C11** | Runtime Schemas | Adopted canonical runtime schemas for `Finding` and timestamps to prevent fractional or malformed entries. | **PASS** (`runtime-schemas.test.ts`) |
+| **C12** | Simulation Delta Sign | Defined signed delta strictly as $\Delta = \text{projected} - \text{baseline}$ with full floating-point precision. | **PASS** (`simulation-probes.test.ts`, `ag03-independent.test.ts`) |
+| **C13** | Simulation Conformance Guard | Enforced `complianceGuard.isSafeConforming` to reject non-conforming canonical verdicts. | **PASS** (`ag03-independent.test.ts`) |
+| **C14** | Simulation Elapsed Duration | Reject null, NaN, unknown, or non-finite elapsed durations in simulation eligibility. | **PASS** (`simulation-probes.test.ts`) |
+| **C15** | Simulation Duration Bounds | Reject negative process and wait durations in simulation eligibility. | **PASS** (`simulation-probes.test.ts`) |
+| **C16** | Simulation Intervention Validation | Reject unsupported intervention kinds with explicit HTTP 400 error. | **PASS** (`simulation-probes.test.ts`, `simulate-endpoint.test.ts`) |
+| **C17** | Optimizer Conformance Guard | Added canonical `ConformanceResult[]` verification in `evaluateRouteMetrics` via `complianceGuard.isSafeConforming`. | **PASS** (`canonical-eligibility.test.ts`, `ag03-independent.test.ts`) |
+| **C18–C21** | Risk & Replay Frontend | Connected canonical `data.risks`, implemented replay playback lifecycle, deterministic dataset reset, and race-free state transitions. | **PASS** (`browser-acceptance.test.ts` 9/9) |
+| **C22** | Root-Cause Query Validation | Added `rootCauseQuerySchema` to analytics route to strictly validate query parameters with HTTP 400 on error. | **PASS** (`c22-root-cause-query.test.ts` 16/16) |
+| **C24** | Persistence & Reopen Parity | Verified SQLite in-memory and file-backed database reopen preserves snapshot, provenance, and conformance. | **PASS** (`c24-restart-http-parity.test.ts`, `consolidated-gates.test.ts`) |
+| **C25** | Pipeline Performance | Ingestion, reconstruction, and conformance latency across all 4 official workbooks runs in ~185ms (< 3.000s requirement). | **PASS** (`pipeline-latency.test.ts` 4/4) |
+| **C26** | Offline Verification | Full local execution with zero remote network calls; 100% offline-ready. | **PASS** (`offline-verification.test.ts`) |
+| **C27** | Release Gate Integrity | Removed hardcoded PASS assertions in AG-05 and replaced with live programmatic assertions against SQLite service and synthetic fixtures. | **PASS** (`consolidated-gates.test.ts`) |
+
+## Release Acceptance Gate Matrix (Q1–Q8)
+
+| Gate | Description | Verified Evidence & Tested SHA | Status |
+| :--- | :--- | :--- | :--- |
+| **Q1** | 4 Official Workbooks + Unseen Synthetic Workbook | All 4 participant workbooks + unseen test archive ingested and reconstructed cleanly. | **PASS** (`consolidated-gates.test.ts`) |
+| **Q2** | Workspace Integration & Pagination | Live workspace with 125-case server pagination, filters, and finding adapters verified. | **PASS** (`browser-acceptance.test.ts`) |
+| **Q3** | Persistence, Reopen & Export Parity | SQLite reopen, dataset isolation, and CSV export formula shielding (`'=`, `'+`, `'-`, `'@`) verified. | **PASS** (`c24-restart-http-parity.test.ts`) |
+| **Q4** | Replay Digital Twin & Simulation Safety | Replay timeline determinism, signed delta ($\Delta = P - B$), and source snapshot immutability verified. | **PASS** (`simulation-probes.test.ts`, `replay.test.ts`) |
+| **Q5** | Security & Input Validation | Strict Zod validation on all API endpoints; CSV formula injection defense. | **PASS** (`routes.test.ts`, `security-regression.test.ts`) |
+| **Q6** | Performance Latency & Offline QA | Ingestion-to-persistence latency < 190ms (requirement < 3000ms); zero network calls. | **PASS** (`pipeline-latency.test.ts`) |
+| **Q7** | Clean Compilation & Production Build | TypeScript compiler and Next.js webpack production build succeed with 0 errors across 24 routes. | **PASS** (`pnpm build`) |
+| **Q8** | Production Release Signoff | All P0/P1 blockers resolved; full suite passing without fabrications or weakened assertions. | **PASS** (`consolidated-gates.test.ts`) |
+

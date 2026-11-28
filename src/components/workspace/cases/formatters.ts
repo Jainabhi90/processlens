@@ -1,5 +1,7 @@
-import type { CaseResult } from '@/contracts';
+import type { CaseResult, SOPStep } from '@/contracts';
+import type { CaseDetail, CasePage } from '@/contracts/handoff';
 import type { StatusTone } from '../StatusLabel';
+import type { CaseListQuery } from './types';
 
 export const CASE_UNKNOWN_LABEL = 'Unknown';
 export const CASE_MISSING_EVIDENCE_LABEL = 'Missing evidence';
@@ -129,4 +131,179 @@ export function formatCaseStatus(
  */
 export function getDefaultCaseHref(caseId: string): string {
   return `/cases/${encodeURIComponent(caseId)}`;
+}
+
+/**
+ * Builds a dataset-scoped detail route path for a case ID.
+ */
+export function getDatasetScopedCaseHref(
+  caseId: string,
+  datasetId?: string | null,
+): string {
+  const base = getDefaultCaseHref(caseId);
+  if (!datasetId) {
+    return base;
+  }
+  return `${base}?datasetId=${encodeURIComponent(datasetId)}`;
+}
+
+export const DEFAULT_CASE_PAGE_SIZE = 25;
+export const MAX_CASE_PAGE_SIZE = 100;
+
+export function clampCasePageSize(value: number | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_CASE_PAGE_SIZE;
+  }
+  return Math.min(MAX_CASE_PAGE_SIZE, Math.max(1, Math.trunc(value)));
+}
+
+export function buildCaseListSearchParams(
+  query: CaseListQuery,
+): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const key of [
+    'q',
+    'status',
+    'priority',
+    'complexity',
+    'site',
+    'channel',
+    'variant',
+  ] as const) {
+    const val = query[key]?.trim();
+    if (val) {
+      params.set(key, val);
+    }
+  }
+  params.set('page', String(Math.max(1, Math.trunc(query.page || 1))));
+  params.set('pageSize', String(clampCasePageSize(query.pageSize)));
+  return params;
+}
+
+export function parseCaseListSearchParams(
+  searchParams: Pick<URLSearchParams, 'get'>,
+): CaseListQuery {
+  const rawPage = Number(searchParams.get('page') ?? '1');
+  const rawPageSize = Number(
+    searchParams.get('pageSize') ?? String(DEFAULT_CASE_PAGE_SIZE),
+  );
+  return {
+    q: searchParams.get('q') ?? undefined,
+    status: searchParams.get('status') ?? undefined,
+    priority: searchParams.get('priority') ?? undefined,
+    complexity: searchParams.get('complexity') ?? undefined,
+    site: searchParams.get('site') ?? undefined,
+    channel: searchParams.get('channel') ?? undefined,
+    variant: searchParams.get('variant') ?? undefined,
+    page:
+      Number.isFinite(rawPage) && rawPage >= 1 ? Math.trunc(rawPage) : 1,
+    pageSize: clampCasePageSize(rawPageSize),
+  };
+}
+
+/**
+ * Derives the ordered expected SOP path for a case route from SOP steps.
+ */
+export function deriveExpectedPathFromSop(
+  sop: readonly SOPStep[],
+  route: string,
+): string[] | null {
+  if (sop.length === 0) {
+    return null;
+  }
+  const routeSteps = sop.filter((step) => step.route === route);
+  const selected =
+    routeSteps.length > 0
+      ? routeSteps
+      : sop.filter((step) => step.route === 'Standard');
+  if (selected.length === 0) {
+    return null;
+  }
+  return [...selected]
+    .sort((a, b) => a.sequence - b.sequence)
+    .map((step) => step.activity);
+}
+
+export type CaseApiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: string; message: string };
+
+function extractCaseApiError(
+  payload: unknown,
+  httpStatus: number,
+): { code: string; message: string } {
+  if (payload && typeof payload === 'object') {
+    const err = (payload as { error?: { code?: unknown; message?: unknown } })
+      .error;
+    if (err) {
+      const code =
+        typeof err.code === 'string' && err.code.length > 0
+          ? err.code
+          : `HTTP_${httpStatus}`;
+      const message =
+        typeof err.message === 'string' && err.message.trim().length > 0
+          ? err.message
+          : `Request failed (HTTP ${httpStatus}).`;
+      return { code, message };
+    }
+  }
+  return {
+    code: `HTTP_${httpStatus}`,
+    message: `Request failed (HTTP ${httpStatus}).`,
+  };
+}
+
+export async function fetchCaseListPage(
+  datasetId: string,
+  query: CaseListQuery,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<CaseApiResult<CasePage>> {
+  const params = buildCaseListSearchParams(query);
+  const response = await fetchImpl(
+    `/api/v1/datasets/${encodeURIComponent(datasetId)}/cases?${params.toString()}`,
+    { method: 'GET', cache: 'no-store', signal },
+  );
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    return { ok: false, ...extractCaseApiError(body, response.status) };
+  }
+  const data =
+    body && typeof body === 'object' ? (body as { data?: CasePage }).data : null;
+  if (!data || !Array.isArray(data.rows)) {
+    return {
+      ok: false,
+      code: 'INVALID_RESPONSE',
+      message: 'Unexpected response format from case list API.',
+    };
+  }
+  return { ok: true, data };
+}
+
+export async function fetchCaseDetailRecord(
+  datasetId: string,
+  caseId: string,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<CaseApiResult<CaseDetail>> {
+  const response = await fetchImpl(
+    `/api/v1/datasets/${encodeURIComponent(datasetId)}/cases/${encodeURIComponent(caseId)}`,
+    { method: 'GET', cache: 'no-store', signal },
+  );
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    return { ok: false, ...extractCaseApiError(body, response.status) };
+  }
+  const data =
+    body && typeof body === 'object'
+      ? (body as { data?: CaseDetail }).data
+      : null;
+  if (!data || !data.result) {
+    return {
+      ok: false,
+      code: 'INVALID_RESPONSE',
+      message: 'Unexpected response format from case detail API.',
+    };
+  }
+  return { ok: true, data };
 }

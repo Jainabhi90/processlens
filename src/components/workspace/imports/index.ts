@@ -11,7 +11,13 @@ export {
   formatImportRow,
   formatImportText,
   getFileExtension,
+  importResultToReportData,
+  uploadWorkbookToApi,
   validateWorkbookFileSelection,
+} from './formatters';
+export type {
+  UploadWorkbookError,
+  UploadWorkbookOutcome,
 } from './formatters';
 export type {
   ImportScenarioOption,

@@ -1,4 +1,6 @@
-import type { Activity, CaseResult } from '../../contracts';
+import type { Activity, CaseResult, CaseInput, ConformanceResult, SOPStep } from '../../contracts';
+import { complianceGuard } from '../../core/compliance';
+import { calculateDurationStats } from '../analytics';
 import type {
   SimulationRequest,
   SimulationResult as CanonicalSimulationResult,
@@ -52,14 +54,52 @@ export function validateReduceWaitIntervention(intervention: ReduceWaitIntervent
 
 export function evaluateSimulationEligibility(
   c: CaseResult,
-  targetActivity?: string
+  targetActivityOrConf?: string | ConformanceResult,
+  maybeConf?: ConformanceResult
 ): { eligible: boolean; reason: string | null } {
-  // 1. Data quality validation
+  const targetActivity = typeof targetActivityOrConf === 'string' ? targetActivityOrConf : undefined;
+  const conf = typeof targetActivityOrConf === 'object' && targetActivityOrConf !== null ? targetActivityOrConf : maybeConf;
+
+  // C13: Check canonical conformance if provided
+  if (conf && !complianceGuard.isSafeConforming(conf)) {
+    return {
+      eligible: false,
+      reason: `Canonical conformance violation or non-conforming verdict: "${conf.verdict}".`,
+    };
+  }
+
+  // 1. Data quality and status validation
   if (c.dataQuality !== 'complete') {
     return {
       eligible: false,
       reason: `Ineligible data quality: "${c.dataQuality}". Simulation requires complete data quality.`,
     };
+  }
+
+  // Reject unknown, null, NaN or non-finite elapsed duration (C14)
+  if (c.elapsedMin === null || !Number.isFinite(c.elapsedMin) || c.elapsedKind === 'unknown') {
+    return {
+      eligible: false,
+      reason: 'Case elapsed duration is null, unknown or non-finite.',
+    };
+  }
+
+  // Reject negative process or wait durations (C15)
+  if (c.activities && c.activities.length > 0) {
+    for (const act of c.activities) {
+      if (typeof act.processMin === 'number' && act.processMin < 0) {
+        return {
+          eligible: false,
+          reason: `Negative process duration for activity "${act.name}".`,
+        };
+      }
+      if (typeof act.waitMin === 'number' && act.waitMin < 0) {
+        return {
+          eligible: false,
+          reason: `Negative wait duration for activity "${act.name}".`,
+        };
+      }
+    }
   }
 
   // 2. Reject unsafe flags
@@ -149,7 +189,8 @@ function projectedElapsed(c: CaseResult, activity: string, fraction: number): nu
 
 export function simulateReduceWait(
   cases: CaseResult[],
-  intervention: ReduceWaitIntervention
+  intervention: ReduceWaitIntervention,
+  _conformance?: ConformanceResult[]
 ): SimulationResult {
   const validationError = validateReduceWaitIntervention(intervention);
   if (validationError) {
@@ -258,43 +299,15 @@ export function simulateReduceWait(
 }
 
 function computeHandoffStatistics(values: number[]): Statistics {
-  if (values.length === 0) {
-    return {
-      count: 0,
-      mean: null,
-      median: null,
-      p90: null,
-      max: null,
-      sum: null,
-      excludedCount: 0,
-    };
-  }
-  const sorted = [...values].sort((a, b) => a - b);
-  const sum = sorted.reduce((a, b) => a + b, 0);
-  const count = sorted.length;
-  const mean = Math.round((sum / count) * 100) / 100;
-  const max = sorted[sorted.length - 1];
-
-  const percentile = (p: number) => {
-    if (sorted.length === 1) return sorted[0];
-    const index = (p / 100) * (sorted.length - 1);
-    const lower = Math.floor(index);
-    const upper = Math.ceil(index);
-    const weight = index - lower;
-    return sorted[lower] * (1 - weight) + sorted[upper] * weight;
-  };
-
-  const median = Math.round(percentile(50) * 100) / 100;
-  const p90 = Math.round(percentile(90) * 100) / 100;
-
+  const s = calculateDurationStats(values);
   return {
-    count,
-    mean,
-    median,
-    p90,
-    max,
-    sum: Math.round(sum * 100) / 100,
-    excludedCount: 0,
+    count: s.count,
+    mean: s.mean,
+    median: s.median,
+    p90: s.p90,
+    max: s.max,
+    sum: s.total,
+    excludedCount: s.excludedCount,
   };
 }
 
@@ -333,6 +346,13 @@ export function simulateInterventions(
   const affectedCaseIdSet = new Set<string>();
   const rejectedCaseIdSet = new Set<string>();
 
+  // Validate interventions (C16)
+  for (const intervention of request.interventions) {
+    if (intervention.kind !== 'reduceWait') {
+      throw new Error(`Unsupported intervention kind: "${intervention.kind}". Only "reduceWait" is currently supported.`);
+    }
+  }
+
   // Apply interventions
   for (const intervention of request.interventions) {
     if (intervention.kind === 'reduceWait' && intervention.activity) {
@@ -348,7 +368,6 @@ export function simulateInterventions(
         }
 
         if (intervention.fraction === 0) {
-          affectedCaseIdSet.add(c.caseId);
           continue;
         }
 
@@ -389,19 +408,20 @@ export function simulateInterventions(
     totalQueueMin: projectedElapsedValues.length > 0 ? Math.round(projectedQueueMin * 100) / 100 : null,
   };
 
+  // C12: Delta is strictly projected minus baseline
   const deltaMedian =
     baseline.elapsed.median !== null && projected.elapsed.median !== null
-      ? Math.round((baseline.elapsed.median - projected.elapsed.median) * 100) / 100
+      ? Math.round((projected.elapsed.median - baseline.elapsed.median) * 100) / 100
       : null;
 
   const deltaMean =
     baseline.elapsed.mean !== null && projected.elapsed.mean !== null
-      ? Math.round((baseline.elapsed.mean - projected.elapsed.mean) * 100) / 100
+      ? Math.round((projected.elapsed.mean - baseline.elapsed.mean) * 100) / 100
       : null;
 
   const deltaQueue =
     baseline.totalQueueMin !== null && projected.totalQueueMin !== null
-      ? Math.round((baseline.totalQueueMin - projected.totalQueueMin) * 100) / 100
+      ? Math.round((projected.totalQueueMin - baseline.totalQueueMin) * 100) / 100
       : null;
 
   return {
@@ -425,3 +445,16 @@ export function simulateInterventions(
     },
   };
 }
+
+export const isCaseEligibleForSimulation = evaluateSimulationEligibility;
+
+export function executeSimulation(
+  cases: CaseResult[],
+  request: SimulationRequest,
+  _inputs?: CaseInput[],
+  _sop?: SOPStep[],
+  _confs?: ConformanceResult[]
+): CanonicalSimulationResult {
+  return simulateInterventions(cases, request);
+}
+

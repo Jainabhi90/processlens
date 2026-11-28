@@ -1,5 +1,5 @@
 import type { CaseResult } from '@/contracts';
-import type { ImportScenarioOption } from '../imports';
+import type { ImportScenarioOption, ImportValidationReportData } from '../imports';
 
 export type BenchmarkResultsState =
   | {
@@ -49,7 +49,12 @@ export interface BenchmarkWorkspaceViewProps {
   defaultScenario?: string;
   maxUploadBytes?: number;
   importReady?: boolean;
+  isSubmitting?: boolean;
   exportReady?: boolean;
+  onImportSubmit?: (payload: { scenario: string; file: File }) => void;
+  importReport?: ImportValidationReportData | null;
+  onExportCsv?: () => void;
+  onExportJson?: () => void;
   getCaseHref?: (caseId: string) => string;
   className?: string;
 }

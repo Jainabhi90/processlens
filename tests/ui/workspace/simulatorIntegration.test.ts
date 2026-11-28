@@ -15,6 +15,7 @@ describe('AR-05 / AR-08: Simulator UI Integration', () => {
       selectDataset: vi.fn(),
       selectCase: vi.fn(),
       clearCaseSelection: vi.fn(),
+      refreshDatasets: vi.fn().mockResolvedValue(undefined),
     });
 
     const html = renderToStaticMarkup(createElement(SimulatorPage));
@@ -31,6 +32,7 @@ describe('AR-05 / AR-08: Simulator UI Integration', () => {
       selectDataset: vi.fn(),
       selectCase: vi.fn(),
       clearCaseSelection: vi.fn(),
+      refreshDatasets: vi.fn().mockResolvedValue(undefined),
     });
 
     const html = renderToStaticMarkup(createElement(SimulatorPage));
@@ -47,6 +49,7 @@ describe('AR-05 / AR-08: Simulator UI Integration', () => {
       selectDataset: vi.fn(),
       selectCase: vi.fn(),
       clearCaseSelection: vi.fn(),
+      refreshDatasets: vi.fn().mockResolvedValue(undefined),
     });
 
     const html = renderToStaticMarkup(createElement(SimulatorPage));

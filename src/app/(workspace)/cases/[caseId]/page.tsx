@@ -1,4 +1,4 @@
-import { CaseDetailView } from '@/components/workspace/cases';
+import { LiveCaseDetail } from '@/components/workspace/cases';
 
 function decodeCaseId(rawCaseId: string): string {
   try {
@@ -14,12 +14,5 @@ export default async function CaseDetailPage({
   params: Promise<{ caseId: string }>;
 }) {
   const { caseId } = await params;
-  return (
-    <CaseDetailView
-      state={{
-        status: 'unavailable',
-        caseId: decodeCaseId(caseId),
-      }}
-    />
-  );
+  return <LiveCaseDetail caseId={decodeCaseId(caseId)} />;
 }

@@ -44,6 +44,30 @@ describe('AR-07: Replay Endpoint Integration (GET /api/v1/datasets/:id/replay)',
     expect(res2.status).toBe(400);
   });
 
+  it('returns 400 when cursor query parameter is repeated', async () => {
+    const req = createMockRequest('http://localhost:3000/api/v1/datasets/ds-1/replay?cursor=1000&cursor=2000');
+    const res = await getReplay(req, { params: Promise.resolve({ id: 'ds-1' }) });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe('BAD_REQUEST');
+  });
+
+  it('returns 400 when unexpected query parameters are present', async () => {
+    const req = createMockRequest('http://localhost:3000/api/v1/datasets/ds-1/replay?cursor=1000&extraParam=true');
+    const res = await getReplay(req, { params: Promise.resolve({ id: 'ds-1' }) });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe('BAD_REQUEST');
+  });
+
+  it('returns 400 when cursor is non-integer decimal', async () => {
+    const req = createMockRequest('http://localhost:3000/api/v1/datasets/ds-1/replay?cursor=100.5');
+    const res = await getReplay(req, { params: Promise.resolve({ id: 'ds-1' }) });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe('BAD_REQUEST');
+  });
+
   it('handles empty dataset gracefully without throwing', async () => {
     defaultDatasetService.saveDatasetAtomic(
       {

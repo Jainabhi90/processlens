@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_IMPORT_SCENARIO_OPTIONS,
   DEFAULT_MAX_UPLOAD_BYTES,
@@ -11,6 +11,8 @@ import {
   formatImportCount,
   formatImportRow,
   formatImportText,
+  importResultToReportData,
+  uploadWorkbookToApi,
   validateWorkbookFileSelection,
   type ImportValidationReportData,
 } from '../../../src/components/workspace/imports';
@@ -80,9 +82,12 @@ describe('workbook file validation and formatters', () => {
 });
 
 describe('WorkbookImportForm', () => {
-  it('uses only repo-verified scenario choices by default and disables import while pending', () => {
+  it('uses all canonical scenario choices by default and disables import while pending', () => {
     expect(DEFAULT_IMPORT_SCENARIO_OPTIONS).toEqual([
       { value: 'procurement', label: 'Procurement' },
+      { value: 'client-delivery', label: 'Client Delivery' },
+      { value: 'it-incident', label: 'IT Incident' },
+      { value: 'onboarding', label: 'Onboarding' },
     ]);
 
     const html = renderToStaticMarkup(
@@ -93,13 +98,29 @@ describe('WorkbookImportForm', () => {
 
     expect(html).toContain('<select');
     expect(html).toContain('value="procurement"');
-    expect(html).toContain('Procurement');
+    expect(html).toContain('value="client-delivery"');
+    expect(html).toContain('value="it-incident"');
+    expect(html).toContain('value="onboarding"');
     expect(html).toContain('type="file"');
     expect(html).toContain('accept=".xlsx');
     expect(html).not.toContain('multiple');
     expect(html).toContain('Max size: 10 MB');
     expect(html).toContain('Import service is pending');
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
+  });
+
+  it('prevents double submission while an upload is in progress', () => {
+    const html = renderToStaticMarkup(
+      createElement(WorkbookImportForm, {
+        serviceReady: true,
+        isSubmitting: true,
+        maxUploadBytes: DEFAULT_MAX_UPLOAD_BYTES,
+      }),
+    );
+
+    expect(html).toContain('Importing…');
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
+    expect(html).toMatch(/<select[^>]*disabled/);
   });
 
   it('supports custom scenario options and limits for Benchmark Lab reuse', () => {
@@ -127,11 +148,11 @@ describe('WorkbookImportForm', () => {
 });
 
 describe('ImportValidationReport and ImportsWorkspaceView', () => {
-  it('renders an honest initial empty state on /imports', () => {
+  it('renders an honest initial empty state with ready import service on /imports', () => {
     const html = renderToStaticMarkup(createElement(ImportsWorkspaceView));
 
     expect(html).toContain('Imports');
-    expect(html).toContain('Import service pending');
+    expect(html).toContain('Import service ready');
     expect(html).toContain('No validation report yet');
   });
 
@@ -262,5 +283,183 @@ describe('ImportValidationReport and ImportsWorkspaceView', () => {
     expect(errorHtml).toContain('role="alert"');
     expect(errorHtml).toContain('Error: PARSE_FAILED');
     expect(errorHtml).toContain('Workbook could not be validated.');
+  });
+});
+
+describe('uploadWorkbookToApi', () => {
+  it('sends canonical multipart file and scenario and handles 201 ready/partial', async () => {
+    const file = new File(['xlsx-bytes'], 'valid.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        data: {
+          datasetId: 'ds-new-1',
+          status: 'partial',
+          counts: {
+            rawEvents: 10,
+            accepted: 8,
+            ignored: 1,
+            quarantined: 1,
+            cases: 2,
+          },
+          issues: [
+            {
+              code: 'QUARANTINED_EVENT',
+              severity: 'warning',
+              sheet: 'Event_Log',
+              row: 7,
+              caseId: 'CASE-1',
+              eventIds: ['EV-7'],
+              message: 'Missing timestamp on event row.',
+            },
+          ],
+        },
+        meta: { datasetId: 'ds-new-1', schemaVersion: '2', engineVersion: '0.2.0' },
+      }),
+    });
+
+    const outcome = await uploadWorkbookToApi(
+      { scenario: 'procurement', file },
+      mockFetch as unknown as typeof fetch,
+    );
+
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    const sentForm = init.body as FormData;
+    expect([...sentForm.keys()].sort()).toEqual(['file', 'scenario']);
+    expect(sentForm.get('scenario')).toBe('procurement');
+
+    expect(outcome.kind).toBe('accepted');
+    if (outcome.kind === 'accepted') {
+      expect(outcome.report.datasetId).toBe('ds-new-1');
+      expect(outcome.report.status).toBe('partial');
+      expect(outcome.report.counts.rawEvents).toBe(10);
+      expect(outcome.report.counts.accepted).toBe(8);
+      expect(outcome.report.counts.ignored).toBe(1);
+      expect(outcome.report.counts.quarantined).toBe(1);
+      expect(outcome.report.counts.cases).toBe(2);
+
+      const html = renderToStaticMarkup(
+        createElement(ImportValidationReport, { report: outcome.report }),
+      );
+      expect(html).toContain('Partial');
+      expect(html).toContain('Raw Events');
+      expect(html).toContain('Quarantined');
+      expect(html).toContain('Event_Log');
+      expect(html).toContain('Missing timestamp on event row.');
+    }
+  });
+
+  it('renders 422 rejected ImportResult details without selecting a dataset', async () => {
+    const file = new File(['bad'], 'malformed.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: async () => ({
+        error: {
+          code: 'INVALID_WORKBOOK',
+          message: 'Workbook validation failed.',
+          details: {
+            datasetId: null,
+            status: 'rejected',
+            counts: {
+              rawEvents: 2,
+              accepted: 0,
+              ignored: 0,
+              quarantined: 2,
+              cases: 1,
+            },
+            issues: [
+              {
+                code: 'UNSUPPORTED_POLICY',
+                severity: 'fatal',
+                sheet: 'Policies',
+                row: 2,
+                caseId: null,
+                eventIds: [],
+                message: 'Unsupported policy P99.',
+              },
+            ],
+          },
+        },
+      }),
+    });
+
+    const outcome = await uploadWorkbookToApi(
+      { scenario: 'client-delivery', file },
+      mockFetch as unknown as typeof fetch,
+    );
+
+    expect(outcome.kind).toBe('rejected');
+    if (outcome.kind === 'rejected') {
+      expect(outcome.report.datasetId).toBeNull();
+      expect(outcome.report.status).toBe('rejected');
+      const html = renderToStaticMarkup(
+        createElement(ImportValidationReport, { report: outcome.report }),
+      );
+      expect(html).toContain('Rejected');
+      expect(html).toContain('Policies');
+      expect(html).toContain('Unsupported policy P99.');
+    }
+  });
+
+  it('handles 400, 413, and sanitized 500 error responses cleanly', async () => {
+    const file = new File(['x'], 'test.xlsx');
+
+    const res400 = await uploadWorkbookToApi(
+      { scenario: 'procurement', file },
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          error: { code: 'MALFORMED_REQUEST', message: 'Provide one workbook and a supported scenario.' },
+        }),
+      }) as unknown as typeof fetch,
+    );
+    expect(res400).toEqual({
+      kind: 'error',
+      httpStatus: 400,
+      code: 'MALFORMED_REQUEST',
+      message: 'Provide one workbook and a supported scenario.',
+    });
+
+    const res413 = await uploadWorkbookToApi(
+      { scenario: 'procurement', file },
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 413,
+        json: async () => ({
+          error: { code: 'PAYLOAD_TOO_LARGE', message: 'Upload exceeds size limit.' },
+        }),
+      }) as unknown as typeof fetch,
+    );
+    expect(res413).toEqual({
+      kind: 'error',
+      httpStatus: 413,
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'Upload exceeds size limit.',
+    });
+
+    const res500 = await uploadWorkbookToApi(
+      { scenario: 'procurement', file },
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: async () => ({
+          error: { code: 'INTERNAL_FAILURE', message: 'Error: SQLITE_CANTOPEN\n    at /src/server/db.ts:12' },
+        }),
+      }) as unknown as typeof fetch,
+    );
+    expect(res500).toEqual({
+      kind: 'error',
+      httpStatus: 500,
+      code: 'INTERNAL_FAILURE',
+      message: 'Import service encountered an internal error. Please try again.',
+    });
+    expect(importResultToReportData).toBeTypeOf('function');
   });
 });

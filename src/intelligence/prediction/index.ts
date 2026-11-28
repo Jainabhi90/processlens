@@ -39,7 +39,7 @@ export interface PredictiveRiskAssessment {
   riskLevel: PredictiveRiskLevel;
   basis: string;
   cohort: {
-    matchingStrategy: 'exact' | 'activity_fallback' | 'none';
+    matchingStrategy: 'exact' | 'activity_fallback' | 'overall_fallback' | 'none';
     sampleSize: number;
     matchingCriteria: {
       activity: string | null;
@@ -50,8 +50,10 @@ export interface PredictiveRiskAssessment {
   };
   thresholds: {
     medianWaitMs: number | null;
+    p75WaitMs: number | null;
     p90WaitMs: number | null;
     medianElapsedMs: number | null;
+    p75ElapsedMs: number | null;
     p90ElapsedMs: number | null;
   };
   controlRisk: {
@@ -77,6 +79,38 @@ const DEFAULT_LIMITATIONS = [
   'Predictions are conditioned strictly on information available up to the given asOfMs cutoff timestamp.',
   'Empirical waiting-time and elapsed duration distributions may reflect seasonal or batching variations.',
 ];
+
+/**
+ * Deterministic event comparator ensuring strict prefix invariance.
+ * 1. Timestamp ascending (tsMs)
+ * 2. Lifecycle: Start before Complete
+ * 3. Case ID ascending
+ * 4. Step instance ascending
+ * 5. Source row ascending
+ * 6. Event ID ascending (tie-breaker)
+ */
+export function compareEvents(a: Event, b: Event): number {
+  if (a.tsMs !== b.tsMs) {
+    return a.tsMs - b.tsMs;
+  }
+  const rank = (ev: Event) => (ev.lifecycle === 'Start' ? 0 : 1);
+  const rankDiff = rank(a) - rank(b);
+  if (rankDiff !== 0) {
+    return rankDiff;
+  }
+  const caseDiff = (a.caseId || '').localeCompare(b.caseId || '');
+  if (caseDiff !== 0) {
+    return caseDiff;
+  }
+  const stepDiff = (a.stepInstance || '').localeCompare(b.stepInstance || '');
+  if (stepDiff !== 0) {
+    return stepDiff;
+  }
+  if (a.sourceRow !== b.sourceRow) {
+    return a.sourceRow - b.sourceRow;
+  }
+  return (a.eventId || '').localeCompare(b.eventId || '');
+}
 
 /**
  * Checks whether a case has defensible terminal evidence of completion.
@@ -135,16 +169,18 @@ export function hasDefensibleTerminalEvidence(
 }
 
 /**
- * Filter events strictly up to asOfMs to prevent future-event leakage.
+ * Filter events strictly up to asOfMs to prevent future-event leakage,
+ * sorted deterministically via compareEvents to guarantee prefix invariance.
  */
 export function filterEventsUpToAsOf(events: Event[], asOfMs: number): Event[] {
   return events
     .filter((e) => typeof e.tsMs === 'number' && Number.isFinite(e.tsMs) && e.tsMs <= asOfMs)
-    .sort((a, b) => a.tsMs - b.tsMs || a.sourceRow - b.sourceRow);
+    .sort(compareEvents);
 }
 
 /**
  * Determine the historical case state at asOfMs based only on events and opening time <= asOfMs.
+ * Clamps elapsed and active durations safely without distortion or negative values.
  */
 export function determineHistoricalCaseState(
   caseMeta: CaseInput | undefined,
@@ -159,9 +195,9 @@ export function determineHistoricalCaseState(
   observedActiveDurationMs: number | null;
   evidenceIds: string[];
 } {
-  const caseEvents = eventsUpToAsOf.filter(
-    (e) => !caseMeta || e.caseId === caseMeta.caseId
-  );
+  const caseEvents = eventsUpToAsOf
+    .filter((e) => !caseMeta || e.caseId === caseMeta.caseId)
+    .sort(compareEvents);
 
   const evidenceIds = caseEvents.map((e) => e.eventId);
 
@@ -192,7 +228,6 @@ export function determineHistoricalCaseState(
 
   const firstEventTs = caseEvents[0].tsMs;
   const effectiveStartMs = hasOpening ? Math.min(openedAtMs!, firstEventTs) : firstEventTs;
-  const observedElapsedMs = Math.max(0, asOfMs - effectiveStartMs);
 
   const lastEvent = caseEvents[caseEvents.length - 1];
 
@@ -242,6 +277,15 @@ export function determineHistoricalCaseState(
     currentActivity = lastEvent.activity;
   }
 
+  // Terminal duration clamping:
+  // Completed cases clamp to their terminal completion event timestamp.
+  // In-progress or waiting cases clamp to cutoff asOfMs.
+  const endTsMs =
+    state === 'completed' && lastEvent.lifecycle === 'Complete'
+      ? Math.min(lastEvent.tsMs, asOfMs)
+      : asOfMs;
+
+  const observedElapsedMs = Math.max(0, endTsMs - effectiveStartMs);
   const observedWaitMs = Math.max(0, observedElapsedMs - totalActiveMs);
 
   return {
@@ -299,12 +343,12 @@ export function extractHistoricalCompletedCases(
     const caseInput = casesMap.get(caseId);
     const openedAtMs = caseInput?.openedAtMs ?? null;
 
-    let hasUnclosedStarts = false;
+    const sortedEvents = [...events].sort(compareEvents);
     const activityStarts: Record<string, number> = {};
     const completedActivities: string[] = [];
     let totalActiveMs = 0;
 
-    for (const ev of events) {
+    for (const ev of sortedEvents) {
       if (ev.lifecycle === 'Start') {
         activityStarts[ev.stepInstance] = ev.tsMs;
       } else if (ev.lifecycle === 'Complete') {
@@ -317,14 +361,14 @@ export function extractHistoricalCompletedCases(
       }
     }
 
-    hasUnclosedStarts = Object.keys(activityStarts).length > 0;
-    const lastEv = events[events.length - 1];
+    const hasUnclosedStarts = Object.keys(activityStarts).length > 0;
+    const lastEv = sortedEvents[sortedEvents.length - 1];
 
     // Must have defensible terminal completion on or before asOfMs
     const isTerminal = hasDefensibleTerminalEvidence(completedActivities, lastEv.activity, options);
 
     if (!hasUnclosedStarts && lastEv.lifecycle === 'Complete' && isTerminal && lastEv.tsMs <= asOfMs) {
-      const firstEventTs = events[0].tsMs;
+      const firstEventTs = sortedEvents[0].tsMs;
       const startMs = (openedAtMs !== null && openedAtMs <= asOfMs)
         ? Math.min(openedAtMs, firstEventTs)
         : firstEventTs;
@@ -339,7 +383,7 @@ export function extractHistoricalCompletedCases(
         complexity: caseInput?.complexity ?? 'unknown',
         elapsedMs,
         waitMs,
-        evidenceIds: events.map((e) => e.eventId),
+        evidenceIds: sortedEvents.map((e) => e.eventId),
       });
     }
   }
@@ -349,7 +393,8 @@ export function extractHistoricalCompletedCases(
 
 /**
  * Predict risk for a target case at a specific historical point in time (asOfMs).
- * Strictly statistical and empirical; preserves unknown/null semantics and prevents future leakage.
+ * Strictly statistical and empirical; preserves unknown/null semantics, prevents future leakage,
+ * treats start-only controls as pending, and falls back to overall cohort if samples < minCohortSize.
  */
 export function estimateHistoricalPredictiveRisk(
   targetCaseId: string,
@@ -387,8 +432,10 @@ export function estimateHistoricalPredictiveRisk(
         },
         thresholds: {
           medianWaitMs: null,
+          p75WaitMs: null,
           p90WaitMs: null,
           medianElapsedMs: null,
+          p75ElapsedMs: null,
           p90ElapsedMs: null,
         },
         controlRisk: {
@@ -408,9 +455,21 @@ export function estimateHistoricalPredictiveRisk(
 
   const evidenceIds = [...targetState.evidenceIds];
 
-  // Check mandatory controls executed up to asOfMs
-  const executedActivities = new Set(targetCaseEvents.map((e) => e.activity));
-  const missingMandatory = mandatoryActivities.filter((act) => !executedActivities.has(act));
+  // Check mandatory controls executed up to asOfMs (C09: A Start without Complete is pending, not satisfied)
+  const completedActivities = targetCaseEvents
+    .filter((e) => e.lifecycle === 'Complete')
+    .map((e) => e.activity);
+  const completedSet = new Set(completedActivities);
+
+  const startedActivities = targetCaseEvents
+    .filter((e) => e.lifecycle === 'Start')
+    .map((e) => e.activity);
+  const startedSet = new Set(startedActivities);
+
+  const missingMandatory = mandatoryActivities.filter((act) => !completedSet.has(act));
+  const pendingStartOnly = mandatoryActivities.filter(
+    (act) => startedSet.has(act) && !completedSet.has(act)
+  );
 
   let controlRiskStatus: ControlComplianceRisk = 'none';
   let controlRiskDetails = 'All evaluated mandatory controls satisfied or pending normal execution.';
@@ -420,10 +479,18 @@ export function estimateHistoricalPredictiveRisk(
       controlRiskStatus = 'confirmed_violation';
       controlRiskDetails = `Case marked complete at or before asOfMs but omitted mandatory activities: ${missingMandatory.join(', ')}.`;
     }
-  } else if (targetState.state === 'processing' || targetState.state === 'queued' || targetState.state === 'waiting') {
+  } else if (
+    targetState.state === 'processing' ||
+    targetState.state === 'queued' ||
+    targetState.state === 'waiting'
+  ) {
     if (missingMandatory.length > 0) {
       controlRiskStatus = 'pending_control';
-      controlRiskDetails = `Case is in-progress; mandatory controls pending completion: ${missingMandatory.join(', ')}.`;
+      if (pendingStartOnly.length > 0) {
+        controlRiskDetails = `Case is in-progress; mandatory controls started and pending completion: ${pendingStartOnly.join(', ')}.`;
+      } else {
+        controlRiskDetails = `Case is in-progress; mandatory controls pending completion: ${missingMandatory.join(', ')}.`;
+      }
     }
   } else {
     controlRiskStatus = 'unknown';
@@ -449,8 +516,10 @@ export function estimateHistoricalPredictiveRisk(
       },
       thresholds: {
         medianWaitMs: null,
+        p75WaitMs: null,
         p90WaitMs: null,
         medianElapsedMs: null,
+        p75ElapsedMs: null,
         p90ElapsedMs: null,
       },
       controlRisk: {
@@ -458,7 +527,7 @@ export function estimateHistoricalPredictiveRisk(
         missingMandatoryActivities: missingMandatory,
         details: controlRiskDetails,
       },
-      evidenceIds,
+      evidenceIds: Array.from(new Set(evidenceIds)).sort(),
       limitations: DEFAULT_LIMITATIONS,
     };
   }
@@ -476,10 +545,10 @@ export function estimateHistoricalPredictiveRisk(
   const targetComplexity = targetCaseInput?.complexity ?? 'unknown';
   const targetActivity = targetState.currentActivity;
 
-  // 5. Cohort matching:
+  // 5. Cohort matching with sample sufficiency:
   // Step A: Exact cohort match (activity + priority + complexity)
   let matchedCohort: HistoricalCompletedCase[] = [];
-  let matchingStrategy: 'exact' | 'activity_fallback' | 'none' = 'none';
+  let matchingStrategy: 'exact' | 'activity_fallback' | 'overall_fallback' | 'none' = 'none';
 
   if (targetActivity) {
     const exactMatches = completedHistorical.filter(
@@ -498,11 +567,18 @@ export function estimateHistoricalPredictiveRisk(
       if (activityFallback.length >= minCohortSize) {
         matchedCohort = activityFallback;
         matchingStrategy = 'activity_fallback';
+      } else if (completedHistorical.length >= minCohortSize) {
+        // Step C: Fall back to overall dataset completed cohort
+        matchedCohort = completedHistorical;
+        matchingStrategy = 'overall_fallback';
       } else {
-        matchedCohort = exactMatches.length > 0 ? exactMatches : activityFallback;
-        matchingStrategy = exactMatches.length > 0 ? 'exact' : (activityFallback.length > 0 ? 'activity_fallback' : 'none');
+        matchedCohort = exactMatches.length > 0 ? exactMatches : (activityFallback.length > 0 ? activityFallback : completedHistorical);
+        matchingStrategy = 'none';
       }
     }
+  } else if (completedHistorical.length >= minCohortSize) {
+    matchedCohort = completedHistorical;
+    matchingStrategy = 'overall_fallback';
   }
 
   // If still insufficient cohort, return insufficient_evidence
@@ -523,19 +599,21 @@ export function estimateHistoricalPredictiveRisk(
       riskLevel: 'insufficient_evidence',
       basis: `Insufficient historical cohort samples (found ${matchedCohort.length}, minimum required is ${minCohortSize}).`,
       cohort: {
-        matchingStrategy,
+        matchingStrategy: 'none',
         sampleSize: matchedCohort.length,
         matchingCriteria: {
           activity: targetActivity,
           priority: targetPriority !== 'unknown' ? targetPriority : null,
           complexity: targetComplexity !== 'unknown' ? targetComplexity : null,
         },
-        caseIds: matchedCohort.map((c) => c.caseId),
+        caseIds: matchedCohort.map((c) => c.caseId).sort(),
       },
       thresholds: {
         medianWaitMs: null,
+        p75WaitMs: null,
         p90WaitMs: null,
         medianElapsedMs: null,
+        p75ElapsedMs: null,
         p90ElapsedMs: null,
       },
       controlRisk: {
@@ -543,12 +621,12 @@ export function estimateHistoricalPredictiveRisk(
         missingMandatoryActivities: missingMandatory,
         details: controlRiskDetails,
       },
-      evidenceIds,
+      evidenceIds: Array.from(new Set(evidenceIds)).sort(),
       limitations,
     };
   }
 
-  // Include cohort evidence IDs
+  // Include cohort evidence IDs (strictly <= asOfMs)
   for (const c of matchedCohort) {
     evidenceIds.push(...c.evidenceIds);
   }
@@ -558,8 +636,10 @@ export function estimateHistoricalPredictiveRisk(
   const elapsedTimes = matchedCohort.map((c) => c.elapsedMs).sort((a, b) => a - b);
 
   const medianWaitMs = calculatePercentile(waitTimes, 50);
+  const p75WaitMs = calculatePercentile(waitTimes, 75);
   const p90WaitMs = calculatePercentile(waitTimes, 90);
   const medianElapsedMs = calculatePercentile(elapsedTimes, 50);
+  const p75ElapsedMs = calculatePercentile(elapsedTimes, 75);
   const p90ElapsedMs = calculatePercentile(elapsedTimes, 90);
 
   // 7. Evaluate risk level against empirical thresholds
@@ -576,6 +656,11 @@ export function estimateHistoricalPredictiveRisk(
   } else if (medianWaitMs !== null && currentWait > medianWaitMs) {
     riskLevel = 'moderate';
     basis = `Observed waiting time (${currentWait} ms) exceeds the historical median (${medianWaitMs} ms) across ${matchedCohort.length} cohort cases.`;
+  }
+
+  const limitations = [...DEFAULT_LIMITATIONS];
+  if (matchingStrategy === 'overall_fallback') {
+    limitations.push('Specific activity cohort had insufficient samples; fell back to overall dataset cohort benchmarks.');
   }
 
   return {
@@ -596,12 +681,14 @@ export function estimateHistoricalPredictiveRisk(
         priority: targetPriority !== 'unknown' ? targetPriority : null,
         complexity: targetComplexity !== 'unknown' ? targetComplexity : null,
       },
-      caseIds: matchedCohort.map((c) => c.caseId),
+      caseIds: matchedCohort.map((c) => c.caseId).sort(),
     },
     thresholds: {
       medianWaitMs,
+      p75WaitMs,
       p90WaitMs,
       medianElapsedMs,
+      p75ElapsedMs,
       p90ElapsedMs,
     },
     controlRisk: {
@@ -609,8 +696,8 @@ export function estimateHistoricalPredictiveRisk(
       missingMandatoryActivities: missingMandatory,
       details: controlRiskDetails,
     },
-    evidenceIds: Array.from(new Set(evidenceIds)),
-    limitations: DEFAULT_LIMITATIONS,
+    evidenceIds: Array.from(new Set(evidenceIds)).sort(),
+    limitations,
   };
 }
 
@@ -641,18 +728,32 @@ export function toCanonicalRisk(
 
   const elapsedMin =
     typeof assessment.observedElapsedMs === 'number'
-      ? Math.round((assessment.observedElapsedMs / 60000) * 100) / 100
+      ? Math.max(0, Math.round((assessment.observedElapsedMs / 60000) * 100) / 100)
       : null;
 
   const p75 =
-    typeof assessment.thresholds.medianWaitMs === 'number' && typeof assessment.thresholds.p90WaitMs === 'number'
-      ? Math.round(((assessment.thresholds.medianWaitMs + assessment.thresholds.p90WaitMs) / 2 / 60000) * 100) / 100
+    typeof assessment.thresholds.p75WaitMs === 'number'
+      ? Math.max(0, Math.round((assessment.thresholds.p75WaitMs / 60000) * 100) / 100)
       : null;
 
   const p90 =
     typeof assessment.thresholds.p90WaitMs === 'number'
-      ? Math.round((assessment.thresholds.p90WaitMs / 60000) * 100) / 100
+      ? Math.max(0, Math.round((assessment.thresholds.p90WaitMs / 60000) * 100) / 100)
       : null;
+
+  let cohortLabel: string;
+  if (assessment.cohort.matchingStrategy === 'overall_fallback') {
+    cohortLabel = 'Overall Dataset Cohort';
+  } else if (assessment.cohort.matchingStrategy === 'activity_fallback') {
+    cohortLabel = `${assessment.cohort.matchingCriteria.activity || 'All'} | All / All`;
+  } else if (assessment.cohort.matchingStrategy === 'none') {
+    cohortLabel = 'None';
+  } else {
+    cohortLabel = `${assessment.cohort.matchingCriteria.activity || 'All'} | ${assessment.cohort.matchingCriteria.priority || 'All'} / ${assessment.cohort.matchingCriteria.complexity || 'All'}`;
+  }
+
+  const rawCohortCaseIds = historicalCaseIds ?? assessment.cohort.caseIds ?? [];
+  const sortedCaseIds = [...rawCohortCaseIds].sort();
 
   return {
     caseId: assessment.caseId,
@@ -664,9 +765,9 @@ export function toCanonicalRisk(
     p75,
     p90,
     sampleSize: assessment.cohort.sampleSize,
-    cohort: `${assessment.cohort.matchingCriteria.activity || 'All'} | ${assessment.cohort.matchingCriteria.priority || 'All'} / ${assessment.cohort.matchingCriteria.complexity || 'All'}`,
-    historicalCaseIds: historicalCaseIds ?? assessment.cohort.caseIds ?? [],
-    eventIds: assessment.evidenceIds,
+    cohort: cohortLabel,
+    historicalCaseIds: sortedCaseIds,
+    eventIds: [...assessment.evidenceIds].sort(),
     limitations: assessment.limitations,
   };
 }
@@ -682,9 +783,9 @@ export function computeHistoricalRisks(
   options?: PredictiveRiskOptions
 ): RiskResponse {
   const eventsUpToAsOf = filterEventsUpToAsOf(allEvents, asOfMs);
-  const openCases = allCases.filter(
-    (c) => c.openedAtMs !== null && c.openedAtMs <= asOfMs
-  );
+  const openCases = allCases
+    .filter((c) => c.openedAtMs !== null && c.openedAtMs <= asOfMs)
+    .sort((a, b) => a.caseId.localeCompare(b.caseId));
 
   const risks: Risk[] = [];
   const findings: Finding[] = [];

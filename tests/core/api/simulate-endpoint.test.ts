@@ -193,7 +193,7 @@ describe('AR-05 / AR-08: Simulate Endpoint Integration (POST /api/v1/datasets/:i
     const sim = body.data;
     expect(sim.baseline.sampleSize).toBe(2);
     expect(sim.baseline.totalQueueMin).toBe(30); // 10 + 20
-    expect(sim.delta.queueMin).toBe(15); // 0.5 * 30
+    expect(sim.delta.queueMin).toBe(-15); // Projected (15) minus baseline (30) = -15
     expect(sim.projected.totalQueueMin).toBe(15); // 30 - 15
     expect(sim.affectedCaseIds).toEqual(['C-1', 'C-2']);
     expect(sim.rejectedCaseIds).toEqual([]);

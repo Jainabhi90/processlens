@@ -4,6 +4,7 @@ import { useState } from 'react';
 import {
   DEFAULT_IMPORT_SCENARIO_OPTIONS,
   DEFAULT_MAX_UPLOAD_BYTES,
+  ImportValidationReport,
   WorkbookImportForm,
 } from '../imports';
 import { StatusLabel } from '../StatusLabel';
@@ -22,7 +23,12 @@ export function BenchmarkWorkspaceView({
   defaultScenario,
   maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
   importReady = false,
+  isSubmitting = false,
   exportReady = false,
+  onImportSubmit,
+  importReport = null,
+  onExportCsv,
+  onExportJson,
   getCaseHref,
   className,
 }: BenchmarkWorkspaceViewProps) {
@@ -82,8 +88,16 @@ export function BenchmarkWorkspaceView({
             onScenarioChange={setSelectedScenario}
             maxUploadBytes={maxUploadBytes}
             serviceReady={importReady}
+            isSubmitting={isSubmitting}
+            onSubmit={onImportSubmit}
             pendingNotice="Import and export are pending until connected to the dataset ingestion and export APIs."
           />
+          {importReport ? (
+            <ImportValidationReport
+              title="Benchmark Import Diagnostics"
+              report={importReport}
+            />
+          ) : null}
         </section>
 
         <section className={styles.sectionBlock} aria-label="Benchmark results">
@@ -92,6 +106,8 @@ export function BenchmarkWorkspaceView({
             dataset={dataset}
             selectedScenarioLabel={selectedScenarioLabel}
             exportReady={exportReady}
+            onExportCsv={onExportCsv}
+            onExportJson={onExportJson}
             getCaseHref={getCaseHref}
           />
         </section>

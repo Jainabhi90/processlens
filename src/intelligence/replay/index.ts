@@ -10,6 +10,7 @@ import {
   estimateHistoricalPredictiveRisk,
   hasDefensibleTerminalEvidence,
   computeHistoricalRisks,
+  compareEvents,
   type PredictiveRiskAssessment,
   type PredictiveRiskOptions,
 } from '../prediction';
@@ -68,8 +69,10 @@ export interface ReplayEngineOptions {
  * Builds a deterministic, strictly ordered timeline of case opening and lifecycle events.
  * Sorting rules:
  * 1. Timestamp ascending (`tsMs`)
- * 2. Case opening occurs before lifecycle events at the same millisecond
- * 3. Stable string tie-breaker using `id`
+ * 2. Case opening occurs before Start, which occurs before Complete at the same millisecond
+ * 3. Case ID ascending
+ * 4. Step instance ascending
+ * 5. Stable string tie-breaker using `id`
  */
 export function buildReplayTimeline(events: Event[], cases: CaseInput[]): ReplayTimelineItem[] {
   const items: ReplayTimelineItem[] = [];
@@ -102,7 +105,7 @@ export function buildReplayTimeline(events: Event[], cases: CaseInput[]): Replay
     }
   }
 
-  // Sort strictly by tsMs, lifecycle rank, and id
+  // Sort strictly by tsMs, lifecycle rank, caseId, stepInstance, and id
   items.sort((a, b) => {
     if (a.tsMs !== b.tsMs) {
       return a.tsMs - b.tsMs;
@@ -116,8 +119,15 @@ export function buildReplayTimeline(events: Event[], cases: CaseInput[]): Replay
     if (rankDiff !== 0) {
       return rankDiff;
     }
-    // Stable ID tie-breaking
-    return a.id.localeCompare(b.id);
+    const caseDiff = (a.caseId || '').localeCompare(b.caseId || '');
+    if (caseDiff !== 0) {
+      return caseDiff;
+    }
+    const stepDiff = (a.stepInstance || '').localeCompare(b.stepInstance || '');
+    if (stepDiff !== 0) {
+      return stepDiff;
+    }
+    return (a.id || '').localeCompare(b.id || '');
   });
 
   return items;
@@ -143,14 +153,7 @@ export function computeReplaySnapshotAtCursor(
   // Filter events strictly on or before cursor and sort deterministically
   const eventsUpToCursor = events
     .filter((e) => typeof e.tsMs === 'number' && Number.isFinite(e.tsMs) && e.tsMs <= cursorMs)
-    .sort((a, b) => {
-      if (a.tsMs !== b.tsMs) return a.tsMs - b.tsMs;
-      const rank = (ev: Event) => (ev.lifecycle === 'Start' ? 0 : 1);
-      const rankDiff = rank(a) - rank(b);
-      if (rankDiff !== 0) return rankDiff;
-      if (a.sourceRow !== b.sourceRow) return a.sourceRow - b.sourceRow;
-      return a.eventId.localeCompare(b.eventId);
-    });
+    .sort(compareEvents);
 
   const eventsByCase = new Map<string, Event[]>();
 
@@ -171,8 +174,12 @@ export function computeReplaySnapshotAtCursor(
   let completedCount = 0;
   let unknownCount = 0;
 
-  for (const c of cases) {
-    const caseEvents = eventsByCase.get(c.caseId) || [];
+  // Process cases in deterministic caseId order
+  const sortedCases = [...cases].sort((a, b) => a.caseId.localeCompare(b.caseId));
+
+  for (const c of sortedCases) {
+    const rawCaseEvents = eventsByCase.get(c.caseId) || [];
+    const caseEvents = [...rawCaseEvents].sort(compareEvents);
     const caseEvidenceIds = caseEvents.map((e) => e.eventId);
     caseEvidenceIds.forEach((eid) => globalEvidenceIds.push(eid));
 
@@ -217,7 +224,6 @@ export function computeReplaySnapshotAtCursor(
     // Case 2: Events observed on or before cursor
     const firstEventTs = caseEvents[0].tsMs;
     const effectiveStartMs = hasOpening ? Math.min(openedAtMs, firstEventTs) : firstEventTs;
-    const observedElapsedMs = Math.max(0, cursorMs - effectiveStartMs);
 
     // Track active activity instances and completions
     const activeInstances: Record<string, { activity: string; startMs: number }> = {};
@@ -281,6 +287,14 @@ export function computeReplaySnapshotAtCursor(
     else if (state === 'waiting') queuedCount++;
     else unknownCount++;
 
+    // C08: Terminal duration clamping
+    // Completed cases clamp observed elapsed time to completion event timestamp
+    const endTsMs =
+      state === 'completed' && lastEvent.lifecycle === 'Complete'
+        ? Math.min(lastEvent.tsMs, cursorMs)
+        : cursorMs;
+
+    const observedElapsedMs = Math.max(0, endTsMs - effectiveStartMs);
     const observedWaitMs = Math.max(0, observedElapsedMs - totalActiveMs);
 
     const caseStateObj: CaseReplayState = {
@@ -328,7 +342,7 @@ export function computeReplaySnapshotAtCursor(
     completedCasesCount: completedCount,
     unknownCasesCount: unknownCount,
     cases: caseReplayStates,
-    evidenceIds: Array.from(new Set(globalEvidenceIds)),
+    evidenceIds: Array.from(new Set(globalEvidenceIds)).sort(),
   };
 }
 
@@ -500,24 +514,26 @@ export function buildCanonicalReplaySnapshot(
 ): ReplaySnapshot {
   const snapshot = computeReplaySnapshotAtCursor(datasetId, allEvents, allCases, cursorMs, options);
 
-  const cases: ReplayCase[] = Object.values(snapshot.cases).map((c) => {
-    const elapsedMin =
-      typeof c.observedElapsedMs === 'number'
-        ? Math.round((c.observedElapsedMs / 60000) * 100) / 100
-        : null;
+  const cases: ReplayCase[] = Object.values(snapshot.cases)
+    .sort((a, b) => a.caseId.localeCompare(b.caseId))
+    .map((c) => {
+      const elapsedMin =
+        typeof c.observedElapsedMs === 'number'
+          ? c.observedElapsedMs / 60000
+          : null;
 
-    return {
-      caseId: c.caseId,
-      state: toCanonicalReplayState(c.state),
-      activities: [...c.completedActivities],
-      elapsedMin,
-      eventIds: [...c.evidenceIds],
-      limitations: [
-        'Historical reconstructed state as of specified replay cursor timestamp.',
-        'Durations reflect observed elapsed times without projecting future completion.',
-      ],
-    };
-  });
+      return {
+        caseId: c.caseId,
+        state: toCanonicalReplayState(c.state),
+        activities: [...c.completedActivities],
+        elapsedMin,
+        eventIds: [...c.evidenceIds].sort(),
+        limitations: [
+          'Historical reconstructed state as of specified replay cursor timestamp.',
+          'Durations reflect observed elapsed times without projecting future completion.',
+        ],
+      };
+    });
 
   const counts: Record<ReplayState, number> = {
     waiting: 0,
@@ -551,10 +567,13 @@ export function buildCanonicalReplaySnapshot(
  * Builds canonical ReplayTimeline matching the frozen contract.
  */
 export function buildCanonicalReplayTimeline(
-  datasetId: string,
-  allEvents: Event[],
-  allCases: CaseInput[]
+  datasetIdOrEvents: string | Event[],
+  allEventsOrCases: Event[] | CaseInput[],
+  maybeCases?: CaseInput[]
 ): ReplayTimeline {
+  const datasetId = typeof datasetIdOrEvents === 'string' ? datasetIdOrEvents : '';
+  const allEvents = Array.isArray(datasetIdOrEvents) ? datasetIdOrEvents : (allEventsOrCases as Event[]);
+  const allCases = Array.isArray(datasetIdOrEvents) ? (allEventsOrCases as CaseInput[]) : (maybeCases ?? []);
   const items = buildReplayTimeline(allEvents, allCases);
 
   const entries: ReplayTimelineEntry[] = items.map((item) => ({
@@ -564,6 +583,18 @@ export function buildCanonicalReplayTimeline(
     eventId: item.type === 'case_opened' ? null : item.id,
     stepInstance: item.stepInstance ?? null,
   }));
+
+  entries.sort((a, b) => {
+    if (a.tsMs !== b.tsMs) return a.tsMs - b.tsMs;
+    const rank = (k: string) => (k === 'opened' ? 0 : k === 'Start' ? 1 : 2);
+    const rDiff = rank(a.kind) - rank(b.kind);
+    if (rDiff !== 0) return rDiff;
+    const cDiff = (a.caseId || '').localeCompare(b.caseId || '');
+    if (cDiff !== 0) return cDiff;
+    const sDiff = (a.stepInstance || '').localeCompare(b.stepInstance || '');
+    if (sDiff !== 0) return sDiff;
+    return (a.eventId || '').localeCompare(b.eventId || '');
+  });
 
   return {
     datasetId,
