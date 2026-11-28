@@ -160,7 +160,7 @@ function PopulatedCompliance({
                         size="sm"
                       />
                       <span className={styles.codePill}>
-                        {formatComplianceText(finding.code)}
+                        {formatComplianceText(finding.kind)}
                       </span>
                       <StatusLabel
                         label={findingStatusMeta.label}
@@ -174,19 +174,44 @@ function PopulatedCompliance({
                       />
                     </div>
 
-                    <Link
-                      href={getCaseHref(finding.caseId)}
-                      className={styles.caseLink}
-                    >
-                      Case {formatComplianceText(finding.caseId)}
-                    </Link>
+                    <div className={styles.chipList}>
+                      {finding.caseIds.length > 0 ? (
+                        finding.caseIds.map((caseId) => (
+                          <Link
+                            key={caseId}
+                            href={getCaseHref(caseId)}
+                            className={styles.caseLink}
+                          >
+                            Case {formatComplianceText(caseId)}
+                          </Link>
+                        ))
+                      ) : (
+                        <span className={styles.codePill}>No case references</span>
+                      )}
+                    </div>
                   </div>
 
                   <p className={styles.findingMessage}>
-                    {formatComplianceText(finding.message)}
+                    {formatComplianceText(finding.title)}
+                  </p>
+
+                  <p className={styles.mutedNote}>
+                    {formatComplianceText(finding.method)}
                   </p>
 
                   <div className={styles.findingMetaRow}>
+                    {finding.ruleIds.length > 0 ? (
+                      <div className={styles.metaSection}>
+                        <p className={styles.metaLabel}>Applicable rules</p>
+                        <div className={styles.chipList}>
+                          {finding.ruleIds.map((ruleId) => (
+                            <span key={ruleId} className={styles.codePill}>
+                              {ruleId}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
                     {finding.flags && finding.flags.length > 0 ? (
                       <div className={styles.metaSection}>
                         <p className={styles.metaLabel}>Case Flags</p>
@@ -206,8 +231,8 @@ function PopulatedCompliance({
                     <div className={styles.metaSection}>
                       <p className={styles.metaLabel}>Source Evidence IDs</p>
                       <div className={styles.chipList}>
-                        {finding.evidenceIds.length > 0 ? (
-                          finding.evidenceIds.map((eventId, evIndex) => (
+                        {finding.eventIds.length > 0 ? (
+                          finding.eventIds.map((eventId, evIndex) => (
                             <span
                               key={`${finding.id}-ev-${evIndex}-${eventId}`}
                               className={styles.codePill}

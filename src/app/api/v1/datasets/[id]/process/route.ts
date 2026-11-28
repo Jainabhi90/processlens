@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
-import { analyzeProcess } from '@/intelligence/discovery';
 import type { CaseResult, SOPStep } from '@/contracts';
+import { analyzeProcess } from '@/intelligence/discovery';
 import { defaultDatasetService } from '@/server/datasets';
 import { failure, ok } from '@/server/http';
 
@@ -11,8 +11,8 @@ export function GET(_request: NextRequest, context: { params: Promise<{ id: stri
       const data = await defaultDatasetService.getDatasetSnapshot(id);
       if (!data) return failure(404, 'NOT_FOUND', `Dataset '${id}' not found.`);
       const { dataset, snapshot, metadata } = data;
-      const cases = snapshot.cases as unknown as CaseResult[];
-      const sop = dataset.sop as unknown as SOPStep[];
+      const cases = structuredClone(snapshot.cases) as CaseResult[];
+      const sop = structuredClone(dataset.sop) as SOPStep[];
       return ok(analyzeProcess(cases, sop), {
         datasetId: metadata.datasetId,
         schemaVersion: metadata.schemaVersion,

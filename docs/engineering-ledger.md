@@ -1,5 +1,12 @@
 # Engineering ledger
 
+## Compliance CI correction: 28 November 2026 IST
+
+Main was externally advanced to `130fdd296e72b68bf302cb95e7f9145efdc49c10` by PR #1 after the previous blocked checkpoint. Its push CI failed at typecheck with the 11 documented legacy Finding errors. At the user's direct request, the lead corrected the compliance view and tests in an isolated `fix/compliance-finding-contract` worktree based on current main.
+
+The view now consumes canonical kind/title/method, all caseIds, eventIds and ruleIds. Empty case references remain explicit instead of generating undefined links. Regression fixtures use full canonical Finding objects; tests cover multiple case references and no-case findings. No shared contract was weakened. Frozen install, typecheck, lint (zero errors; five existing unrelated warnings), 301 tests across 42 files, production build and diff check pass locally. Remote PR CI and independent review remain pending at this checkpoint. This correction does not claim resolution of the separate intelligence/product release gates.
+
+
 ## Emergency takeover: 28 November 2026 IST
 
 This checkpoint supersedes the owner-waiting status below. The lead recovered unpublished corrections and implemented remaining Abhi-owned fixes with original owner ancestry preserved. No delegated agents, force pushes, main pushes or release tags.
