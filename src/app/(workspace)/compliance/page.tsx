@@ -1,3 +1,5 @@
-export default function Page() {
-  return <section><h1>Compliance</h1><p>This module is under development.</p></section>;
+import { ComplianceView } from '@/components/workspace/compliance';
+
+export default function CompliancePage() {
+  return <ComplianceView state={{ status: 'empty' }} />;
 }
