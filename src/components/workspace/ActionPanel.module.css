@@ -18,11 +18,10 @@
 }
 
 .toneHero {
-  background: linear-gradient(115deg, var(--pl-hero-bg), var(--pl-hero-bg-end));
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: var(--pl-hero-bg);
+  border: 1px solid var(--pl-hero-bg);
   color: #ffffff;
-  box-shadow: var(--pl-shadow-hero, 0 14px 32px rgba(11, 16, 38, 0.16));
+  box-shadow: var(--pl-shadow-hero);
 }
 
 .toneHero .eyebrow {
@@ -68,7 +67,7 @@
 
 .title {
   margin: 0;
-  font-size: 1.1875rem;
+  font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: -0.015em;
   color: var(--pl-ink, #0f172a);

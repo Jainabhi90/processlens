@@ -19,23 +19,20 @@
     background-color var(--pl-dur-control, 150ms) var(--pl-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
     border-color var(--pl-dur-control, 150ms) var(--pl-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
     color var(--pl-dur-control, 150ms) var(--pl-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
-    box-shadow var(--pl-dur-control, 150ms) var(--pl-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
     transform var(--pl-dur-control, 150ms) var(--pl-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 .primary,
 .actionPrimary {
-  background-color: var(--pl-cobalt-600, #2458db);
-  border-color: var(--pl-cobalt-600, #2458db);
+  background-color: var(--pl-primary-bg, #2563eb);
+  border-color: var(--pl-primary-bg, #2563eb);
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(36, 88, 219, 0.22);
 }
 
 .primary:hover,
 .actionPrimary:hover {
-  background-color: var(--pl-cobalt-700, #1b46b8);
-  border-color: var(--pl-cobalt-700, #1b46b8);
-  box-shadow: 0 4px 12px rgba(27, 70, 184, 0.28);
+  background-color: var(--pl-primary-hover, #1d4ed8);
+  border-color: var(--pl-primary-hover, #1d4ed8);
 }
 
 .secondary,

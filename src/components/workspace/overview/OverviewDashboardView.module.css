@@ -15,15 +15,13 @@
 .title {
   margin: 0;
   font-size: var(--pl-page-title);
-  line-height: 1.08;
-  letter-spacing: -.055em;
-  font-weight: 720;
+  line-height: 1.04;
+  letter-spacing: -.045em;
+  font-weight: 700;
 }
-.subtitle { margin: .45rem 0 0; color: var(--pl-ink-muted); font-size: .9rem; }
+.subtitle { margin: .375rem 0 0; color: var(--pl-ink-muted); font-size: .9rem; }
 .headerActions { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
 .hero {
-  position: relative;
-  isolation: isolate;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -32,42 +30,33 @@
   padding: clamp(1.2rem, 3vw, 2rem);
   overflow: hidden;
   border-radius: var(--pl-radius-xl);
-  background: linear-gradient(115deg, var(--pl-hero-bg), var(--pl-hero-bg-end));
+  background-color: var(--pl-hero-bg);
   color: #fff;
   box-shadow: var(--pl-shadow-hero);
 }
-.hero::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: repeating-radial-gradient(ellipse at 89% 28%, transparent 0 17px, #c9ddf217 18px 19px);
-  mask-image: linear-gradient(90deg, transparent 20%, #000 83%);
-  pointer-events: none;
-}
-.heroContent h2 { margin: 0; color: #dbe6f2; font-size: .87rem; font-weight: 650; }
+.heroContent h2 { margin: 0; color: #dbe6f2; font-size: .83rem; font-weight: 650; }
 .heroMetric {
-  margin: .35rem 0 0;
-  font-size: clamp(3.4rem, 6.2vw, 5.4rem);
+  margin: .3rem 0 0;
+  font-size: clamp(2.85rem, 5.18vw, 4.51rem);
   font-weight: 700;
-  line-height: .97;
+  line-height: .94;
   letter-spacing: -.075em;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.heroLabel { margin: .55rem 0 0; color: #e4ebf4; font-size: .8rem; }
+.heroLabel { margin: .45rem 0 0; color: #e4ebf4; font-size: .8rem; }
 .heroContext {
   display: flex;
   flex-shrink: 0;
   gap: .6rem;
   align-items: center;
   padding: .65rem .8rem;
-  background: var(--pl-hero-bg-end);
+  background-color: var(--pl-hero-inset);
   border: 1px solid #ffffff40;
   border-radius: .85rem;
 }
 .heroContext strong, .heroContext span { display: block; }
-.heroContext strong { font-size: 1.1rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.heroContext strong { font-size: .93rem; line-height: 1.14; font-variant-numeric: tabular-nums; }
 .heroContext span { color: #e4ebf4; font-size: .7rem; }
 .heroContext .heroIcon, .emptyIcon, .railIcon {
   display: grid;
@@ -109,23 +98,14 @@
 .emptyStage .emptyPanel {
   align-items: center;
   justify-content: center;
+  gap: 1.1rem;
   min-height: min(29rem, 62vh);
   padding: 2rem 1rem;
   text-align: center;
 }
 .emptyPanel > :has(.emptyIcon) { order: -1; }
-.emptyStage .emptyPanel a {
-  color: var(--pl-hero-bg);
-  background: var(--pl-pastel-mint);
-  border-color: var(--pl-pastel-mint);
-  box-shadow: none;
-}
-.emptyStage .emptyPanel a:hover {
-  background: #f0faf4;
-  border-color: #f0faf4;
-}
 .emptyStage .emptyPanel a:focus-visible { outline-color: #c4e7fa; }
-.emptyPanel h2 { font-size: clamp(1.35rem, 3vw, 2rem); letter-spacing: -.045em; }
+.emptyPanel h2 { font-size: clamp(1.14rem, 2.52vw, 1.66rem); line-height: 1.14; letter-spacing: -.04em; }
 .emptyIcon { width: 3rem; height: 3rem; border-radius: .85rem; }
 .statsStack { display: grid; gap: .9rem; }
 .statRow { display: grid; gap: .3rem; }

@@ -15,6 +15,8 @@
   --pl-navy-active: #2458db;
 
   --pl-cobalt-700: #243f61;
+  --pl-primary-bg: #2563eb;
+  --pl-primary-hover: #1d4ed8;
   --pl-cobalt-600: #304f75;
   --pl-cobalt-500: #42678d;
   --pl-cobalt-400: #b9d8f8;
@@ -28,18 +30,20 @@
   --pl-surface-subtle: #f6f5f0;
   --pl-surface-muted: #efeee8;
 
-  --pl-sidebar-bg: #ebede9;
-  --pl-sidebar-border: #d9ded9;
-  --pl-sidebar-hover: #e0e6e1;
-  --pl-sidebar-active-bg: #d7e9e3;
-  --pl-sidebar-text: #263641;
-  --pl-sidebar-muted: #4b5b61;
+  /* Navigation surfaces and controls */
+  --pl-nav-bg: #171827;
+  --pl-nav-divider: #424559;
+  --pl-nav-control-bg: #2b2e43;
+  --pl-nav-control-border: #a0a6c2;
+  --pl-nav-hover: #34374e;
+  --pl-nav-active-bg: #21463e;
+  --pl-nav-text: #f1f0f7;
+  --pl-nav-muted: #c6c8d8;
+  --pl-nav-mint: #8af7c2;
 
-  --pl-hero-bg: #162131;
-  --pl-hero-bg-end: #24344b;
-  --pl-hero-surface: rgba(255, 255, 255, 0.07);
-  --pl-hero-border: rgba(255, 255, 255, 0.12);
-  --pl-hero-muted: #dbe6f2;
+  --pl-hero-bg: #202848;
+  --pl-hero-inset: #2d385e;
+  --pl-hero-muted: #eef1fb;
 
   --pl-pastel-peach: #fbe7db;
   --pl-pastel-peach-border: #f0d6c7;
@@ -89,12 +93,12 @@
   --pl-focus-ring: #316691;
   --pl-shadow-card: 0 2px 6px #17233808;
   --pl-shadow-raised: 0 10px 26px rgba(11, 16, 38, 0.09);
-  --pl-shadow-hero: 0 8px 18px #17233816;
-  --pl-shadow-drawer: 0 18px 40px rgba(11, 16, 38, 0.22);
+  --pl-shadow-hero: 0 4px 12px #17233812;
+  --pl-shadow-drawer: 4px 0 18px #17182726;
 
   /* Typography */
   --pl-font-sans: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
-  --pl-page-title: clamp(1.8rem, 3vw, 2.45rem);
+  --pl-page-title: clamp(1.52rem, 2.52vw, 2.04rem);
 
   /* Spacing Scale */
   --pl-space-2: 0.5rem;

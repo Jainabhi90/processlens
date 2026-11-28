@@ -345,7 +345,7 @@ export function OverviewDashboardView({
         <div className={styles.headerActions}>
           <StatusLabel label={headerStatus.label} tone={headerStatus.tone} size="md" />
           {ready && (
-            <Link href={importHref} className={actionStyles.actionSecondary}>Import workbook</Link>
+            <Link href={importHref} className={actionStyles.actionPrimary}>Import workbook</Link>
           )}
         </div>
       </header>

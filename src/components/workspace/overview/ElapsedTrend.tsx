@@ -58,16 +58,10 @@ export function ElapsedTrend({ periods }: { periods: readonly OverviewPeriod[] }
             <div className={styles.plot}>
               <div className={styles.lines}>
                 <svg viewBox="0 0 1000 200" preserveAspectRatio="none">
-                  <defs>
-                    <linearGradient id={`${id}-fill`} x2="0" y2="1">
-                      <stop stopColor="#7894ac" stopOpacity=".25" />
-                      <stop offset="1" stopColor="#7894ac" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  {ticks.map((tick) => <line className={styles.grid} key={tick} x2="1000" y1={y(tick * 60)} y2={y(tick * 60)} />)}
                   {periods.length > 1 && median.every((value) => value !== null) && (
-                    <path d={`${trendPath(median, x, y)} L ${x(periods.length - 1)} 200 L ${x(0)} 200 Z`} fill={`url(#${id}-fill)`} />
+                    <path d={`${trendPath(median, x, y)} L ${x(periods.length - 1)} 200 L ${x(0)} 200 Z`} fill="var(--pl-cobalt-50, #ecf2f7)" />
                   )}
+                  {ticks.map((tick) => <line className={styles.grid} key={tick} x2="1000" y1={y(tick * 60)} y2={y(tick * 60)} />)}
                   <line className={styles.guide} x1={x(activeIndex)} x2={x(activeIndex)} y2="200" />
                   {hasUpper && <path className={styles.upper} d={trendPath(upper, x, y)} />}
                   <path className={styles.median} d={trendPath(median, x, y)} />
