@@ -350,7 +350,7 @@ function PopulatedCaseDetail({
             </div>
           </AnalysisPanel>
 
-          <AnalysisPanel
+          <details className={styles.details}><summary>Source evidence, case attributes and rules</summary>          <AnalysisPanel
             title="Flags & Source Evidence"
             subtitle="Case-level conformance flags and raw source event references"
             headerMeta={
@@ -566,7 +566,7 @@ function PopulatedCaseDetail({
                 </ul>
               )}
             </AnalysisPanel>
-          ) : null}
+          ) : null}          </details>
         </aside>
       </div>
     </div>

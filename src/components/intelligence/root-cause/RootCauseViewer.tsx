@@ -163,9 +163,9 @@ export function RootCauseViewer({ summary }: RootCauseViewerProps) {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {filteredHypotheses.map((h) => (
-              <RootCauseCard key={h.id} hypothesis={h} />
-            ))}
+            {filteredHypotheses.filter(h => h.status === 'sufficient_evidence').map(h => <RootCauseCard key={h.id} hypothesis={h} />)}
+            {!filteredHypotheses.some(h => h.status === 'sufficient_evidence') ? <p style={{color:'#475569', margin:0}}>No comparison in this view has enough evidence of a clear difference. You can review the exploratory results below.</p> : null}
+            {filteredHypotheses.some(h => h.status !== 'sufficient_evidence') ? <details><summary style={{cursor:'pointer',fontWeight:600}}>Exploratory comparisons ({filteredHypotheses.filter(h => h.status !== 'sufficient_evidence').length})</summary><div style={{display:'grid',gap:'1rem',marginTop:'1rem'}}>{filteredHypotheses.filter(h => h.status !== 'sufficient_evidence').map(h => <RootCauseCard key={h.id} hypothesis={h} />)}</div></details> : null}
           </div>
         )}
       </div>

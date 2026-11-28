@@ -722,7 +722,7 @@ export function toCanonicalRisk(
   const state: 'waiting' | 'processing' | 'unknown' =
     assessment.caseState === 'processing'
       ? 'processing'
-      : assessment.caseState === 'unknown'
+      : assessment.caseState === 'unknown' || assessment.caseState === 'completed'
         ? 'unknown'
         : 'waiting';
 
@@ -798,6 +798,9 @@ export function computeHistoricalRisks(
       allCases,
       options
     );
+    // A terminal case has no ongoing delay to predict. Keep it in historical
+    // training cohorts, but do not relabel it as waiting in the active roster.
+    if (assessment.caseState === 'completed') continue;
     const risk = toCanonicalRisk(assessment);
     risks.push(risk);
 

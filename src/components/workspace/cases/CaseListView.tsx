@@ -127,7 +127,7 @@ export function CaseListView({
             </select>
           </div>
 
-          <div className={styles.filterField}>
+          <details className={styles.advancedFilters}><summary>More filters</summary><div className={styles.filterBar}>          <div className={styles.filterField}>
             <label htmlFor="case-filter-priority" className={styles.filterLabel}>
               Priority
             </label>
@@ -227,6 +227,7 @@ export function CaseListView({
             </select>
           </div>
 
+          </div></details>
           <div className={styles.filterActions}>
             <button
               type="button"

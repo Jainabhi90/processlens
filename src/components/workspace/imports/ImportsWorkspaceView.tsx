@@ -172,7 +172,9 @@ export function ImportsWorkspaceView({
       {uploadError || report?.status === 'rejected' ? <section className={styles.problem} role="alert">
         <h2>{uploadError ? 'Your file could not be imported' : 'This workbook needs a few changes'}</h2>
         <p>{uploadError?.message ?? 'Use the event-log template below. The report identifies the sheets and rows to fix.'}</p>
-        <ImportValidationReport report={report} error={uploadError} />
+        {report?.issues?.length ? <ul>{report.issues.slice(0, 5).map((issue, index) => <li key={index}>{issue.reason}</li>)}</ul> : null}
+        <a className={actions.actionSecondary} href="/api/v1/examples/template" download>Download the correct template</a>
+        {report ? <details className={styles.details}><summary>Full validation report</summary><ImportValidationReport report={report} /></details> : null}
       </section> : null}
       <WorkbookGuide />
       {report && report.status !== 'rejected' ? <details className={styles.details}><summary>View import quality report</summary><ImportValidationReport report={report} /></details> : null}

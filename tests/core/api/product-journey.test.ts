@@ -36,3 +36,15 @@ describe('Analysis journey', () => {
     } finally { spy.mockRestore(); }
   });
 });
+
+describe('Risk roster terminal boundaries', () => {
+  it('keeps completed cases in training data but never labels them as active waiting cases', async () => {
+    const { computeHistoricalRisks } = await import('../../../src/intelligence/prediction');
+    const sample = await getExampleDataset();
+    const cutoff = Math.max(...sample.dataset.events.map(e => e.tsMs));
+    const report = computeHistoricalRisks(sample.metadata.datasetId, cutoff, sample.dataset.events, sample.dataset.cases, { sopSteps: sample.dataset.sop });
+    expect(report.risks).toHaveLength(6);
+    expect(report.risks.every(risk => sample.dataset.cases.find(c => c.caseId === risk.caseId)?.status === 'In progress')).toBe(true);
+    expect(report.risks.every(risk => risk.caseId > 'SAMPLE-030')).toBe(true);
+  });
+});
