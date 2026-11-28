@@ -1,6 +1,5 @@
 let plugins = {};
 try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   require.resolve('@tailwindcss/postcss');
   plugins = { '@tailwindcss/postcss': {} };
 } catch {
