@@ -2,7 +2,7 @@
 
 Checkpoint: 28 November 2026 IST. **Core integration and release are BLOCKED.** No implementation branch has been merged by this review. The accepted code remains the verified foundation; the new checkpoint commit adds review documentation only. Exact checkpoint SHA is available from `git rev-parse HEAD` and the external report.
 
-Main observed: `82bd6ca54fecf6de1f7de6cc3a29a83579bb1ec5`. Foundation: `aaafcfd9ff7064c2634d56e802b7f83cd57eb7de`.
+Latest main observed: `abd103a19201a0e69811503daaadbea56a27c231`. It advanced externally again via optimization PR #9 during this review. That later intelligence work is preserved and unaccepted by this core review. The fixture-boundary checks below used main at `82bd6ca54fecf6de1f7de6cc3a29a83579bb1ec5`. Foundation: `aaafcfd9ff7064c2634d56e802b7f83cd57eb7de`.
 
 | Module | Exact implementation head | PR | Review | Test evidence | Merge | Remaining blocker |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Main observed: `82bd6ca54fecf6de1f7de6cc3a29a83579bb1ec5`. Foundation: `aaafcfd9
 | AG-04 | `e9e093ba1831748785002ddece032b55d1fc2e6d` | [#7](https://github.com/Jainabhi90/processlens/pull/7) | CHANGES REQUIRED | See independent failures below; no acceptance claimed | NOT MERGED | P0: stale contracts, disconnected pipeline, unbounded body handling, SQLite runtime import failure |
 | AG-05 | `117f5f8b098769e2664df3ba95d940371ecc0f84` | [#8](https://github.com/Jainabhi90/processlens/pull/8) | CHANGES REQUIRED | See independent failures below; no acceptance claimed | NOT MERGED | P1: canonical types/service, filter parity, string escaping; reference-only tests are not pipeline acceptance |
 | Arya fixture correction | `f0a76def17f657a1ac314f85f5cd2da088323b23` | [#3](https://github.com/Jainabhi90/processlens/pull/3) | Fixture leakage verified fixed; full service/selection acceptance incomplete | Original 6 foundation checks PASS against candidate containing current main | Already merged externally into main | [Follow-up](https://github.com/Jainabhi90/processlens/issues/11): selected dataset and canonical service |
-| Goral workspace | Named remote branch remains `5ebc4c14b3cd5dab08f2cfb1a2ba0fa68b18171a` at audit | None verified | NOT RUN | No actual workspace implementation verified | NOT MERGED | Production API contract unavailable until AG-04 correction |
+| Goral workspace | `d3e8d5f4c7057d6d55ed31442b7eb6a280ed2e4e` | No accepted PR verified | Branch now contains UI and dataset context; full review NOT RUN | Full API integration NOT RUN | NOT MERGED by this lead | Production API contract unavailable until AG-04 correction; ownership/shared type review needed |
 
 ## Verified results
 
