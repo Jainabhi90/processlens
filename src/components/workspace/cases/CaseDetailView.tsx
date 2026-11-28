@@ -1,7 +1,7 @@
-import { useId } from 'react';
 import Link from 'next/link';
 import type { Activity, CaseResult } from '@/contracts';
-import { EmptyState } from '../EmptyState';
+import { ActionPanel } from '../ActionPanel';
+import { AnalysisPanel } from '../AnalysisPanel';
 import { ErrorState } from '../ErrorState';
 import { KpiCard } from '../KpiCard';
 import { LoadingState } from '../LoadingState';
@@ -26,7 +26,7 @@ function renderEventIdOrMissing(
   const hasId = typeof eventId === 'string' && eventId.trim().length > 0;
   return (
     <span className={styles.evidencePair}>
-      <span>{label}:</span>
+      <span className={styles.evidenceLabel}>{label}:</span>
       {hasId ? (
         <span className={styles.codePill}>{eventId}</span>
       ) : (
@@ -83,66 +83,72 @@ function ActivityTimelineItem({
 }) {
   return (
     <li className={styles.timelineItem}>
-      <div className={styles.timelineHeader}>
-        <div className={styles.timelineTitleGroup}>
-          <span className={styles.timelineStepBadge}>Step {index + 1}</span>
-          <h3 className={styles.timelineActivity}>
-            {formatCaseText(activity.name)}
-          </h3>
-          <span className={styles.codePill}>
-            {formatCaseText(activity.key)}
-          </span>
-        </div>
-
-        <div className={styles.chipList}>
-          {activity.flags.length === 0 ? (
-            <StatusLabel label="0 flags" tone="neutral" size="sm" />
-          ) : (
-            activity.flags.map((flag, flagIndex) => (
-              <StatusLabel
-                key={`${activity.key}-flag-${flagIndex}-${flag}`}
-                label={formatCaseText(flag)}
-                tone="warning"
-                size="sm"
-              />
-            ))
-          )}
-        </div>
+      <div className={styles.timelineMarker} aria-hidden="true">
+        {index + 1}
       </div>
 
-      <dl className={styles.timelineGrid}>
-        <div className={styles.timelineField}>
-          <dt className={styles.timelineTerm}>Start Time (IST)</dt>
-          <dd className={styles.timelineValue}>
-            {formatIstTimestamp(activity.startMs)}
-          </dd>
+      <div className={styles.timelineContent}>
+        <div className={styles.timelineHeader}>
+          <div className={styles.timelineTitleGroup}>
+            <span className={styles.timelineStepBadge}>Step {index + 1}</span>
+            <h3 className={styles.timelineActivity}>
+              {formatCaseText(activity.name)}
+            </h3>
+            <span className={styles.codePill}>
+              {formatCaseText(activity.key)}
+            </span>
+          </div>
+
+          <div className={styles.chipList}>
+            {activity.flags.length === 0 ? (
+              <StatusLabel label="0 flags" tone="neutral" size="sm" />
+            ) : (
+              activity.flags.map((flag, flagIndex) => (
+                <StatusLabel
+                  key={`${activity.key}-flag-${flagIndex}-${flag}`}
+                  label={formatCaseText(flag)}
+                  tone="warning"
+                  size="sm"
+                />
+              ))
+            )}
+          </div>
         </div>
 
-        <div className={styles.timelineField}>
-          <dt className={styles.timelineTerm}>End Time (IST)</dt>
-          <dd className={styles.timelineValue}>
-            {formatIstTimestamp(activity.endMs)}
-          </dd>
-        </div>
+        <dl className={styles.timelineGrid}>
+          <div className={styles.timelineField}>
+            <dt className={styles.timelineTerm}>Start Time (IST)</dt>
+            <dd className={styles.timelineValue}>
+              {formatIstTimestamp(activity.startMs)}
+            </dd>
+          </div>
 
-        <div className={styles.timelineField}>
-          <dt className={styles.timelineTerm}>Wait Time</dt>
-          <dd className={styles.timelineValue}>
-            {formatCaseMinutes(activity.waitMin)}
-          </dd>
-        </div>
+          <div className={styles.timelineField}>
+            <dt className={styles.timelineTerm}>End Time (IST)</dt>
+            <dd className={styles.timelineValue}>
+              {formatIstTimestamp(activity.endMs)}
+            </dd>
+          </div>
 
-        <div className={styles.timelineField}>
-          <dt className={styles.timelineTerm}>Processing Time</dt>
-          <dd className={styles.timelineValue}>
-            {formatCaseMinutes(activity.processMin)}
-          </dd>
-        </div>
-      </dl>
+          <div className={styles.timelineField}>
+            <dt className={styles.timelineTerm}>Wait Time</dt>
+            <dd className={styles.timelineValue}>
+              {formatCaseMinutes(activity.waitMin)}
+            </dd>
+          </div>
 
-      <div className={styles.evidenceRow}>
-        {renderEventIdOrMissing('Start event', activity.startEventId)}
-        {renderEventIdOrMissing('End event', activity.endEventId)}
+          <div className={styles.timelineField}>
+            <dt className={styles.timelineTerm}>Processing Time</dt>
+            <dd className={styles.timelineValue}>
+              {formatCaseMinutes(activity.processMin)}
+            </dd>
+          </div>
+        </dl>
+
+        <div className={styles.evidenceRow}>
+          {renderEventIdOrMissing('Start event', activity.startEventId)}
+          {renderEventIdOrMissing('End event', activity.endEventId)}
+        </div>
       </div>
     </li>
   );
@@ -157,17 +163,13 @@ function PopulatedCaseDetail({
   expectedPath?: readonly string[] | null;
   datasetLabel?: string | null;
 }) {
-  const pathsHeadingId = useId();
-  const flagsHeadingId = useId();
-  const timelineHeadingId = useId();
-
   const statusMeta = formatCaseStatus(caseData.status);
   const qualityMeta = formatDataQuality(caseData.dataQuality);
   const elapsedKindMeta = formatElapsedKind(caseData.elapsedKind);
   const longestWait = caseData.longestWait;
 
   return (
-    <>
+    <div className={styles.detailStack}>
       <header className={styles.header}>
         <div className={styles.headerText}>
           <h1 className={styles.title}>
@@ -199,7 +201,7 @@ function PopulatedCaseDetail({
           label="Elapsed Time"
           value={formatCaseMinutes(caseData.elapsedMin)}
           status={elapsedKindMeta}
-          accent="navy"
+          surface="hero"
         />
 
         <KpiCard
@@ -207,7 +209,7 @@ function PopulatedCaseDetail({
           value={qualityMeta.label}
           status={qualityMeta}
           subtitle="Reconstruction completeness"
-          accent={caseData.dataQuality === 'complete' ? 'teal' : 'navy'}
+          surface="mint"
         />
 
         <KpiCard
@@ -231,7 +233,7 @@ function PopulatedCaseDetail({
               )
             ) : undefined
           }
-          accent="teal"
+          surface="ice"
         />
 
         <KpiCard
@@ -245,148 +247,154 @@ function PopulatedCaseDetail({
             tone: caseData.flags.length === 0 ? 'success' : 'warning',
           }}
           subtitle="Applicable case-level flags"
-          accent="neutral"
+          surface="peach"
         />
       </section>
 
-      <div className={styles.panelGrid}>
-        <section className={styles.panel} aria-labelledby={pathsHeadingId}>
-          <div className={styles.panelHeader}>
-            <h2 id={pathsHeadingId} className={styles.panelTitle}>
-              Process Paths
-            </h2>
-            <StatusLabel
-              label={`${formatCaseCount(caseData.path.length)} observed ${
-                caseData.path.length === 1 ? 'step' : 'steps'
-              }`}
-              tone="info"
-              size="sm"
-            />
-          </div>
-
-          <div className={styles.pathGroup}>
-            <div className={styles.chipList}>
-              <p className={styles.pathLabel}>Observed Path</p>
-              <StatusLabel label="Observed" tone="neutral" size="sm" />
-            </div>
-            <PathSequence steps={caseData.path} variant="observed" />
-          </div>
-
-          {expectedPath !== undefined ? (
-            <div className={styles.pathGroup}>
-              <div className={styles.chipList}>
-                <p className={styles.pathLabel}>Expected Path</p>
-                <StatusLabel label="Expected" tone="info" size="sm" />
-              </div>
-              {expectedPath === null ? (
-                <StatusLabel label="Unknown" tone="neutral" size="sm" />
-              ) : (
-                <PathSequence steps={expectedPath} variant="expected" />
-              )}
-            </div>
-          ) : null}
-        </section>
-
-        <section className={styles.panel} aria-labelledby={flagsHeadingId}>
-          <div className={styles.panelHeader}>
-            <h2 id={flagsHeadingId} className={styles.panelTitle}>
-              Flags &amp; Source Evidence
-            </h2>
-            <StatusLabel
-              label={
-                caseData.evidenceIds.length > 0
-                  ? `${formatCaseCount(caseData.evidenceIds.length)} evidence IDs`
-                  : CASE_MISSING_EVIDENCE_LABEL
-              }
-              tone={caseData.evidenceIds.length > 0 ? 'info' : 'warning'}
-              size="sm"
-            />
-          </div>
-
-          <div className={styles.pathGroup}>
-            <p className={styles.pathLabel}>Case Flags</p>
-            <div className={styles.chipList}>
-              {caseData.flags.length === 0 ? (
-                <StatusLabel label="0 flags" tone="neutral" size="sm" />
-              ) : (
-                caseData.flags.map((flag, index) => (
-                  <StatusLabel
-                    key={`case-flag-${index}-${flag}`}
-                    label={formatCaseText(flag)}
-                    tone="warning"
-                    size="sm"
-                  />
-                ))
-              )}
-            </div>
-          </div>
-
-          <div
-            className={
-              caseData.evidenceIds.length > 0
-                ? styles.evidenceBlock
-                : `${styles.evidenceBlock} ${styles.evidenceMissing}`
+      {/* Evidence-first split: primary Activity Timeline on the left, Paths & Evidence rail on the right */}
+      <div className={styles.evidenceLayout}>
+        <div className={styles.timelineColumn}>
+          <AnalysisPanel
+            title="Activity Timeline"
+            subtitle="Ordered execution steps in IST with wait, processing, and source event IDs"
+            headerMeta={
+              <StatusLabel
+                label={`${formatCaseCount(caseData.activities.length)} ${
+                  caseData.activities.length === 1 ? 'activity' : 'activities'
+                }`}
+                tone="info"
+                size="sm"
+              />
             }
           >
-            <p className={styles.pathLabel}>Case Source Event IDs</p>
-            {caseData.evidenceIds.length > 0 ? (
-              <div className={styles.chipList}>
-                {caseData.evidenceIds.map((eventId, index) => (
-                  <span
-                    key={`evidence-${index}-${eventId}`}
-                    className={styles.codePill}
-                  >
-                    {eventId}
-                  </span>
-                ))}
-              </div>
+            {caseData.activities.length === 0 ? (
+              <p className={styles.mutedNote}>
+                0 activities recorded for this case.
+              </p>
             ) : (
-              <div className={styles.chipList}>
-                <StatusLabel
-                  label={CASE_MISSING_EVIDENCE_LABEL}
-                  tone="warning"
-                  size="sm"
-                />
-                <span className={styles.mutedNote}>
-                  No case-level source event IDs were supplied.
-                </span>
-              </div>
+              <ol className={styles.timeline}>
+                {caseData.activities.map((activity, index) => (
+                  <ActivityTimelineItem
+                    key={`${activity.key}-${index}`}
+                    activity={activity}
+                    index={index}
+                  />
+                ))}
+              </ol>
             )}
-          </div>
-        </section>
-      </div>
-
-      <section className={styles.panel} aria-labelledby={timelineHeadingId}>
-        <div className={styles.panelHeader}>
-          <h2 id={timelineHeadingId} className={styles.panelTitle}>
-            Activity Timeline
-          </h2>
-          <StatusLabel
-            label={`${formatCaseCount(caseData.activities.length)} ${
-              caseData.activities.length === 1 ? 'activity' : 'activities'
-            }`}
-            tone="info"
-            size="sm"
-          />
+          </AnalysisPanel>
         </div>
 
-        {caseData.activities.length === 0 ? (
-          <p className={styles.mutedNote}>
-            0 activities recorded for this case.
-          </p>
-        ) : (
-          <ol className={styles.timeline}>
-            {caseData.activities.map((activity, index) => (
-              <ActivityTimelineItem
-                key={`${activity.key}-${index}`}
-                activity={activity}
-                index={index}
+        <aside className={styles.sideRail} aria-label="Paths and source evidence">
+          <AnalysisPanel
+            title="Process Paths"
+            subtitle="Observed event sequence compared against expected SOP path"
+            headerMeta={
+              <StatusLabel
+                label={`${formatCaseCount(caseData.path.length)} observed ${
+                  caseData.path.length === 1 ? 'step' : 'steps'
+                }`}
+                tone="info"
+                size="sm"
               />
-            ))}
-          </ol>
-        )}
-      </section>
-    </>
+            }
+          >
+            <div className={styles.railStack}>
+              <div className={styles.pathGroup}>
+                <div className={styles.pathHeader}>
+                  <p className={styles.pathLabel}>Observed Path</p>
+                  <StatusLabel label="Observed" tone="neutral" size="sm" />
+                </div>
+                <PathSequence steps={caseData.path} variant="observed" />
+              </div>
+
+              {expectedPath !== undefined ? (
+                <div className={styles.pathGroupDivider}>
+                  <div className={styles.pathHeader}>
+                    <p className={styles.pathLabel}>Expected Path</p>
+                    <StatusLabel label="Expected" tone="info" size="sm" />
+                  </div>
+                  {expectedPath === null ? (
+                    <StatusLabel label="Unknown" tone="neutral" size="sm" />
+                  ) : (
+                    <PathSequence steps={expectedPath} variant="expected" />
+                  )}
+                </div>
+              ) : null}
+            </div>
+          </AnalysisPanel>
+
+          <AnalysisPanel
+            title="Flags & Source Evidence"
+            subtitle="Case-level conformance flags and raw source event references"
+            headerMeta={
+              <StatusLabel
+                label={
+                  caseData.evidenceIds.length > 0
+                    ? `${formatCaseCount(caseData.evidenceIds.length)} evidence IDs`
+                    : CASE_MISSING_EVIDENCE_LABEL
+                }
+                tone={caseData.evidenceIds.length > 0 ? 'info' : 'warning'}
+                size="sm"
+              />
+            }
+          >
+            <div className={styles.railStack}>
+              <div className={styles.pathGroup}>
+                <p className={styles.pathLabel}>Case Flags</p>
+                <div className={styles.chipList}>
+                  {caseData.flags.length === 0 ? (
+                    <StatusLabel label="0 flags" tone="neutral" size="sm" />
+                  ) : (
+                    caseData.flags.map((flag, index) => (
+                      <StatusLabel
+                        key={`case-flag-${index}-${flag}`}
+                        label={formatCaseText(flag)}
+                        tone="warning"
+                        size="sm"
+                      />
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div
+                className={
+                  caseData.evidenceIds.length > 0
+                    ? styles.evidenceBlock
+                    : `${styles.evidenceBlock} ${styles.evidenceMissing}`
+                }
+              >
+                <p className={styles.pathLabel}>Case Source Event IDs</p>
+                {caseData.evidenceIds.length > 0 ? (
+                  <div className={styles.chipList}>
+                    {caseData.evidenceIds.map((eventId, index) => (
+                      <span
+                        key={`evidence-${index}-${eventId}`}
+                        className={styles.codePill}
+                      >
+                        {eventId}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={styles.chipList}>
+                    <StatusLabel
+                      label={CASE_MISSING_EVIDENCE_LABEL}
+                      tone="warning"
+                      size="sm"
+                    />
+                    <span className={styles.mutedNote}>
+                      No case-level source event IDs were supplied.
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </AnalysisPanel>
+        </aside>
+      </div>
+    </div>
   );
 }
 
@@ -430,14 +438,14 @@ export function CaseDetailView({
             />
           </header>
 
-          <EmptyState
-            statusLabel="Integration pending"
+          <ActionPanel
             title={state.title ?? 'Case data unavailable'}
             description={
               state.description ??
               'Case detail data is unavailable until dataset persistence and the case-detail API endpoint are integrated.'
             }
-            action={{ label: 'Return to Cases', href: casesHref }}
+            status={<StatusLabel label="Integration pending" tone="neutral" />}
+            primaryAction={{ label: 'Return to Cases', href: casesHref }}
             secondaryAction={{ label: 'Go to Imports', href: importHref }}
           />
         </>

@@ -12,8 +12,8 @@ import type { BenchmarkWorkspaceViewProps } from './types';
 import styles from './BenchmarkWorkspaceView.module.css';
 
 /**
- * Standalone Benchmark Lab workspace view reusing GO-03's workbook picker
- * and scenario selector alongside the Benchmark Results display.
+ * Standalone Benchmark Lab workspace view clearly separating workbook setup,
+ * dataset/export controls, and prepared benchmark case results.
  */
 export function BenchmarkWorkspaceView({
   state = { status: 'empty' },
@@ -72,24 +72,30 @@ export function BenchmarkWorkspaceView({
         </div>
       </header>
 
-      <WorkbookImportForm
-        title="Benchmark Workbook Input"
-        description="Choose a verified scenario and single .xlsx workbook for benchmark inspection."
-        scenarioOptions={scenarioOptions}
-        scenario={selectedScenario}
-        onScenarioChange={setSelectedScenario}
-        maxUploadBytes={maxUploadBytes}
-        serviceReady={importReady}
-        pendingNotice="Import and export are pending until connected to the dataset ingestion and export APIs."
-      />
+      <div className={styles.sections}>
+        <section className={styles.sectionBlock} aria-label="Benchmark setup">
+          <WorkbookImportForm
+            title="Benchmark Workbook Input"
+            description="Choose a verified scenario and single .xlsx workbook for benchmark inspection."
+            scenarioOptions={scenarioOptions}
+            scenario={selectedScenario}
+            onScenarioChange={setSelectedScenario}
+            maxUploadBytes={maxUploadBytes}
+            serviceReady={importReady}
+            pendingNotice="Import and export are pending until connected to the dataset ingestion and export APIs."
+          />
+        </section>
 
-      <BenchmarkResultsView
-        state={state}
-        dataset={dataset}
-        selectedScenarioLabel={selectedScenarioLabel}
-        exportReady={exportReady}
-        getCaseHref={getCaseHref}
-      />
+        <section className={styles.sectionBlock} aria-label="Benchmark results">
+          <BenchmarkResultsView
+            state={state}
+            dataset={dataset}
+            selectedScenarioLabel={selectedScenarioLabel}
+            exportReady={exportReady}
+            getCaseHref={getCaseHref}
+          />
+        </section>
+      </div>
     </div>
   );
 }

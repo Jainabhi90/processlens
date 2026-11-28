@@ -53,7 +53,7 @@ describe('OverviewDashboardView states', () => {
     expect(html).toContain('No dataset loaded');
     expect(html).toContain('No dataset imported yet');
     expect(html).toContain('href="/imports"');
-    expect(html).toContain('Go to Imports');
+    expect(html).toContain('Import workbook');
   });
 
   it('renders the loading state with status semantics', () => {
@@ -122,6 +122,8 @@ describe('OverviewDashboardView states', () => {
     expect(html).toContain('0 min');
     expect(html).toContain('Request → Close');
     expect(html).toContain('0%');
+    expect(html).toContain('Cycle Time Profile');
+    expect(html).toContain('Case Outcome Distribution');
     expect(html).not.toContain('Unknown');
   });
 

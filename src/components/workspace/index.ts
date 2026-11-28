@@ -1,7 +1,13 @@
 export { ActionControl } from './ActionControl';
 export type { ActionControlProps, WorkspaceAction } from './ActionControl';
 
-export { KpiCard } from './KpiCard';
+export { AnalysisPanel } from './AnalysisPanel';
+export type { AnalysisPanelProps } from './AnalysisPanel';
+
+export { ActionPanel } from './ActionPanel';
+export type { ActionPanelProps } from './ActionPanel';
+
+export { KpiCard, KpiCard as MetricCard } from './KpiCard';
 export type {
   KpiAccent,
   KpiCardProps,
