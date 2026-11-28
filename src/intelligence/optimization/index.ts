@@ -102,7 +102,7 @@ export function classifyRoute(
   // Do not treat "Standard", "authorized", "expedited", or "fasttrack" labels as approval.
   const hasExplicitApproved =
     caseInputsForRoute.length > 0 &&
-    caseInputsForRoute.some((ci) => ci.routeAuthorization === 'Approved');
+    caseInputsForRoute.every((ci) => ci.routeAuthorization === 'Approved');
 
   if (hasExplicitApproved) {
     return 'approved_alternative';
@@ -175,13 +175,20 @@ export function evaluateRouteMetrics(
     caseIds.push(c.caseId);
     (c.evidenceIds || []).forEach((id) => evidenceIdsSet.add(id));
 
-    // Data quality check
-    if (c.dataQuality !== 'complete') {
+    // Data quality check (partial, unreliable, or invalid)
+    if (
+      c.dataQuality !== 'complete' ||
+      c.flags.some((f) => f.includes('PARTIAL') || f.includes('UNRELIABLE') || f.includes('DATA_QUALITY'))
+    ) {
       hasPartialOrInvalid = true;
     }
 
     // Evidence gap check
-    if (!c.evidenceIds || c.evidenceIds.length === 0 || c.flags.includes('EVIDENCE_GAP')) {
+    if (
+      !c.evidenceIds ||
+      c.evidenceIds.length === 0 ||
+      c.flags.some((f) => f.includes('EVIDENCE_GAP'))
+    ) {
       hasEvidenceGap = true;
     }
 
@@ -190,11 +197,12 @@ export function evaluateRouteMetrics(
       incompleteCount += 1;
     }
 
-    // Unknown route check
+    // Unknown, ambiguous, or novel route check
     if (
       c.route.toLowerCase() === 'unknown' ||
       c.route.startsWith('Ambiguous') ||
-      c.flags.includes('UNKNOWN_ROUTE')
+      c.flags.includes('UNKNOWN_ROUTE') ||
+      c.flags.some((f) => f.includes('UNKNOWN') || f.includes('AMBIGUOUS') || f.includes('NOVEL'))
     ) {
       hasUnknownRoute = true;
     }
@@ -206,15 +214,24 @@ export function evaluateRouteMetrics(
         hasUnauthorizedAlternative = true;
       }
     }
-    if (c.flags.includes('UNAUTHORIZED_ALTERNATIVE') || c.flags.some((f) => f.includes('UNAUTHORIZED'))) {
+    if (
+      c.flags.includes('UNAUTHORIZED_ALTERNATIVE') ||
+      c.flags.some((f) => f.includes('UNAUTHORIZED'))
+    ) {
       hasUnauthorizedAlternative = true;
     }
 
     // Conformance flags on case
-    if (c.flags.includes('MISSING_MANDATORY') || c.flags.some((f) => f.includes('NON_COMPLIANT'))) {
+    if (
+      c.flags.includes('MISSING_MANDATORY') ||
+      c.flags.some((f) => f.includes('NON_COMPLIANT') || f.includes('MISSING_MANDATORY'))
+    ) {
       hasMissingMandatory = true;
     }
-    if (c.flags.includes('MANDATORY_ORDER_GAP')) {
+    if (
+      c.flags.includes('MANDATORY_ORDER_GAP') ||
+      c.flags.some((f) => f.includes('MANDATORY_ORDER'))
+    ) {
       hasMandatoryOrderGap = true;
     }
 
@@ -269,6 +286,17 @@ export function evaluateRouteMetrics(
     }
 
     // Timing safety / overlapping check
+    if (
+      c.flags.some(
+        (f) =>
+          f.includes('OVERLAP') ||
+          f.includes('UNSAFE_TIMING') ||
+          f.includes('TIMING_GAP')
+      )
+    ) {
+      hasUnsafeTiming = true;
+    }
+
     if (c.activities && c.activities.length > 0) {
       for (let i = 0; i < c.activities.length; i++) {
         const act = c.activities[i];
@@ -284,6 +312,9 @@ export function evaluateRouteMetrics(
         if (i > 0) {
           const prev = c.activities[i - 1];
           if (prev.startMs != null && act.startMs != null && act.startMs < prev.startMs) {
+            hasUnsafeTiming = true;
+          }
+          if (prev.endMs != null && act.startMs != null && act.startMs < prev.endMs) {
             hasUnsafeTiming = true;
           }
         }
