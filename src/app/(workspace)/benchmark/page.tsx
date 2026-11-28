@@ -1,3 +1,5 @@
-export default function Page() {
-  return <section><h1>Benchmark</h1><p>This module is under development.</p></section>;
+import { BenchmarkWorkspaceView } from '@/components/workspace/benchmark';
+
+export default function BenchmarkPage() {
+  return <BenchmarkWorkspaceView state={{ status: 'empty' }} />;
 }
