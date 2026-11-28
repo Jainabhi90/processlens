@@ -115,7 +115,7 @@ describe('Base REST API Endpoints Contract & Status Codes', () => {
   it('returns 400 for invalid query parameters in GET /api/v1/datasets/:id/cases', async () => {
     // Seed dataset first
     defaultDatasetService.saveDatasetAtomic(
-      { datasetId: 'ds-seeded', inputHash: 'seed', scenario: 'procurement', schemaVersion: '2', cases: [], sop: [], events: [], policies: [], actors: [], issues: [], sourceRecords: [] },
+      { datasetId: 'ds-seeded', inputHash: 'seed', scenario: 'procurement', schemaVersion: '2', cases: [], sop: [], events: [], policies: [], employees: [], sourceRecords: [], issues: [] },
       { datasetId: 'ds-seeded', inputHash: 'seed', engineVersion: '0.2.0', cases: [], findings: [] }
     );
 
@@ -129,7 +129,7 @@ describe('Base REST API Endpoints Contract & Status Codes', () => {
 
   it('returns 404 for unknown case in GET /api/v1/datasets/:id/cases/:caseId', async () => {
     defaultDatasetService.saveDatasetAtomic(
-      { datasetId: 'ds-seeded', inputHash: 'seed', scenario: 'procurement', schemaVersion: '2', cases: [], sop: [], events: [], policies: [], actors: [], issues: [], sourceRecords: [] },
+      { datasetId: 'ds-seeded', inputHash: 'seed', scenario: 'procurement', schemaVersion: '2', cases: [], sop: [], events: [], policies: [], employees: [], sourceRecords: [], issues: [] },
       { datasetId: 'ds-seeded', inputHash: 'seed', engineVersion: '0.2.0', cases: [], findings: [] }
     );
 

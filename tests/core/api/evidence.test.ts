@@ -24,9 +24,7 @@ describe('Source Evidence Resolution & Row Preservation (T20)', () => {
       { eventId: 'EVT-101', caseId: 'CASE-EVD-1', activity: 'PR Creation', lifecycle: 'Start', tsMs: 1100, actorId: 'User-A', department: 'Supply', system: 'SAP', stepInstance: 'S1', sourceRow: 42 },
       { eventId: 'EVT-102', caseId: 'CASE-EVD-1', activity: 'PR Creation', lifecycle: 'Complete', tsMs: 1200, actorId: 'User-A', department: 'Supply', system: 'SAP', stepInstance: 'S1', sourceRow: 43 },
     ],
-    policies: [],
-    actors: [],
-    sourceRecords: [],
+    policies: [], employees: [], sourceRecords: [],
     issues: [{ sheet: 'Events', row: 42, code: 'TIMING_NOTE', message: 'Note', severity: 'warning', caseId: 'CASE-EVD-1', eventIds: ['EVT-101'] }],
   };
 

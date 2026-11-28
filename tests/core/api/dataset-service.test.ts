@@ -26,10 +26,8 @@ describe('DatasetService Orchestration & Lifecycle', () => {
       { eventId: 'E2', caseId: 'C1', activity: 'Purchase Request', lifecycle: 'Complete', tsMs: 1200, actorId: 'U1', department: 'Proc', system: 'ERP', stepInstance: 'S1', sourceRow: 3 },
       { eventId: 'E3', caseId: 'C2', activity: 'Purchase Request', lifecycle: 'Start', tsMs: 2100, actorId: 'U2', department: 'Sales', system: 'ERP', stepInstance: 'S2', sourceRow: 4 },
     ],
-    policies: [],
-    actors: [],
+    policies: [], employees: [], sourceRecords: [],
     issues: [],
-    sourceRecords: [],
   };
 
   const sampleSnapshot: Snapshot = {

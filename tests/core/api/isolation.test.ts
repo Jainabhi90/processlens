@@ -15,10 +15,8 @@ describe('Dataset Isolation & Scope Boundary (T11)', () => {
     cases: [{ caseId: 'CASE-SHARED-ID', openedAtMs: 1000, status: 'Completed', routeAuthorization: 'Auth-A', priority: 'High', complexity: 'Low', channel: 'Web', site: 'Site-A' }],
     sop: [{ route: 'Route-A', sequence: 1, activity: 'Action-A', control: 'Mandatory' }],
     events: [{ eventId: 'EVT-A1', caseId: 'CASE-SHARED-ID', activity: 'Action-A', lifecycle: 'Start', tsMs: 1100, actorId: 'UserA', department: 'DeptA', system: 'SysA', stepInstance: 'STP-A', sourceRow: 10 }],
-    policies: [],
-    actors: [],
+    policies: [], employees: [], sourceRecords: [],
     issues: [],
-    sourceRecords: [],
   };
 
   const snapshotA: Snapshot = {
@@ -50,10 +48,8 @@ describe('Dataset Isolation & Scope Boundary (T11)', () => {
     cases: [{ caseId: 'CASE-SHARED-ID', openedAtMs: 2000, status: 'In progress', routeAuthorization: 'Auth-B', priority: 'Low', complexity: 'High', channel: 'Email', site: 'Site-B' }],
     sop: [{ route: 'Route-B', sequence: 1, activity: 'Action-B', control: 'Required' }],
     events: [{ eventId: 'EVT-B1', caseId: 'CASE-SHARED-ID', activity: 'Action-B', lifecycle: 'Start', tsMs: 2100, actorId: 'UserB', department: 'DeptB', system: 'SysB', stepInstance: 'STP-B', sourceRow: 99 }],
-    policies: [],
-    actors: [],
+    policies: [], employees: [], sourceRecords: [],
     issues: [],
-    sourceRecords: [],
   };
 
   const snapshotB: Snapshot = {

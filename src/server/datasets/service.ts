@@ -43,9 +43,9 @@ export class DatasetService implements CanonicalDatasetService {
     return result.report;
   }
 
-  saveDatasetAtomic(dataset: NormalizedDataset, snapshot: Snapshot, conformance: ConformanceResult[] = [], health?: ImportResult, name = ''): DatasetMetadata {
+  saveDatasetAtomic(dataset: DeepReadonly<NormalizedDataset>, snapshot: DeepReadonly<Snapshot>, conformance: DeepReadonly<ConformanceResult[]> = [], health?: ImportResult, name = ''): DatasetMetadata {
     if (dataset.datasetId !== snapshot.datasetId || dataset.inputHash !== snapshot.inputHash) throw new Error('Snapshot identity mismatch.');
-    const report: ImportResult = health ?? { datasetId: dataset.datasetId, status: 'ready', counts: { rawEvents: dataset.events.length, accepted: dataset.events.length, ignored: 0, quarantined: 0, cases: dataset.cases.length }, issues: dataset.issues };
+    const report: ImportResult = health ?? { datasetId: dataset.datasetId, status: 'ready', counts: { rawEvents: dataset.events.length, accepted: dataset.events.length, ignored: 0, quarantined: 0, cases: dataset.cases.length }, issues: dataset.issues.map(i => ({ ...i, eventIds: [...i.eventIds] })) };
     if (report.status === 'rejected' || report.datasetId !== dataset.datasetId) throw new Error('Invalid import health identity.');
     const row: DatasetRow = { id: dataset.datasetId, sha256: dataset.inputHash, scenario: dataset.scenario, imported_at: Date.now(), schema_version: dataset.schemaVersion, input_json: JSON.stringify(dataset), status: report.status, name };
     withTransaction(this.db, () => {
@@ -108,7 +108,7 @@ export class DatasetService implements CanonicalDatasetService {
     return { ...structuredClone(data), cases: result.allMatching as CaseResult[], matchingEvents: data.dataset.events.filter(e => ids.has(e.caseId)), cohortFilter: filter };
   }
 
-  private metadata(row: DatasetRow, dataset: NormalizedDataset, health: ImportResult, engineVersion: string): DatasetMetadata {
+  private metadata(row: DatasetRow, dataset: DeepReadonly<NormalizedDataset>, health: ImportResult, engineVersion: string): DatasetMetadata {
     return { datasetId: row.id, name: row.name || row.scenario, inputHash: row.sha256, scenario: scenarioSchema.parse(row.scenario), importedAtMs: row.imported_at, schemaVersion: row.schema_version, engineVersion, status: health.status === 'ready' ? 'ready' : 'partial', counts: { cases: dataset.cases.length, events: dataset.events.length, completed: dataset.cases.filter(c => c.status === 'Completed').length, inProgress: dataset.cases.filter(c => c.status === 'In progress').length, unknown: dataset.cases.filter(c => c.status === 'Unknown').length }, health };
   }
 }

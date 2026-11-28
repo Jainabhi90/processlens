@@ -2,4 +2,4 @@ export * from './filters';
 export * from './pipeline';
 export * from './service';
 export * from './storage';
-export * from './types';
+export type { CaseDetail, CasePage, CohortFilter, DatasetFilters, DatasetMetadata, DatasetSnapshot, Scenario } from './types';
