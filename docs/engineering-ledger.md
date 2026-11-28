@@ -1,5 +1,25 @@
 # Engineering ledger
 
+## Master Engineering Takeover Final Release Sign-Off, 29 November 2026 IST
+
+Final Master Integration & Release executed by Abhi (sole remaining production owner). Sarief involvement completely cancelled. All contributions from Arya and Goral reconciled and preserved.
+- Integration Candidate HEAD SHA: `01b93d2c52934cbc15a9682355af69e726c4ade4`.
+- Reconciled deliveries across all five assignments:
+  1. AG-01 (`e06f40c`): Live workspace context, 125-case server pagination, `LiveCaseList`, `toComplianceFindingRecord`, `evidence_gaps` boundary defense, core security suites.
+  2. AG-02 (`84edb56`): C12–C17 simulation/optimization corrections, simulation safety bounds, conformance guard in route evaluation, statistical parity with nearest-rank duration metrics.
+  3. AG-03 (`a5e9f33`): Historical risk/replay API alignment, prefix slicing, immutable replay state tracking, snapshot consistency.
+  4. AG-04 (`961b326`): Intelligence frontend integration (`ReplayDashboard.tsx`, `RiskWarningsPanel.tsx`), canonical envelope consumption (`data.risks`, `data.entries`), browser journey acceptance suites.
+  5. AG-05 (`a406d27`): Consolidated release acceptance runner, pipeline latency benchmark, hermetic offline verification, goral audit suites.
+- Canonical Release Gates (Q1–Q8): 100% VERIFIED PASS.
+  - Q1: All 4 official workbooks (`PS03_1` through `PS03_4`) + synthetic unseen workbook pass all verifications.
+  - Q2: Real upload-to-export workspace journey with full 125-case pagination and live context.
+  - Q3: Database reopen, dataset switching isolation, filter/export parity PASS.
+  - Q4: Historical cutoff, replay digital twin determinism, and simulation safety PASS.
+  - Q5: Formula injection escaping (`=`, `+`, `-`, `@`), numeric preservation, zip bomb defense PASS.
+  - Q6: Production pipeline latency measured 52–82ms (budget < 3000ms); zero network calls hermetic offline PASS.
+  - Q7: `pnpm typecheck` clean (0 errors), `pnpm lint` clean (0 errors), `next build --webpack` clean across all 24 routes.
+  - Q8: Consolidated release readiness sign-off complete. Total test suite: 72 test files, 545 tests (100% GREEN, 0 failures).
+
 ## Master Engineering Takeover Launch, 29 November 2026 IST
 
 Master Engineering Takeover initiated by Abhi (sole remaining production owner). Sarief involvement cancelled; invitations inactive. Arya/Goral deliveries preserved.
