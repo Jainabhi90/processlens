@@ -34,3 +34,10 @@ AG-04 may provide dependency injection only in explicit test/development composi
 Before coding, report pwd, branch, base SHA, dirty state and owned paths. Before handoff, report head SHA, actual command outputs, unresolved issues and PR URL. Commit only owned changes, push your branch if permitted, and create a draft PR targeting feat/abhi-core-engine. Dependency/shared contract updates require lead review.
 
 Only the lead integrates, in order AG-01, AG-02, AG-03, AG-04, AG-05. Each review fetches remote, verifies head/base, inspects incremental diff and ownership, tests algorithms/security and checks exact-head CI. After core acceptance Arya reviews Abhi core, then the lead merges the reviewed core PR into main before Arya/Goral integration. No release tag before actual release gates.
+
+
+## Accepted core takeover checkpoint, 28 November 2026 IST
+
+AG-01 through AG-05 have been reviewed and merged through their existing PRs #4-#8 into feat/abhi-core-engine. Core code checkpoint: 50013c613c5b46d02a29c1ba544c9ff3b6295a4d. Canonical service exports datasetService from src/server/datasets/service.ts. Consumers use getDatasetSnapshot(id), listCases(id, filters) and getCase(id, caseId), with explicit selected dataset identity. See src/contracts/handoff.ts for exact return shapes; full health and conformance are now persisted. Shared filters are src/contracts/filters.ts. Production composition requires no registration.
+
+All 198 core tests and build pass; official and actual unseen XLSX imports, exports, filter parity, evidence isolation and restart have HTTP evidence. Teammates should consume this accepted core checkpoint rather than historical candidate worktrees. Main publication still requires independent Arya review, Goral Issue #13 canonical Finding compatibility, Arya Issues #11/#14 and remaining UI/intelligence product gates. Latest-main candidate retains 11 Finding type errors and three independent optimization guard failures. No main merge or release tag is authorized by these internal acceptance results.
