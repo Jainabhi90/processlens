@@ -72,3 +72,5 @@
   gap: 0.625rem;
   margin-top: 0.25rem;
 }
+.diagnostics { margin-top:.75rem; color:var(--pl-ink-muted); font-size:.875rem; }
+.diagnostics summary { cursor:pointer; }

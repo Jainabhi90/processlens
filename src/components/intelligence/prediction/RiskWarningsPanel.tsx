@@ -190,7 +190,7 @@ export function RiskWarningsPanel({
           <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
             {items.length}
           </div>
-          <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Active process cases</span>
+          <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Opened cases without terminal completion</span>
         </div>
 
         <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 8, padding: '1rem' }}>
@@ -262,22 +262,7 @@ export function RiskWarningsPanel({
         })}
       </div>
 
-      {/* Observational Notice Banner */}
-      <div
-        role="note"
-        style={{
-          background: '#f8fafc',
-          border: '1px solid #e2e8f0',
-          borderRadius: 8,
-          padding: '0.75rem 1rem',
-          fontSize: '0.8rem',
-          color: '#475569',
-        }}
-      >
-        <strong>Chapter 26 Observational Notice:</strong> Predictive risk calculations compare currently observed
-        in-flight elapsed duration against historical cohort duration distributions. They represent statistical
-        correlation from empirical records, not guarantees or causal proofs.
-      </div>
+      <p style={{fontSize:'.85rem',color:'#475569'}}>Historical comparisons suggest where to investigate. They do not prove a cause or guarantee an outcome.</p>
 
       {/* Risk Table */}
       <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden' }}>
@@ -408,16 +393,14 @@ export function RiskWarningsPanel({
 
       {/* Global Dataset Limitations */}
       {allLimitations && allLimitations.length > 0 && (
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 8, padding: '1rem' }}>
-          <h4 style={{ fontSize: '0.85rem', fontWeight: 700, margin: '0 0 0.5rem', color: '#0f172a' }}>
-            Risk Engine Observational Limitations
-          </h4>
+        <details style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 8, padding: '1rem' }}>
+          <summary style={{cursor:'pointer',fontWeight:600}}>Risk Engine Observational Limitations</summary>
           <ul style={{ margin: 0, paddingLeft: '1.25rem', fontSize: '0.8rem', color: '#64748b' }}>
             {allLimitations.map((l, i) => (
               <li key={i}>{l}</li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
     </div>
   );

@@ -113,6 +113,7 @@ export function buildOverviewMetricsFromApi(
           steps: variant.path,
           caseCount: variant.caseCount,
           sharePct: variant.percentage,
+          ...(variant.medianElapsedMin !== undefined ? { medianElapsedMin: variant.medianElapsedMin } : {}),
         }))
       : null;
 
@@ -125,7 +126,7 @@ export function buildOverviewMetricsFromApi(
     totalCases: metadata.counts.cases,
     completedCases: metadata.counts.completed,
     incompleteCases: metadata.counts.inProgress,
-    mandatoryGaps: null,
+    mandatoryGaps: discovery?.mandatoryGaps ?? null,
     medianElapsedMin,
     elapsedSubtitle,
     leadingBottleneck: bottlenecks[0] ?? null,

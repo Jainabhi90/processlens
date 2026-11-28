@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StatusLabel } from '../StatusLabel';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { WorkbookGuide } from '../onboarding/WorkbookGuide';
+import actions from '../ActionControl.module.css';
 import { useOptionalWorkspaceDataset } from '../navigation/DatasetContext';
 import { ImportValidationReport } from './ImportValidationReport';
 import { WorkbookImportForm } from './WorkbookImportForm';
@@ -27,8 +30,11 @@ export interface ImportsWorkspaceViewProps {
 export function ImportsWorkspaceView({
   report: initialReport = null,
 }: ImportsWorkspaceViewProps) {
+  const router = useRouter();
   const workspace = useOptionalWorkspaceDataset();
-  const [serviceReady, setServiceReady] = useState(true);
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
+  const [serviceReady, setServiceReady] = useState<boolean | null>(null);
+  const [maxUploadBytes, setMaxUploadBytes] = useState(DEFAULT_MAX_UPLOAD_BYTES);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [report, setReport] = useState<ImportValidationReportData | null>(
     initialReport,
@@ -36,6 +42,7 @@ export function ImportsWorkspaceView({
   const [uploadError, setUploadError] =
     useState<ImportValidationReportProps['error']>(null);
 
+  const errorRef = useRef<HTMLElement | null>(null);
   const submittingRef = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -46,9 +53,11 @@ export function ImportsWorkspaceView({
       cache: 'no-store',
       signal: controller.signal,
     })
-      .then((res) => {
+      .then(async (res) => {
+        const body = await res.json();
         if (!controller.signal.aborted) {
           setServiceReady(res.ok);
+          if (typeof body.data?.maxUploadBytes === 'number') setMaxUploadBytes(body.data.maxUploadBytes);
         }
       })
       .catch(() => {
@@ -61,7 +70,17 @@ export function ImportsWorkspaceView({
       controller.abort();
       abortControllerRef.current?.abort();
     };
-  }, []);
+  }, [connectionAttempt]);
+
+  useEffect(() => {
+    if (report?.datasetId && workspace?.status === 'ready' && workspace.activeDatasetId === report.datasetId) {
+      router.push('/');
+    }
+  }, [report?.datasetId, workspace?.status, workspace?.activeDatasetId, router]);
+
+  useEffect(() => {
+    if (uploadError || report?.status === 'rejected') errorRef.current?.focus();
+  }, [uploadError, report]);
 
   const handleSubmit = useCallback(
     async (payload: { scenario: string; file: File }) => {
@@ -133,41 +152,39 @@ export function ImportsWorkspaceView({
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerText}>
-          <h1 className={styles.title}>Imports</h1>
-          <p className={styles.subtitle}>
-            Select a scenario, stage a single .xlsx process workbook, and review
-            sheet-level validation diagnostics.
-          </p>
+          <h1 className={styles.title}>Analyze your process</h1>
+          <p className={styles.subtitle}>Upload your event log. Find delays, inspect cases and test improvements.</p>
         </div>
-        <StatusLabel
-          label={serviceReady ? 'Import service ready' : 'Import service unavailable'}
-          tone={serviceReady ? 'success' : 'warning'}
-          size="md"
-        />
       </header>
-
-      <div className={styles.twoPane}>
-        <div className={styles.formColumn}>
-          <WorkbookImportForm
-            title="1. Select Scenario & Workbook"
-            scenarioOptions={DEFAULT_IMPORT_SCENARIO_OPTIONS}
-            maxUploadBytes={DEFAULT_MAX_UPLOAD_BYTES}
-            serviceReady={serviceReady}
-            isSubmitting={isSubmitting}
-            onSubmit={handleSubmit}
-          />
-        </div>
-
-        <div className={styles.reportColumn}>
-          <ImportValidationReport
-            title="2. Validation Report"
-            report={report}
-            isLoading={isSubmitting}
-            error={uploadError}
-            emptyDescription="Validation status, disposition counts, and sheet-level issues will appear here after an .xlsx workbook is submitted."
-          />
-        </div>
-      </div>
+      <ol className={styles.steps} aria-label="Import steps">
+        <li><span>1</span> Choose workbook</li><li aria-current={isSubmitting ? 'step' : undefined}><span>2</span> Import & analyze</li><li><span>3</span> Explore results</li>
+      </ol>
+      <WorkbookImportForm
+        title="Import your workbook"
+        scenarioOptions={DEFAULT_IMPORT_SCENARIO_OPTIONS}
+        maxUploadBytes={maxUploadBytes}
+        serviceReady={serviceReady === true}
+        checkingConnection={serviceReady === null}
+        onFileSelect={() => { setReport(null); setUploadError(null); }}
+        pendingNotice={serviceReady === null ? 'Checking the workspace connection…' : 'Cannot connect to your workspace. Retry below. Your selected file is still here.'}
+        onRetryConnection={() => { setServiceReady(null); setConnectionAttempt(value => value + 1); }}
+        isSubmitting={isSubmitting}
+        onSubmit={handleSubmit}
+      />
+      {report?.datasetId ? <div className={styles.successActions} role="status">
+        <strong>Imported {report.counts.cases ?? 'your'} cases. Opening your results…</strong>
+        {workspace?.status === 'error' ? <button type="button" onClick={() => workspace.refreshDatasets(report.datasetId)}>Retry opening results</button> : null}
+        {workspace?.activeDatasetId === report.datasetId ? <Link className={actions.actionPrimary} href="/">Open results</Link> : null}
+      </div> : null}
+      {uploadError || report?.status === 'rejected' ? <section ref={errorRef} tabIndex={-1} className={styles.problem} role="alert">
+        <h2>{uploadError ? 'Your file could not be imported' : 'This workbook needs a few changes'}</h2>
+        <p>{uploadError?.message ?? 'Use the event-log template below. The report identifies the sheets and rows to fix.'}</p>
+        {report?.issues?.length ? <ul>{report.issues.slice(0, 5).map((issue, index) => <li key={index}>{issue.reason}</li>)}</ul> : null}
+        <a className={actions.actionSecondary} href="/api/v1/examples/template" download>Download the correct template</a>
+        {report ? <details className={styles.details}><summary>Full validation report</summary><ImportValidationReport report={report} /></details> : null}
+      </section> : null}
+      <WorkbookGuide />
+      {report && report.status !== 'rejected' ? <details className={styles.details}><summary>View import quality report</summary><ImportValidationReport report={report} /></details> : null}
     </div>
   );
 }

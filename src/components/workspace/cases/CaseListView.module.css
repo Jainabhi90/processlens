@@ -307,3 +307,7 @@
   display: flex;
   gap: 0.5rem;
 }
+
+.advancedFilters { grid-column:1 / -1; min-width:0; }
+.advancedFilters summary { cursor:pointer; font-size:.875rem; color:var(--pl-ink-secondary); font-weight:600; }
+.advancedFilters .filterBar { margin-top:.75rem; box-shadow:none; padding:0; border:0; }

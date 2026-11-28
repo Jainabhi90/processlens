@@ -317,7 +317,9 @@ export function analyzeDepartmentHandoffs(
       status,
       observedFinding: `Cases involving cross-department handoffs (N = ${nWith}) exhibited an observed average wait time of ${stats.delayedCohortMean ?? 'N/A'} min compared to ${stats.baselineCohortMean ?? 'N/A'} min for cases completed within a single department (N = ${nWithout}), representing an observed difference of ${diffText}.`,
       supportingStatistics: stats,
-      hypothesis: `Cases requiring cross-departmental coordination are statistically associated with extended queue times between handoff points. This association reflects potential friction at organizational interfaces rather than individual processing speed.`,
+      hypothesis: status === 'sufficient_evidence'
+        ? `Cross-department cases show an observed difference in queue time. Inspect the recorded transitions before attributing a cause.`
+        : `There is insufficient evidence of a statistically supported queue-time difference between cases with and without department handoffs.`,
       limitation: `Observational timing correlation does not establish causality. Cohorts may differ systematically in initial scope or priority, and handoff delays may reflect scheduled batch reviews or organizational shift schedules rather than transfer inefficiency.`,
       recommendedHumanInvestigation: `Audit the top handoff transitions (${handoffsByPair.slice(0, 3).map((p) => `${p.fromDepartment}->${p.toDepartment}`).join(', ') || 'N/A'}) to examine whether cross-departmental queues result from asynchronous inbox polling or batch dispatch policies.`,
       sourceCaseIds: sourceCases,

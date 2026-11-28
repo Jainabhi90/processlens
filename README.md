@@ -24,3 +24,7 @@ See [architecture](ARCHITECTURE.md) and [API contracts](docs/api-contracts.md) f
 See [starter file layout](docs/file-structure.md) for the module and route locations.
 
 Five-agent execution uses [isolated handoffs](docs/agent-handoffs.md), [frozen contract decisions](docs/contract-decisions.md) and the [engineering ledger](docs/engineering-ledger.md). Read AGENTS.md before editing. Foundation readiness is distinct from feature/release acceptance.
+
+## Hosted workspace
+
+Hosted workspace storage uses a connected **private Vercel Blob store** (server-only `BLOB_READ_WRITE_TOKEN`, or `BLOB_STORE_ID` plus OIDC). Supabase is an optional adapter using `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and [the private schema](docs/durable-storage.sql). Local development uses SQLite when neither remote adapter is configured. See [durable storage, import behavior and acceptance checks](docs/product-experience.md).

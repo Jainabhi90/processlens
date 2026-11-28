@@ -12,7 +12,7 @@ export function serverConfig(env: Record<string, string | undefined> = process.e
   const config = envSchema.parse(env);
   return {
     dataDir: resolve(config.DATA_DIR),
-    maxUploadBytes: config.MAX_UPLOAD_MB * 1024 * 1024,
+    maxUploadBytes: Math.min(config.MAX_UPLOAD_MB, env.VERCEL ? 4 : 10) * 1024 * 1024,
     maxEventRows: config.MAX_EVENT_ROWS,
     maxExpandedBytes: config.MAX_EXPANDED_MB * 1024 * 1024,
     maxArchiveEntries: config.MAX_ARCHIVE_ENTRIES,

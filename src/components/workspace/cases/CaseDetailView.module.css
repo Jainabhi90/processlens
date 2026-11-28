@@ -389,3 +389,8 @@
     transition: none;
   }
 }
+.controlNotice { padding:1rem 1.25rem; border:1px solid var(--pl-amber-border); border-radius:.75rem; background:var(--pl-amber-bg); color:var(--pl-amber-text); }
+.controlNotice p { margin:.4rem 0 0; line-height:1.6; font-size:.9375rem; }
+
+.details summary { cursor:pointer; font-weight:600; font-size:.875rem; padding:1rem; border:1px solid var(--pl-border); border-radius:.75rem; background:var(--pl-surface); }
+.details[open] > section, .details[open] > div { margin-top:1rem; }

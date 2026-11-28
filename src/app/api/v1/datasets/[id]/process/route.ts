@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import type { CaseResult, SOPStep } from '@/contracts';
+import { calculateDurationStats } from '@/intelligence/analytics';
 import { analyzeProcess } from '@/intelligence/discovery';
 import { defaultDatasetService } from '@/server/datasets';
 import { failure, ok } from '@/server/http';
@@ -13,7 +14,13 @@ export function GET(_request: NextRequest, context: { params: Promise<{ id: stri
       const { dataset, snapshot, metadata } = data;
       const cases = structuredClone(snapshot.cases) as CaseResult[];
       const sop = structuredClone(dataset.sop) as SOPStep[];
-      return ok(analyzeProcess(cases, sop), {
+      const discovery = analyzeProcess(cases, sop);
+      const byId = new Map(cases.map(c => [c.caseId, c]));
+      discovery.variants = discovery.variants.map(variant => ({ ...variant,
+        medianElapsedMin: calculateDurationStats(variant.caseIds.map(id => byId.get(id)).filter(c => c?.status === 'Completed' && c.elapsedKind === 'final').map(c => c?.elapsedMin)).median,
+      }));
+      discovery.mandatoryGaps = data.conformance.filter(c => c.flags.includes('MISSING_MANDATORY')).length;
+      return ok(discovery, {
         datasetId: metadata.datasetId,
         schemaVersion: metadata.schemaVersion,
         engineVersion: metadata.engineVersion,

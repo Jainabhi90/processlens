@@ -2,6 +2,7 @@ import type { CaseResult, CaseInput, Event, SOPStep } from '../../contracts';
 import {
   investigateRootCauses,
   type RootCauseInvestigationSummary,
+  type InvestigationOptions,
 } from '../root-cause';
 
 export interface DurationStats {
@@ -378,12 +379,13 @@ export function computeProcessAnalytics(
   cases: CaseResult[],
   caseInputs: CaseInput[] = [],
   events: Event[] = [],
-  sopSteps: SOPStep[] = []
+  sopSteps: SOPStep[] = [],
+  options: InvestigationOptions = {}
 ): ProcessAnalyticsSummary {
   const elapsed = calculateElapsedStats(cases);
   const activities = calculateActivityPerformance(cases);
   const rankings = rankBottlenecks(activities);
-  const rootCause = investigateRootCauses(cases, caseInputs, events, sopSteps);
+  const rootCause = investigateRootCauses(cases, caseInputs, events, sopSteps, options);
 
   return {
     totalCases: cases.length,

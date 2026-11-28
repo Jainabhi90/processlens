@@ -497,7 +497,10 @@ describe('AR-06: Historical Predictive Risk', () => {
     const response = computeHistoricalRisks('ds-risk', 5000, baseHistoricalEvents, baseHistoricalCases);
     expect(response.asOfMs).toBe(5000);
     expect(response.trainingCutoffMs).toBe(5000);
-    expect(response.risks.length).toBe(10);
+    // All ten training cases have already reached terminal completion.
+    // They must remain available to train active targets, not appear as waiting.
+    expect(response.risks).toHaveLength(0);
+    expect(estimateHistoricalPredictiveRisk('HIST-1', 5000, baseHistoricalEvents, baseHistoricalCases).caseState).toBe('completed');
 
     const canonicalRisk = toCanonicalRisk(
       estimateHistoricalPredictiveRisk('HIST-1', 5000, baseHistoricalEvents, baseHistoricalCases)

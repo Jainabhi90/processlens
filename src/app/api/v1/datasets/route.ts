@@ -1,14 +1,15 @@
 import { ENGINE_VERSION, SCHEMA_VERSION, scenarioSchema } from '../../../../contracts';
 import { serverConfig } from '../../../../server/config';
-import { datasetService, OversizedUploadError } from '../../../../server/datasets';
-import { failure, internalFailure, ok } from '../../../../server/http';
+import { datasetService, OversizedUploadError, StorageUnavailableError } from '../../../../server/datasets';
+import { failure, internalFailure, ok, isSameOriginRequest } from '../../../../server/http';
 export const runtime = 'nodejs';
 const meta = { datasetId: null, schemaVersion: SCHEMA_VERSION, engineVersion: ENGINE_VERSION };
 export async function GET() {
-  try { return ok(await datasetService.listDatasets(), meta); } catch { return internalFailure(); }
+  try { return ok(await datasetService.listDatasets(), meta); } catch (error) { return error instanceof StorageUnavailableError ? failure(503, 'STORAGE_UNAVAILABLE', error.message) : internalFailure(error); }
 }
 export async function POST(request: Request) {
   try {
+    if (!isSameOriginRequest(request)) return failure(403, 'ORIGIN_MISMATCH', 'Upload from this workspace only.');
     const config = serverConfig();
     const limit = config.maxUploadBytes + 65536;
     const length = request.headers.get('content-length');
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
     return ok(report, { ...meta, datasetId: report.datasetId }, 201);
   } catch (error) {
     if (error instanceof OversizedUploadError) return failure(413, 'PAYLOAD_TOO_LARGE', 'Upload exceeds size limit.');
-    return internalFailure();
+    if (error instanceof StorageUnavailableError) return failure(503, 'STORAGE_UNAVAILABLE', error.message);
+    return internalFailure(error);
   }
 }

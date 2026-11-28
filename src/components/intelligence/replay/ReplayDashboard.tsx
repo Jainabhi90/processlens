@@ -188,8 +188,10 @@ export function ReplayDashboard({
   const handleStep = (delta: number) => {
     if (!timeline || timeline.minMs === null || timeline.maxMs === null) return;
     stopPlayback();
-    const stepSize = Math.max(100, Math.round((timeline.maxMs - timeline.minMs) / 50));
-    const next = Math.max(timeline.minMs, Math.min(timeline.maxMs, cursorMs + delta * stepSize));
+    const timestamps = [...new Set(timeline.entries.map(entry => entry.tsMs))].sort((a, b) => a - b);
+    const next = delta > 0
+      ? timestamps.find(ts => ts > cursorMs) ?? timeline.maxMs
+      : timestamps.findLast(ts => ts < cursorMs) ?? timeline.minMs;
     setCursorMs(next);
     void fetchSnapshot(datasetId, next);
   };
@@ -208,9 +210,9 @@ export function ReplayDashboard({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
+            <h2 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
               Historical Digital Twin & Timeline Replay
-            </h1>
+            </h2>
             <span
               style={{
                 fontSize: '0.75rem',
@@ -326,6 +328,7 @@ export function ReplayDashboard({
               </div>
               <input
                 type="range"
+                aria-label="Historical replay position"
                 min={timeline.minMs ?? 0}
                 max={timeline.maxMs ?? 0}
                 value={cursorMs}

@@ -8,6 +8,7 @@ import {
   WorkspaceDatasetProvider,
   useOptionalWorkspaceDataset,
 } from './DatasetContext';
+import { SampleBanner } from '../onboarding/SampleBanner';
 import { DatasetSelector } from './DatasetSelector';
 import {
   isCaseDetailPathname,
@@ -68,7 +69,7 @@ function WorkspaceNavGroups({ pathname, onNavigate }: NavGroupsProps) {
                         <NavIcon name={item.icon} />
                       </span>
                       <span className={styles.navLabel}>{item.label}</span>
-                      {active ? (
+                      {false ? (
                         <span
                           className={styles.activeIndicator}
                           aria-hidden="true"
@@ -259,7 +260,7 @@ function WorkspaceShellContent({
             </span>
             <span className={styles.brandTextGroup}>
               <span className={styles.brandTitle}>ProcessLens</span>
-              <span className={styles.brandTag}>Process analytics</span>
+              <span className={styles.brandTag}>Process intelligence</span>
             </span>
           </Link>
         </div>
@@ -324,7 +325,7 @@ function WorkspaceShellContent({
             </Link>
 
             <div className={styles.topBarContext}>
-              <span className={styles.topBarTitle}>Workspace</span>
+              <span className={styles.topBarTitle}>{WORKSPACE_NAV_ITEMS.find(item => isWorkspaceRouteActive(pathname, item))?.label ?? 'Workspace'}</span>
             </div>
           </div>
 
@@ -391,6 +392,7 @@ function WorkspaceShellContent({
 
         <main id="workspace-main" className={styles.main} tabIndex={-1} inert={isMobileMenuOpen}>
           <div className={styles.mainInner}>
+            <SampleBanner />
             <div key={pathname ?? 'root'} className={styles.routeStage}>
               {children}
             </div>

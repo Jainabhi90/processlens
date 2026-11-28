@@ -174,8 +174,9 @@ describe('W6 export helpers and LiveBenchmarkLab', () => {
         createElement(LiveBenchmarkLab),
       ),
     );
-    expect(emptyHtml).toContain('No benchmark results yet');
-    expect(emptyHtml).toContain('Download CSV');
+    expect(emptyHtml).toContain('Explore sample data');
+    expect(emptyHtml).toContain('Import your workbook');
+    expect(emptyHtml).not.toContain('Download CSV');
 
     const readyHtml = renderToStaticMarkup(
       createElement(BenchmarkWorkspaceView, {

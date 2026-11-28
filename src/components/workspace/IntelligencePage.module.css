@@ -1,0 +1,13 @@
+.page { min-width:0; display:flex; flex-direction:column; gap:1.5rem; }
+.page h1 { font-size:var(--pl-page-title) !important; letter-spacing:-.035em; line-height:1.2; }
+.page > div:first-child:has(h1) { padding-bottom:1.25rem; border-bottom:1px solid var(--pl-border); }
+.page > div:first-child:has(h1) p { font-size:1rem !important; line-height:1.6; color:var(--pl-ink-muted) !important; }
+.page input, .page select { min-height:2.75rem; font-size:.9375rem !important; }
+.page button { min-height:2.75rem; }
+.page table { font-size:.875rem; }
+.scopeNote { font-size:.875rem; color:var(--pl-ink-muted); line-height:1.6; margin:0 0 1rem; }
+.selection { padding:1.25rem; border:1px solid var(--pl-border); border-radius:.75rem; background:#fff; }
+.selection h2 { margin:0; font-size:1rem; }
+.selection p { font-size:.875rem; color:var(--pl-ink-muted); }
+.selection div { display:flex; flex-wrap:wrap; gap:.75rem; }
+.selection a { color:#12634f; font-size:.875rem; text-decoration:underline; text-underline-offset:3px; }

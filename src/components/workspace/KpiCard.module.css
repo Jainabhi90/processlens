@@ -56,8 +56,8 @@
 }
 
 .surfacePeach {
-  background-color: #ffd1b6;
-  border-color: #ebbaa0;
+  background-color: #fff;
+  border-color: #dce3e9;
   --kpi-spark: #a33f16;
 }
 
@@ -67,8 +67,8 @@
 }
 
 .surfaceMint {
-  background-color: #b6efd3;
-  border-color: #a6dcc3;
+  background-color: #fff;
+  border-color: #dce3e9;
   --kpi-spark: #00744a;
 }
 
@@ -78,8 +78,8 @@
 }
 
 .surfaceIce {
-  background-color: #d0d8ff;
-  border-color: #b9c5ef;
+  background-color: #fff;
+  border-color: #dce3e9;
   --kpi-spark: #4546aa;
 }
 
@@ -89,7 +89,7 @@
 }
 
 .surfaceLavender {
-  background-color: var(--pl-pastel-lavender, #f4f5fa);
+  background-color: #fff;
   border-color: var(--pl-pastel-lavender-border, #dfe2f0);
   --kpi-spark: #384673;
 }
@@ -213,3 +213,6 @@
     transition: none;
   }
 }
+
+.value { font-size:1.875rem; font-weight:600; }
+.label { font-size:.875rem; }

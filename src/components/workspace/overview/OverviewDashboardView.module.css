@@ -127,3 +127,10 @@
 @media (min-width: 1050px) {
   .bentoGrid { grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); }
 }
+
+.heroInsight { margin:.75rem 0 .5rem; color:#fff; font-size:clamp(1.75rem,3.5vw,2.75rem); font-weight:600; letter-spacing:-.04em; line-height:1.15; }
+.heroLabel { font-size:.9375rem; line-height:1.6; }
+.heroLabel strong { color:#fff; font-weight:650; }
+.heroAction { display:inline-flex; align-items:center; min-height:2.75rem; margin-top:1.25rem; padding:.5rem 1rem; border-radius:.5rem; background:#fff; color:#183e38; text-decoration:none; font-size:.875rem; font-weight:600; }
+.heroAction:hover { background:#d9f2e8; }
+@media(max-width:500px) { .hero { align-items:flex-start; flex-direction:column; } }
