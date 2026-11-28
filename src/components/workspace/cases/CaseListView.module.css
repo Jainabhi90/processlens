@@ -1,0 +1,208 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+  color: var(--pl-neutral-900, #0f172a);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.page,
+.page *,
+.page *::before,
+.page *::after {
+  box-sizing: border-box;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--pl-neutral-200, #e2e8f0);
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--pl-navy-950, #091526);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--pl-neutral-600, #475569);
+  line-height: 1.45;
+}
+
+.listContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.listHeader {
+  display: none;
+}
+
+.rowList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rowCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.125rem;
+  background-color: var(--pl-surface, #ffffff);
+  border: 1px solid var(--pl-neutral-200, #e2e8f0);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  min-width: 0;
+}
+
+.cellGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.cellLabel {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pl-neutral-500, #64748b);
+}
+
+.caseLink {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--pl-navy-900, #0f223d);
+  text-decoration: underline;
+  text-decoration-color: var(--pl-teal-600, #0d9488);
+  text-underline-offset: 0.2em;
+  border-radius: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.caseLink:hover {
+  color: var(--pl-teal-600, #0d9488);
+}
+
+.caseLink:focus-visible {
+  outline: 2px solid var(--pl-teal-600, #0d9488);
+  outline-offset: 2px;
+}
+
+.routeValue {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--pl-neutral-900, #0f172a);
+  overflow-wrap: anywhere;
+}
+
+.elapsedPair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4375rem;
+  min-width: 0;
+}
+
+.elapsedValue {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--pl-navy-900, #0f223d);
+  font-variant-numeric: tabular-nums;
+}
+
+.flagsList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .listContainer {
+    gap: 0;
+    background-color: var(--pl-surface, #ffffff);
+    border: 1px solid var(--pl-neutral-200, #e2e8f0);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+  }
+
+  .listHeader {
+    display: grid;
+    grid-template-columns:
+      minmax(7.5rem, 1fr)
+      minmax(7rem, 0.9fr)
+      minmax(7rem, 0.9fr)
+      minmax(9.5rem, 1.15fr)
+      minmax(11rem, 1.5fr);
+    gap: 1rem;
+    padding: 0.75rem 1.25rem;
+    background-color: var(--pl-neutral-50, #f8fafc);
+    border-bottom: 1px solid var(--pl-neutral-200, #e2e8f0);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--pl-neutral-600, #475569);
+  }
+
+  .rowList {
+    gap: 0;
+  }
+
+  .rowCard {
+    display: grid;
+    grid-template-columns:
+      minmax(7.5rem, 1fr)
+      minmax(7rem, 0.9fr)
+      minmax(7rem, 0.9fr)
+      minmax(9.5rem, 1.15fr)
+      minmax(11rem, 1.5fr);
+    align-items: center;
+    gap: 1rem;
+    padding: 0.9375rem 1.25rem;
+    border: 0;
+    border-bottom: 1px solid var(--pl-neutral-200, #e2e8f0);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .rowCard:last-child {
+    border-bottom: 0;
+  }
+
+  .cellLabel {
+    display: none;
+  }
+}
