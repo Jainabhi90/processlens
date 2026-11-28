@@ -1,4 +1,8 @@
-import type { CaseResult, CaseInput, Event } from '../../contracts';
+import type { CaseResult, CaseInput, Event, SOPStep } from '../../contracts';
+import {
+  investigateRootCauses,
+  type RootCauseInvestigationSummary,
+} from '../root-cause';
 
 export interface DurationStats {
   count: number;
@@ -46,6 +50,7 @@ export interface ProcessAnalyticsSummary {
   elapsed: ElapsedStats;
   activities: Record<string, ActivityPerformance>;
   rankings: BottleneckRankings;
+  rootCause?: RootCauseInvestigationSummary;
   groupings: {
     byDepartment: GroupedAnalytics[];
     byPriority: GroupedAnalytics[];
@@ -372,17 +377,20 @@ export function calculateGroupedAnalytics(
 export function computeProcessAnalytics(
   cases: CaseResult[],
   caseInputs: CaseInput[] = [],
-  events: Event[] = []
+  events: Event[] = [],
+  sopSteps: SOPStep[] = []
 ): ProcessAnalyticsSummary {
   const elapsed = calculateElapsedStats(cases);
   const activities = calculateActivityPerformance(cases);
   const rankings = rankBottlenecks(activities);
+  const rootCause = investigateRootCauses(cases, caseInputs, events, sopSteps);
 
   return {
     totalCases: cases.length,
     elapsed,
     activities,
     rankings,
+    rootCause,
     groupings: {
       byDepartment: calculateGroupedAnalytics(cases, caseInputs, events, 'department'),
       byPriority: calculateGroupedAnalytics(cases, caseInputs, events, 'priority'),

@@ -54,7 +54,7 @@ describe('AR-06: Risk Endpoint Integration (GET /api/v1/datasets/:id/risk)', () 
 
   it('returns 200 with canonical { data, meta } envelope and no future leakage', async () => {
     // Seed dataset with 10 completed cases and 1 target in-progress case
-    const cases: CaseInput[] = Array.from({ length: 10 }, (_, i) => ({
+    const cases: CaseInput[] = Array.from({ length: 10 }, (_, i): CaseInput => ({
       caseId: `C-${i + 1}`,
       openedAtMs: 1000,
       status: 'Completed',

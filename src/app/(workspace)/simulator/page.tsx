@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { SimulationResult } from '@/contracts/handoff';
 import { useOptionalWorkspaceDataset } from '@/components/workspace/navigation/DatasetContext';
 
@@ -16,11 +16,14 @@ export default function SimulatorPage() {
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [lastSimulatedDatasetId, setLastSimulatedDatasetId] = useState<string | null>(null);
 
+  const [prevDatasetId, setPrevDatasetId] = useState(activeDatasetId);
+
   // Reset state on dataset change
-  useEffect(() => {
+  if (prevDatasetId !== activeDatasetId) {
+    setPrevDatasetId(activeDatasetId);
     setResult(null);
     setError(null);
-  }, [activeDatasetId]);
+  }
 
   const handleRunSimulation = async (e: React.FormEvent) => {
     e.preventDefault();

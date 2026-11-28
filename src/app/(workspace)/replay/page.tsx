@@ -14,8 +14,10 @@ export default function ReplayPage() {
   const [cursor, setCursor] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState<number>(1);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isMatchingDataset = timeline?.datasetId === activeDatasetId;
+  const loading = !isMatchingDataset && workspaceStatus === 'ready' && !!activeDatasetId && !error;
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -46,12 +48,23 @@ export default function ReplayPage() {
     []
   );
 
-  // Load timeline when dataset changes
-  useEffect(() => {
-    stopPlayback();
+  const [prevDatasetId, setPrevDatasetId] = useState(activeDatasetId);
+
+  // Reset state on dataset change
+  if (prevDatasetId !== activeDatasetId) {
+    setPrevDatasetId(activeDatasetId);
     setSnapshot(null);
     setTimeline(null);
     setError(null);
+    setIsPlaying(false);
+  }
+
+  // Load timeline when dataset changes
+  useEffect(() => {
+    if (timerRef.current !== null) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
 
     if (!activeDatasetId || workspaceStatus !== 'ready') {
       return;
@@ -59,8 +72,6 @@ export default function ReplayPage() {
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
-    setLoading(true);
-
     fetch(`/api/v1/datasets/${activeDatasetId}/replay`, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) {
@@ -78,11 +89,6 @@ export default function ReplayPage() {
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         setError(err instanceof Error ? err.message : 'Failed to initialize replay timeline.');
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
       });
 
     return () => {

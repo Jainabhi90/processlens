@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import type { CaseInput, CaseResult, Event } from '@/contracts';
+import type { CaseInput, CaseResult, Event, SOPStep } from '@/contracts';
 import { ok, failure } from '@/server/http';
 import { computeProcessAnalytics } from '@/intelligence/analytics';
 import { defaultDatasetService } from '@/server/datasets';
@@ -24,7 +24,8 @@ export function GET(
       const analytics = computeProcessAnalytics(
         structuredClone(snapshot.cases) as CaseResult[],
         structuredClone(dataset.cases) as CaseInput[],
-        structuredClone(dataset.events) as Event[]
+        structuredClone(dataset.events) as Event[],
+        structuredClone(dataset.sop) as unknown as SOPStep[]
       );
 
       return ok(
