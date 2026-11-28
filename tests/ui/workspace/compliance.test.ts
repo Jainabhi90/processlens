@@ -58,38 +58,62 @@ describe('ComplianceView', () => {
       findings: [
         {
           id: 'F-1',
-          caseId: 'SYN-MULTI-1',
+          datasetId: 'ds-compliance-test',
+          kind: 'observation',
+          value: null,
+          sampleSize: 1,
+          method: 'Compare observed evidence with applicable SOP controls.',
+          filter: {},
+          recommendation: 'Inspect the linked source evidence.',
+          quality: 'complete',
+          caseIds: ['SYN-MULTI-1', 'SYN-SECOND-3'],
           category: 'mandatory_gaps',
-          code: 'MANDATORY_OMISSION',
-          message: 'Mandatory review event missing.',
+          ruleIds: ['MANDATORY_OMISSION'],
+          title: 'Mandatory review event missing.',
           findingStatus: 'final',
           evidenceCompleteness: 'complete',
           flags: ['FLAG_ONE', 'FLAG_TWO'],
-          evidenceIds: ['EV-10'],
+          eventIds: ['EV-10'],
           limitations: [],
         },
         {
           id: 'F-2',
-          caseId: 'SYN-MULTI-1',
+          datasetId: 'ds-compliance-test',
+          kind: 'observation',
+          value: null,
+          sampleSize: 1,
+          method: 'Compare observed evidence with applicable SOP controls.',
+          filter: {},
+          recommendation: 'Inspect the linked source evidence.',
+          quality: 'complete',
+          caseIds: ['SYN-MULTI-1'],
           category: 'review_rework',
-          code: 'REWORK_DETECTED',
-          message: 'Review repeated twice.',
+          ruleIds: ['REWORK_DETECTED'],
+          title: 'Review repeated twice.',
           findingStatus: 'final',
           evidenceCompleteness: 'complete',
           flags: ['FLAG_THREE'],
-          evidenceIds: ['EV-11'],
+          eventIds: ['EV-11'],
           limitations: [],
         },
         {
           id: 'F-3',
-          caseId: 'SYN-INC-2',
+          datasetId: 'ds-compliance-test',
+          kind: 'observation',
+          value: null,
+          sampleSize: 1,
+          method: 'Compare observed evidence with applicable SOP controls.',
+          filter: {},
+          recommendation: 'Inspect the linked source evidence.',
+          quality: 'partial',
+          caseIds: ['SYN-INC-2'],
           category: 'incomplete_cases',
-          code: 'INCOMPLETE_CASE',
-          message: 'Case remains open.',
+          ruleIds: ['INCOMPLETE_CASE'],
+          title: 'Case remains open.',
           findingStatus: 'pending',
           evidenceCompleteness: 'partial',
           flags: ['OPEN_CASE'],
-          evidenceIds: [],
+          eventIds: [],
           limitations: ['Terminal event absent.'],
         },
       ],
@@ -117,6 +141,11 @@ describe('ComplianceView', () => {
     expect(html).toContain('FLAG_THREE');
     expect(html).toContain('href="/cases/SYN-MULTI-1"');
     expect(html).toContain('href="/cases/SYN-INC-2"');
+    expect(html).toContain('href="/cases/SYN-SECOND-3"');
+    expect(html).toContain('Mandatory review event missing.');
+    expect(html).toContain('MANDATORY_OMISSION');
+    expect(html).toContain('Compare observed evidence with applicable SOP controls.');
+    expect(html).not.toContain('/cases/undefined');
 
     // Pending/final & complete/partial evidence labels + missing evidence
     expect(html).toContain('Final');
@@ -126,6 +155,23 @@ describe('ComplianceView', () => {
     expect(html).toContain('Missing evidence');
     expect(html).toContain('EV-10');
     expect(html).toContain('Terminal event absent.');
+  });
+
+  it('keeps findings with no case references honest', () => {
+    const html = renderToStaticMarkup(createElement(ComplianceView, {
+      state: { status: 'ready', data: { categories: {}, findings: [{
+        id: 'dataset-finding', datasetId: 'ds-empty', kind: 'observation',
+        title: 'Dataset evidence is unavailable', value: null, sampleSize: 0,
+        method: 'Inspect retained import health.', filter: {}, caseIds: [],
+        eventIds: [], ruleIds: [], limitations: ['No case evidence retained.'],
+        recommendation: 'Check the import report.', quality: 'unknown',
+        category: 'evidence_gaps', findingStatus: null, evidenceCompleteness: null,
+      }] } },
+    }));
+    expect(html).toContain('No case references');
+    expect(html).toContain('Dataset evidence is unavailable');
+    expect(html).not.toContain('href="/cases/');
+    expect(html).not.toContain('undefined');
   });
 
   it('renders loading and error states cleanly', () => {
