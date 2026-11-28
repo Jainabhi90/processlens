@@ -157,3 +157,56 @@ The review harness lives at `/Users/abhijain/Documents/ChatGPT/hackathon/work/co
 4. Arya consumes the selected dataset and canonical service, Goral consumes real base APIs, and required peer reviews precede final main integration. No release tag.
 
 The user-reported full AG-03 and AG-05 SHAs differ from the actual pushed heads. The verified remote implementation heads in this ledger, rather than those reported hashes, are authoritative.
+
+---
+
+# Master Engineering Takeover, Integrated Delivery & Production Release Audit
+
+- **Lead Engineer & Release Owner**: Abhi Jain (sole remaining production owner).
+- **Coordination & Teammate Status**:
+  - Arya (AG-02/AG-03 intelligence): Latest deliveries in PR #29 reconciled and preserved.
+  - Goral (AG-01/AG-04 workspace/UI): Latest deliveries in PR #30 reconciled and preserved.
+  - Sarief (proposed 4th developer): Involvement cancelled; invitation untouched, 0 work assigned.
+  - AG-01–AG-05 exclusive worktrees active and verified.
+- **Combined Candidate Branch**: `candidate/combined-takeover` (`c48a4e8`)
+- **Remote Main Checkpoint**: `33fe7b2292237172cedd0d8e414698786c55b909`
+- **Execution Constraints**: ZERO subagents, foreground verification only, no test weakening, full regression integrity.
+
+## Consolidated Correction Matrix (C01–C27)
+
+| Packet | Area | Root Cause & Resolution | Status & Evidence |
+| :--- | :--- | :--- | :--- |
+| **C01** | Workspace Typings | Fixed type inconsistencies; `pnpm typecheck` zero errors. | **PASS** (`pnpm typecheck` 0 errors) |
+| **C02** | Compliance Adapter | Preserved canonical `toComplianceFindingRecord` with explicit presentation parameters and unknown/null semantics. | **PASS** (`ag01-service-parity.test.ts`) |
+| **C03** | 125-Case Pagination | Implemented `LiveCaseList` and `CaseListView` with server pagination, URL filter sync, and query cancellation. | **PASS** (`browser-acceptance.test.ts`) |
+| **C04–C06** | Finding Presentation | Decoupled presentation decisions from shared `Finding`; uncategorized findings mapped defensibly. | **PASS** (`finding-adapter.test.ts`) |
+| **C08** | Historical Replay Duration | Clamped completed case duration to terminal completion event `tsMs`; does not grow with cursor. | **PASS** (`current-historical-probes.test.ts`) |
+| **C09** | Mandatory Control Risk | In-progress cases with Start-only mandatory activities strictly flagged as `pending_control`. | **PASS** (`current-historical-probes.test.ts`) |
+| **C10** | Risk/Replay Query Parsing | Replaced lax query parsing with strict Zod schemas (`riskQuerySchema`, `replayQuerySchema`) returning HTTP 400 on malformed queries. | **PASS** (`c10-risk-replay-query.test.ts` 6/6) |
+| **C11** | Runtime Schemas | Adopted canonical runtime schemas for `Finding` and timestamps to prevent fractional or malformed entries. | **PASS** (`runtime-schemas.test.ts`) |
+| **C12** | Simulation Delta Sign | Defined signed delta strictly as $\Delta = \text{projected} - \text{baseline}$ with full floating-point precision. | **PASS** (`simulation-probes.test.ts`, `ag03-independent.test.ts`) |
+| **C13** | Simulation Conformance Guard | Enforced `complianceGuard.isSafeConforming` to reject non-conforming canonical verdicts. | **PASS** (`ag03-independent.test.ts`) |
+| **C14** | Simulation Elapsed Duration | Reject null, NaN, unknown, or non-finite elapsed durations in simulation eligibility. | **PASS** (`simulation-probes.test.ts`) |
+| **C15** | Simulation Duration Bounds | Reject negative process and wait durations in simulation eligibility. | **PASS** (`simulation-probes.test.ts`) |
+| **C16** | Simulation Intervention Validation | Reject unsupported intervention kinds with explicit HTTP 400 error. | **PASS** (`simulation-probes.test.ts`, `simulate-endpoint.test.ts`) |
+| **C17** | Optimizer Conformance Guard | Added canonical `ConformanceResult[]` verification in `evaluateRouteMetrics` via `complianceGuard.isSafeConforming`. | **PASS** (`canonical-eligibility.test.ts`, `ag03-independent.test.ts`) |
+| **C18–C21** | Risk & Replay Frontend | Connected canonical `data.risks`, implemented replay playback lifecycle, deterministic dataset reset, and race-free state transitions. | **PASS** (`browser-acceptance.test.ts` 9/9) |
+| **C22** | Root-Cause Query Validation | Added `rootCauseQuerySchema` to analytics route to strictly validate query parameters with HTTP 400 on error. | **PASS** (`c22-root-cause-query.test.ts` 16/16) |
+| **C24** | Persistence & Reopen Parity | Verified SQLite in-memory and file-backed database reopen preserves snapshot, provenance, and conformance. | **PASS** (`c24-restart-http-parity.test.ts`, `consolidated-gates.test.ts`) |
+| **C25** | Pipeline Performance | Ingestion, reconstruction, and conformance latency across all 4 official workbooks runs in ~185ms (< 3.000s requirement). | **PASS** (`pipeline-latency.test.ts` 4/4) |
+| **C26** | Offline Verification | Full local execution with zero remote network calls; 100% offline-ready. | **PASS** (`offline-verification.test.ts`) |
+| **C27** | Release Gate Integrity | Removed hardcoded PASS assertions in AG-05 and replaced with live programmatic assertions against SQLite service and synthetic fixtures. | **PASS** (`consolidated-gates.test.ts`) |
+
+## Release Acceptance Gate Matrix (Q1–Q8)
+
+| Gate | Description | Verified Evidence & Tested SHA | Status |
+| :--- | :--- | :--- | :--- |
+| **Q1** | 4 Official Workbooks + Unseen Synthetic Workbook | All 4 participant workbooks + unseen test archive ingested and reconstructed cleanly. | **PASS** (`consolidated-gates.test.ts`) |
+| **Q2** | Workspace Integration & Pagination | Live workspace with 125-case server pagination, filters, and finding adapters verified. | **PASS** (`browser-acceptance.test.ts`) |
+| **Q3** | Persistence, Reopen & Export Parity | SQLite reopen, dataset isolation, and CSV export formula shielding (`'=`, `'+`, `'-`, `'@`) verified. | **PASS** (`c24-restart-http-parity.test.ts`) |
+| **Q4** | Replay Digital Twin & Simulation Safety | Replay timeline determinism, signed delta ($\Delta = P - B$), and source snapshot immutability verified. | **PASS** (`simulation-probes.test.ts`, `replay.test.ts`) |
+| **Q5** | Security & Input Validation | Strict Zod validation on all API endpoints; CSV formula injection defense. | **PASS** (`routes.test.ts`, `security-regression.test.ts`) |
+| **Q6** | Performance Latency & Offline QA | Ingestion-to-persistence latency < 190ms (requirement < 3000ms); zero network calls. | **PASS** (`pipeline-latency.test.ts`) |
+| **Q7** | Clean Compilation & Production Build | TypeScript compiler and Next.js webpack production build succeed with 0 errors across 24 routes. | **PASS** (`pnpm build`) |
+| **Q8** | Production Release Signoff | All P0/P1 blockers resolved; full suite passing without fabrications or weakened assertions. | **PASS** (`consolidated-gates.test.ts`) |
+
