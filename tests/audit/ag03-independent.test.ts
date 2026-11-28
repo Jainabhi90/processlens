@@ -1,0 +1,17 @@
+import { expect, it } from 'vitest';
+import type { CaseResult, ConformanceResult, CaseInput, SOPStep } from '../../src/contracts';
+import { executeSimulation, isCaseEligibleForSimulation } from '../../src/intelligence/simulation';
+import { evaluateRouteMetrics } from '../../src/intelligence/optimization';
+const c: CaseResult = { caseId: 'C', path: ['A','B'], completedPath: ['A','B'], status: 'Completed', route: 'Standard', elapsedMin: 4, elapsedKind: 'final', longestWait: null, flags: ['STANDARD_PATH'], evidenceIds: ['a-s','a-e','b-s','b-e'], dataQuality: 'complete', activities: [ {key:'1',name:'A',startMs:60000,endMs:120000,waitMin:1,processMin:1,startEventId:'a-s',endEventId:'a-e',flags:[]}, {key:'2',name:'B',startMs:180000,endMs:240000,waitMin:1,processMin:1,startEventId:'b-s',endEventId:'b-e',flags:[]} ] };
+const input: CaseInput = {caseId:'C',openedAtMs:0,status:'Completed',routeAuthorization:'Standard',priority:'High',complexity:'Low',channel:'Web',site:'S'};
+const sop: SOPStep[] = [{route:'Standard',sequence:1,activity:'A',control:'Mandatory'},{route:'Standard',sequence:2,activity:'B',control:'Required'}];
+const conf: ConformanceResult = {caseId:'C',route:'Standard',expectedPath:['A','B'],observedPath:['A','B'],applicableRuleIds:[],flags:['STANDARD_PATH'],evidenceIds:[...c.evidenceIds],quality:'complete',verdict:'conforming',findings:[],limitations:[]};
+const request = {interventions:[{kind:'reduceWait' as const,activity:'B',fraction:0.5}],filter:{}};
+it('zero-percent identity and persisted source immutability', () => {const before=structuredClone(c);const r=executeSimulation([c],{...request,interventions:[{...request.interventions[0],fraction:0}]},[input],sop,[conf]);expect(r.baseline).toEqual(r.projected);expect(r.affectedCaseIds).toEqual([]);expect(c).toEqual(before);});
+it('delta is projected minus baseline with full precision', () => {const r=executeSimulation([c],request,[input],sop,[conf]);expect(r.delta.medianElapsedMin).toBe(-0.5);expect(r.delta.queueMin).toBe(-0.5);});
+it('canonical review verdict must not pass simulation eligibility', () => {expect(isCaseEligibleForSimulation(c,{...conf,verdict:'review',flags:['REQUIRED_STEP_GAP']}).eligible).toBe(false);});
+it('unknown elapsed cannot enter simulation', () => {expect(isCaseEligibleForSimulation({...c,elapsedMin:null},conf).eligible).toBe(false);});
+it('negative process duration must be rejected', () => {const bad=structuredClone(c);bad.activities[0].processMin=-1;expect(isCaseEligibleForSimulation(bad,conf).eligible).toBe(false);});
+it('unsupported intervention must explicitly fail', () => {expect(()=>executeSimulation([c],{interventions:[{kind:'reduceRework',fraction:1}],filter:{}},[input],sop,[conf])).toThrow();});
+it('actual overlap rejects simulation and optimization', () => {const bad=structuredClone(c);bad.activities[1].startMs=90000;expect(isCaseEligibleForSimulation(bad,conf).eligible).toBe(false);const cases=Array.from({length:5},(_,i)=>({...bad,caseId:'C'+i}));const inputs=cases.map(x=>({...input,caseId:x.caseId}));expect(evaluateRouteMetrics('Standard',cases,inputs,sop).isEligibleForComparison).toBe(false);});
+it('canonical review verdict must block optimization cohort', () => {const cases=Array.from({length:5},(_,i)=>({...c,caseId:'C'+i}));const inputs=cases.map(x=>({...input,caseId:x.caseId}));const confs=cases.map(x=>({...conf,caseId:x.caseId,verdict:'review' as const,flags:['REQUIRED_STEP_GAP' as const]}));expect(evaluateRouteMetrics('Standard',cases,inputs,sop,confs).isEligibleForComparison).toBe(false);});

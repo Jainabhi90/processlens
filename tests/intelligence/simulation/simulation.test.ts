@@ -159,7 +159,7 @@ describe('AR-05 case-level simulation', () => {
     expect(canonical.baseline.totalQueueMin).toBe(40); // 10 + 20 + 10
     expect(canonical.affectedCaseIds).toEqual(['C1', 'C2']);
     expect(canonical.rejectedCaseIds).toEqual(['C-BAD']);
-    expect(canonical.delta.queueMin).toBe(15); // 0.5 * 10 + 0.5 * 20 = 15
+    expect(canonical.delta.queueMin).toBe(-15); // Projected (25) minus baseline (40) = -15
     expect(canonical.projected.totalQueueMin).toBe(25); // 40 - 15 = 25
     expect(canonical.assumptions.length).toBeGreaterThan(0);
     expect(canonical.limitations.length).toBeGreaterThan(0);
