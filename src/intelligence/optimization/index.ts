@@ -1,5 +1,6 @@
-import type { CaseResult, CaseInput, SOPStep } from '../../contracts';
+import type { CaseInput, CaseResult, SOPStep, ConformanceResult } from '../../contracts';
 import { selectCaseCohort } from '../../contracts';
+import { complianceGuard } from '../../core/compliance';
 import { calculateDurationStats, type DurationStats } from '../analytics';
 
 export type RouteClassification =
@@ -111,7 +112,6 @@ export function classifyRoute(
   const isConfiguredInSop = sopRoutes.has(lowerRoute);
   if (isConfiguredInSop) {
     // Configured in SOP as alternative route, but lacks explicit 'Approved' route authorization
-    // (e.g. routeAuthorization = "Standard" or missing)
     return 'unauthorized';
   }
 
@@ -135,17 +135,19 @@ export function classifyRoute(
  * - Excludes: EVIDENCE_GAP, MANDATORY_ORDER_GAP, MISSING_MANDATORY, UNAUTHORIZED_ALTERNATIVE,
  *   unknown route/evidence, incomplete or non-final cases, partial or invalid evidence,
  *   overlapping/unsafe timing evidence.
- * - Validates mandatory control presence and order using validated completed occurrences.
+ * - Validates mandatory control presence and order using validated completed occurrences and canonical compliance guards.
  * - Does not treat ordinary Required steps as Mandatory controls.
  */
 export function evaluateRouteMetrics(
   routeName: string,
   cases: CaseResult[],
   caseInputs: CaseInput[],
-  sopSteps: SOPStep[]
+  sopSteps: SOPStep[],
+  conformanceResults: ConformanceResult[] = []
 ): RouteMetrics {
   const classification = classifyRoute(routeName, sopSteps, caseInputs, cases);
   const caseInputMap = new Map(caseInputs.map((ci) => [ci.caseId, ci]));
+  const conformanceMap = new Map(conformanceResults.map((cr) => [cr.caseId, cr]));
   const caseIds: string[] = [];
   const evidenceIdsSet = new Set<string>();
   const elapsedValues: (number | null)[] = [];
@@ -162,7 +164,6 @@ export function evaluateRouteMetrics(
   let incompleteCount = 0;
 
   // Identify mandatory controls in SOP for this route
-  // "Do not treat ordinary Required steps as Mandatory controls."
   const mandatorySteps = sopSteps
     .filter((s) => s.route.toLowerCase() === routeName.toLowerCase() && s.control === 'Mandatory')
     .sort((a, b) => a.sequence - b.sequence);
@@ -218,8 +219,24 @@ export function evaluateRouteMetrics(
       hasMandatoryOrderGap = true;
     }
 
+    // Check pre-computed ConformanceResult if available
+    const conf = conformanceMap.get(c.caseId);
+    if (conf) {
+      if (complianceGuard.hasMandatoryControlGap(conf)) {
+        hasMissingMandatory = true;
+      }
+      if (complianceGuard.isUnauthorizedAlternative(conf)) {
+        hasUnauthorizedAlternative = true;
+      }
+      if (complianceGuard.hasUnreliableEvidence(conf)) {
+        hasEvidenceGap = true;
+      }
+      if (complianceGuard.isUnknownEligibility(conf)) {
+        hasUnknownRoute = true;
+      }
+    }
+
     // Occurrence-aware mandatory control presence & order validation
-    // "Validate mandatory control presence and order using validated completed occurrences."
     if (mandatorySteps.length > 0) {
       const completedActivities =
         c.completedPath && c.completedPath.length > 0
@@ -269,9 +286,15 @@ export function evaluateRouteMetrics(
     }
 
     // Timing safety / overlapping check
+    if (c.flags.includes('OVERLAP')) {
+      hasUnsafeTiming = true;
+    }
     if (c.activities && c.activities.length > 0) {
       for (let i = 0; i < c.activities.length; i++) {
         const act = c.activities[i];
+        if (act.flags && act.flags.includes('OVERLAP')) {
+          hasUnsafeTiming = true;
+        }
         if (act.startMs != null && act.endMs != null && act.endMs < act.startMs) {
           hasUnsafeTiming = true;
         }
@@ -284,6 +307,9 @@ export function evaluateRouteMetrics(
         if (i > 0) {
           const prev = c.activities[i - 1];
           if (prev.startMs != null && act.startMs != null && act.startMs < prev.startMs) {
+            hasUnsafeTiming = true;
+          }
+          if (prev.endMs != null && act.startMs != null && act.startMs < prev.endMs) {
             hasUnsafeTiming = true;
           }
         }
@@ -393,14 +419,15 @@ export function evaluateRouteMetrics(
  * Performs compliance-aware route optimization and controlled cohort comparisons.
  * Strict rules:
  * - Minimum cohort size: 5
- * - Strictly comparable cohorts (same priority and complexity) using canonical cohort helper
+ * - Strictly comparable cohorts (same priority and complexity) using canonical cohort helper selectCaseCohort
  * - Excludes unauthorized routes, evidence gaps, mandatory order gaps, and missing mandatory controls
  * - Observational language only ("observed to have lower median waiting time", never claiming causality)
  */
 export function analyzeRouteOptimization(
   cases: CaseResult[],
   caseInputs: CaseInput[] = [],
-  sopSteps: SOPStep[] = []
+  sopSteps: SOPStep[] = [],
+  conformanceResults: ConformanceResult[] = []
 ): OptimizationAnalysisResult {
   if (!cases || cases.length === 0) {
     return {
@@ -431,7 +458,7 @@ export function analyzeRouteOptimization(
   const excludedRoutesList: OptimizationAnalysisResult['excludedRoutes'] = [];
 
   for (const [routeName, routeCases] of casesByRoute.entries()) {
-    const metrics = evaluateRouteMetrics(routeName, routeCases, caseInputs, sopSteps);
+    const metrics = evaluateRouteMetrics(routeName, routeCases, caseInputs, sopSteps, conformanceResults);
     routeMetricsList.push(metrics);
 
     if (metrics.classification === 'unfamiliar_recurring') {
