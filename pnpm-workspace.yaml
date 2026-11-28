@@ -1,0 +1,3 @@
+# esbuild needs its installation script to prepare the platform binary used by Vitest.
+allowBuilds:
+  esbuild: true
