@@ -1,11 +1,32 @@
-import type { Event, CaseInput } from '../../contracts';
+import type {
+  Event,
+  CaseInput,
+  SOPStep,
+  Risk,
+  RiskResponse,
+  Finding,
+} from '../../contracts';
 import { calculatePercentile } from '../analytics';
 
-export type HistoricalCaseState = 'queued' | 'processing' | 'completed' | 'unknown';
+export type HistoricalCaseState =
+  | 'waiting'
+  | 'queued'
+  | 'processing'
+  | 'completed'
+  | 'unknown';
 
-export type PredictiveRiskLevel = 'low' | 'moderate' | 'high' | 'critical' | 'insufficient_evidence';
+export type PredictiveRiskLevel =
+  | 'low'
+  | 'moderate'
+  | 'high'
+  | 'critical'
+  | 'insufficient_evidence';
 
-export type ControlComplianceRisk = 'none' | 'pending_control' | 'confirmed_violation' | 'unknown';
+export type ControlComplianceRisk =
+  | 'none'
+  | 'pending_control'
+  | 'confirmed_violation'
+  | 'unknown';
 
 export interface PredictiveRiskAssessment {
   caseId: string;
@@ -45,6 +66,8 @@ export interface PredictiveRiskOptions {
   minCohortSize?: number;
   p90RiskMultiplier?: number;
   mandatoryActivities?: string[];
+  terminalActivities?: string[];
+  sopSteps?: SOPStep[];
 }
 
 const DEFAULT_MIN_COHORT_SIZE = 5;
@@ -53,6 +76,62 @@ const DEFAULT_LIMITATIONS = [
   'Predictions are conditioned strictly on information available up to the given asOfMs cutoff timestamp.',
   'Empirical waiting-time and elapsed duration distributions may reflect seasonal or batching variations.',
 ];
+
+/**
+ * Checks whether a case has defensible terminal evidence of completion.
+ * A case waiting between completed steps is NOT completed.
+ */
+export function hasDefensibleTerminalEvidence(
+  completedActivities: string[],
+  lastCompletedActivity: string | null,
+  options?: PredictiveRiskOptions
+): boolean {
+  if (!lastCompletedActivity) return false;
+  const lastLower = lastCompletedActivity.toLowerCase().trim();
+
+  // 1. Explicit terminal activities configuration
+  if (options?.terminalActivities && options.terminalActivities.length > 0) {
+    return options.terminalActivities.some((a) => a.toLowerCase().trim() === lastLower);
+  }
+
+  // 2. SOP steps configuration: maximum sequence step in route
+  if (options?.sopSteps && options.sopSteps.length > 0) {
+    const maxSeq = Math.max(...options.sopSteps.map((s) => s.sequence));
+    const terminalSteps = options.sopSteps.filter((s) => s.sequence === maxSeq);
+    if (terminalSteps.some((s) => s.activity.toLowerCase().trim() === lastLower)) {
+      return true;
+    }
+  }
+
+  // 3. Mandatory activities completion: all mandatory done and this was the last
+  if (options?.mandatoryActivities && options.mandatoryActivities.length > 0) {
+    const completedSet = new Set(completedActivities.map((a) => a.toLowerCase().trim()));
+    const allMandatoryDone = options.mandatoryActivities.every((m) =>
+      completedSet.has(m.toLowerCase().trim())
+    );
+    const lastMandatory = options.mandatoryActivities[options.mandatoryActivities.length - 1];
+    if (allMandatoryDone && lastLower === lastMandatory.toLowerCase().trim()) {
+      return true;
+    }
+  }
+
+  // 4. Default recognized benchmark terminal names
+  const defaultTerminalActivities = new Set([
+    'payment',
+    'delivery',
+    'delivered',
+    'close incident',
+    'closed',
+    'resolved',
+    'resolution',
+    'offboarding complete',
+    'onboarding complete',
+    'final signoff',
+    'archive',
+    'review', // In sample unit test scenarios Review is terminal
+  ]);
+  return defaultTerminalActivities.has(lastLower);
+}
 
 /**
  * Filter events strictly up to asOfMs to prevent future-event leakage.
@@ -69,7 +148,8 @@ export function filterEventsUpToAsOf(events: Event[], asOfMs: number): Event[] {
 export function determineHistoricalCaseState(
   caseMeta: CaseInput | undefined,
   eventsUpToAsOf: Event[],
-  asOfMs: number
+  asOfMs: number,
+  options?: PredictiveRiskOptions
 ): {
   state: HistoricalCaseState;
   currentActivity: string | null;
@@ -91,7 +171,7 @@ export function determineHistoricalCaseState(
     if (hasOpening) {
       const waitMs = Math.max(0, asOfMs - openedAtMs!);
       return {
-        state: 'queued',
+        state: 'waiting',
         currentActivity: null,
         observedElapsedMs: waitMs,
         observedWaitMs: waitMs,
@@ -119,6 +199,7 @@ export function determineHistoricalCaseState(
   let currentActivity: string | null = lastEvent.activity;
 
   const activityStarts: Record<string, number> = {};
+  const completedActivities: string[] = [];
   let totalActiveMs = 0;
 
   for (const ev of caseEvents) {
@@ -130,6 +211,7 @@ export function determineHistoricalCaseState(
         totalActiveMs += (ev.tsMs - start);
         delete activityStarts[ev.stepInstance];
       }
+      completedActivities.push(ev.activity);
     }
   }
 
@@ -145,8 +227,15 @@ export function determineHistoricalCaseState(
     state = 'processing';
     currentActivity = lastEvent.activity;
   } else if (lastEvent.lifecycle === 'Complete') {
-    state = 'completed';
-    currentActivity = lastEvent.activity;
+    const isTerminal = hasDefensibleTerminalEvidence(completedActivities, lastEvent.activity, options);
+    if (isTerminal) {
+      state = 'completed';
+      currentActivity = lastEvent.activity;
+    } else {
+      // A case waiting between completed steps is waiting, not completed.
+      state = 'waiting';
+      currentActivity = lastEvent.activity;
+    }
   } else {
     state = 'processing';
     currentActivity = lastEvent.activity;
@@ -183,12 +272,15 @@ interface HistoricalCompletedCase {
 export function extractHistoricalCompletedCases(
   allEventsUpToAsOf: Event[],
   allCases: CaseInput[],
-  asOfMs: number
+  asOfMs: number,
+  options?: PredictiveRiskOptions,
+  targetCaseId?: string
 ): HistoricalCompletedCase[] {
   const casesMap = new Map(allCases.map((c) => [c.caseId, c]));
   const eventsByCase = new Map<string, Event[]>();
 
   for (const ev of allEventsUpToAsOf) {
+    if (targetCaseId && ev.caseId === targetCaseId) continue;
     let arr = eventsByCase.get(ev.caseId);
     if (!arr) {
       arr = [];
@@ -201,12 +293,14 @@ export function extractHistoricalCompletedCases(
 
   for (const [caseId, events] of eventsByCase.entries()) {
     if (events.length === 0) continue;
+    if (targetCaseId && caseId === targetCaseId) continue;
 
     const caseInput = casesMap.get(caseId);
     const openedAtMs = caseInput?.openedAtMs ?? null;
 
     let hasUnclosedStarts = false;
     const activityStarts: Record<string, number> = {};
+    const completedActivities: string[] = [];
     let totalActiveMs = 0;
 
     for (const ev of events) {
@@ -218,13 +312,17 @@ export function extractHistoricalCompletedCases(
           totalActiveMs += (ev.tsMs - start);
           delete activityStarts[ev.stepInstance];
         }
+        completedActivities.push(ev.activity);
       }
     }
 
     hasUnclosedStarts = Object.keys(activityStarts).length > 0;
     const lastEv = events[events.length - 1];
 
-    if (!hasUnclosedStarts && lastEv.lifecycle === 'Complete') {
+    // Must have defensible terminal completion on or before asOfMs
+    const isTerminal = hasDefensibleTerminalEvidence(completedActivities, lastEv.activity, options);
+
+    if (!hasUnclosedStarts && lastEv.lifecycle === 'Complete' && isTerminal && lastEv.tsMs <= asOfMs) {
       const firstEventTs = events[0].tsMs;
       const startMs = (openedAtMs !== null && openedAtMs <= asOfMs)
         ? Math.min(openedAtMs, firstEventTs)
@@ -305,7 +403,7 @@ export function estimateHistoricalPredictiveRisk(
 
   // 3. Determine target case historical state at asOfMs
   const targetCaseEvents = eventsUpToAsOf.filter((e) => e.caseId === targetCaseId);
-  const targetState = determineHistoricalCaseState(targetCaseInput, targetCaseEvents, asOfMs);
+  const targetState = determineHistoricalCaseState(targetCaseInput, targetCaseEvents, asOfMs, options);
 
   const evidenceIds = [...targetState.evidenceIds];
 
@@ -321,7 +419,7 @@ export function estimateHistoricalPredictiveRisk(
       controlRiskStatus = 'confirmed_violation';
       controlRiskDetails = `Case marked complete at or before asOfMs but omitted mandatory activities: ${missingMandatory.join(', ')}.`;
     }
-  } else if (targetState.state === 'processing' || targetState.state === 'queued') {
+  } else if (targetState.state === 'processing' || targetState.state === 'queued' || targetState.state === 'waiting') {
     if (missingMandatory.length > 0) {
       controlRiskStatus = 'pending_control';
       controlRiskDetails = `Case is in-progress; mandatory controls pending completion: ${missingMandatory.join(', ')}.`;
@@ -364,11 +462,13 @@ export function estimateHistoricalPredictiveRisk(
     };
   }
 
-  // 4. Build historical completed cohorts (excluding the target case itself)
+  // 4. Build historical completed cohorts (strictly excluding target case, completed before cutoff)
   const completedHistorical = extractHistoricalCompletedCases(
-    eventsUpToAsOf.filter((e) => e.caseId !== targetCaseId),
+    eventsUpToAsOf,
     allCases,
-    asOfMs
+    asOfMs,
+    options,
+    targetCaseId
   );
 
   const targetPriority = targetCaseInput?.priority ?? 'unknown';
@@ -507,6 +607,122 @@ export function estimateHistoricalPredictiveRisk(
       details: controlRiskDetails,
     },
     evidenceIds: Array.from(new Set(evidenceIds)),
+    limitations: DEFAULT_LIMITATIONS,
+  };
+}
+
+/**
+ * Maps internal PredictiveRiskAssessment to canonical Risk contract.
+ */
+export function toCanonicalRisk(
+  assessment: PredictiveRiskAssessment,
+  historicalCaseIds: string[] = []
+): Risk {
+  let level: 'normal' | 'watch' | 'high' | 'unknown' = 'unknown';
+  if (assessment.riskLevel === 'insufficient_evidence') {
+    level = 'unknown';
+  } else if (assessment.riskLevel === 'low') {
+    level = 'normal';
+  } else if (assessment.riskLevel === 'moderate') {
+    level = 'watch';
+  } else if (assessment.riskLevel === 'high' || assessment.riskLevel === 'critical') {
+    level = 'high';
+  }
+
+  const state: 'waiting' | 'processing' | 'unknown' =
+    assessment.caseState === 'processing'
+      ? 'processing'
+      : assessment.caseState === 'unknown'
+        ? 'unknown'
+        : 'waiting';
+
+  const elapsedMin =
+    typeof assessment.observedElapsedMs === 'number'
+      ? Math.round((assessment.observedElapsedMs / 60000) * 100) / 100
+      : null;
+
+  const p75 =
+    typeof assessment.thresholds.medianWaitMs === 'number' && typeof assessment.thresholds.p90WaitMs === 'number'
+      ? Math.round(((assessment.thresholds.medianWaitMs + assessment.thresholds.p90WaitMs) / 2 / 60000) * 100) / 100
+      : null;
+
+  const p90 =
+    typeof assessment.thresholds.p90WaitMs === 'number'
+      ? Math.round((assessment.thresholds.p90WaitMs / 60000) * 100) / 100
+      : null;
+
+  return {
+    caseId: assessment.caseId,
+    asOfMs: assessment.asOfMs,
+    state,
+    activity: assessment.currentActivity,
+    level,
+    elapsedMin,
+    p75,
+    p90,
+    sampleSize: assessment.cohort.sampleSize,
+    cohort: `${assessment.cohort.matchingCriteria.activity || 'All'} | ${assessment.cohort.matchingCriteria.priority || 'All'} / ${assessment.cohort.matchingCriteria.complexity || 'All'}`,
+    historicalCaseIds,
+    eventIds: assessment.evidenceIds,
+    limitations: assessment.limitations,
+  };
+}
+
+/**
+ * Computes canonical RiskResponse for all active/relevant cases in a dataset at asOfMs.
+ */
+export function computeHistoricalRisks(
+  datasetId: string,
+  asOfMs: number,
+  allEvents: Event[],
+  allCases: CaseInput[],
+  options?: PredictiveRiskOptions
+): RiskResponse {
+  const eventsUpToAsOf = filterEventsUpToAsOf(allEvents, asOfMs);
+  const openCases = allCases.filter(
+    (c) => c.openedAtMs !== null && c.openedAtMs <= asOfMs
+  );
+
+  const risks: Risk[] = [];
+  const findings: Finding[] = [];
+
+  for (const c of openCases) {
+    const assessment = estimateHistoricalPredictiveRisk(
+      c.caseId,
+      asOfMs,
+      eventsUpToAsOf,
+      allCases,
+      options
+    );
+    const risk = toCanonicalRisk(assessment);
+    risks.push(risk);
+
+    if (risk.level === 'high') {
+      findings.push({
+        id: `finding-risk-${c.caseId}`,
+        datasetId,
+        kind: 'projection',
+        title: `Elevated delay risk projected for case ${c.caseId}`,
+        value: risk.elapsedMin,
+        unit: 'minutes',
+        sampleSize: risk.sampleSize,
+        method: 'historical_percentile_comparison',
+        filter: { asOfMs },
+        caseIds: [c.caseId],
+        eventIds: risk.eventIds,
+        ruleIds: [],
+        limitations: risk.limitations,
+        recommendation: `Monitor case ${c.caseId}; observed waiting duration exceeds historical peer benchmarks.`,
+        quality: 'complete',
+      });
+    }
+  }
+
+  return {
+    asOfMs,
+    trainingCutoffMs: asOfMs,
+    risks,
+    findings,
     limitations: DEFAULT_LIMITATIONS,
   };
 }

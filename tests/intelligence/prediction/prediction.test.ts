@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import type { Event, CaseInput } from '../../../src/contracts';
-import { estimateHistoricalPredictiveRisk } from '../../../src/intelligence/prediction';
+import {
+  estimateHistoricalPredictiveRisk,
+  toCanonicalRisk,
+  computeHistoricalRisks,
+} from '../../../src/intelligence/prediction';
 
 function createEvent(
   eventId: string,
@@ -358,5 +362,148 @@ describe('AR-06: Historical Predictive Risk', () => {
     expect(result.evidenceIds).toContain('ev-target-specific-1');
     expect(result.evidenceIds.length).toBeGreaterThan(1);
     expect(result.limitations.length).toBeGreaterThan(0);
+  });
+
+  it('10. waiting-between-steps: case between steps is waiting, not completed without terminal evidence', () => {
+    const targetCase: CaseInput = {
+      caseId: 'TARGET-WAITING',
+      openedAtMs: 1000,
+      status: 'In progress',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    };
+
+    // Case completed StepA, but has not reached terminal step (Review)
+    const targetEvents: Event[] = [
+      createEvent('ev-w-1', 'TARGET-WAITING', 'StepA', 'Start', 1200, 'step-w1', 1),
+      createEvent('ev-w-2', 'TARGET-WAITING', 'StepA', 'Complete', 1500, 'step-w1', 2),
+    ];
+
+    const result = estimateHistoricalPredictiveRisk(
+      'TARGET-WAITING',
+      2000,
+      [...baseHistoricalEvents, ...targetEvents],
+      [...baseHistoricalCases, targetCase]
+    );
+
+    expect(result.caseState).toBe('waiting');
+    expect(result.currentActivity).toBe('StepA');
+    expect(result.observedWaitMs).toBe(700); // 200ms initial wait (1000->1200) + 500ms intermediate wait (1500->2000)
+  });
+
+  it('11. defensible terminal completion: training cohorts strictly require defensible terminal completion before cutoff', () => {
+    // A case that completed an intermediate step before cutoff, but only reached terminal step AFTER cutoff
+    const lateCompletingCase: CaseInput = {
+      caseId: 'HIST-LATE',
+      openedAtMs: 1000,
+      status: 'Completed',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    };
+
+    const asOfMs = 5000;
+    const lateEvents: Event[] = [
+      createEvent('ev-l1', 'HIST-LATE', 'Intake', 'Start', 1100, 'st-1', 1),
+      createEvent('ev-l2', 'HIST-LATE', 'Intake', 'Complete', 1500, 'st-1', 2),
+      // Terminal Review step happens after asOfMs
+      createEvent('ev-l3', 'HIST-LATE', 'Review', 'Start', 5100, 'st-2', 3),
+      createEvent('ev-l4', 'HIST-LATE', 'Review', 'Complete', 6000, 'st-2', 4),
+    ];
+
+    const targetCase: CaseInput = {
+      caseId: 'TARGET-CHECK',
+      openedAtMs: 1000,
+      status: 'In progress',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    };
+    const targetEvents: Event[] = [
+      createEvent('ev-t-chk', 'TARGET-CHECK', 'Review', 'Start', 2000, 'st-tc', 5),
+    ];
+
+    const result = estimateHistoricalPredictiveRisk(
+      'TARGET-CHECK',
+      asOfMs,
+      [...baseHistoricalEvents, ...lateEvents, ...targetEvents],
+      [...baseHistoricalCases, lateCompletingCase, targetCase]
+    );
+
+    // HIST-LATE must NOT be in the training cohort because it had no defensible terminal evidence at asOfMs
+    expect(result.cohort.sampleSize).toBe(10); // only baseHistoricalCases
+  });
+
+  it('12. target case exclusion: target case itself is strictly excluded from historical training cohort', () => {
+    // Suppose TARGET-SELF is completed at asOfMs
+    const selfCase: CaseInput = {
+      caseId: 'TARGET-SELF',
+      openedAtMs: 1000,
+      status: 'Completed',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    };
+    const selfEvents: Event[] = [
+      createEvent('ev-s1', 'TARGET-SELF', 'Review', 'Start', 1200, 'st-s1', 1),
+      createEvent('ev-s2', 'TARGET-SELF', 'Review', 'Complete', 1800, 'st-s1', 2),
+    ];
+
+    const result = estimateHistoricalPredictiveRisk(
+      'TARGET-SELF',
+      5000,
+      [...baseHistoricalEvents, ...selfEvents],
+      [...baseHistoricalCases, selfCase]
+    );
+
+    // Cohort size must still be 10, not 11 (TARGET-SELF excluded)
+    expect(result.cohort.sampleSize).toBe(10);
+  });
+
+  it('13. shuffled events invariance: shuffled events produce identical predictive risk result', () => {
+    const targetCase: CaseInput = {
+      caseId: 'TARGET-SHUFFLE',
+      openedAtMs: 1000,
+      status: 'In progress',
+      routeAuthorization: 'Standard',
+      priority: 'High',
+      complexity: 'Standard',
+      channel: 'Portal',
+      site: 'US-East',
+    };
+    const targetEvents: Event[] = [
+      createEvent('ev-sh-1', 'TARGET-SHUFFLE', 'Review', 'Start', 3000, 'st-sh', 50),
+    ];
+
+    const allEvents = [...baseHistoricalEvents, ...targetEvents];
+    const shuffled = [...allEvents].sort(() => Math.random() - 0.5);
+
+    const res1 = estimateHistoricalPredictiveRisk('TARGET-SHUFFLE', 5000, allEvents, [...baseHistoricalCases, targetCase]);
+    const res2 = estimateHistoricalPredictiveRisk('TARGET-SHUFFLE', 5000, shuffled, [...baseHistoricalCases, targetCase]);
+
+    expect(res2).toEqual(res1);
+  });
+
+  it('14. canonical risk response: computeHistoricalRisks produces valid RiskResponse envelope', () => {
+    const response = computeHistoricalRisks('ds-risk', 5000, baseHistoricalEvents, baseHistoricalCases);
+    expect(response.asOfMs).toBe(5000);
+    expect(response.trainingCutoffMs).toBe(5000);
+    expect(response.risks.length).toBe(10);
+
+    const canonicalRisk = toCanonicalRisk(
+      estimateHistoricalPredictiveRisk('HIST-1', 5000, baseHistoricalEvents, baseHistoricalCases)
+    );
+    expect(canonicalRisk.caseId).toBe('HIST-1');
+    expect(['normal', 'watch', 'high', 'unknown']).toContain(canonicalRisk.level);
+    expect(['waiting', 'processing', 'unknown']).toContain(canonicalRisk.state);
   });
 });
