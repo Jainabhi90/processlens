@@ -62,23 +62,9 @@ export type CaseResult = {
   evidenceIds: string[];
   dataQuality: "complete" | "partial" | "invalid";
 };
-export type Finding = {
-  id: string;
-  datasetId: string;
-  kind: "observation" | "hypothesis" | "projection";
-  title: string;
-  value: number | string | null;
-  unit?: string;
-  sampleSize: number;
-  method: string;
-  filter: Record<string, unknown>;
-  caseIds: string[];
-  eventIds: string[];
-  ruleIds: string[];
-  limitations: string[];
-  recommendation: string;
-  quality: "complete" | "partial" | "unknown";
-};
+export { findingSchema } from './finding';
+export type { Finding } from './finding';
+import type { Finding } from './finding';
 export const issueSchema = z.object({
   code: id,
   severity: z.enum(["fatal", "warning"]),
