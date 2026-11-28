@@ -64,6 +64,14 @@
 .prefix {
   font-weight: 500;
   opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .label {

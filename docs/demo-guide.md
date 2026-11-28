@@ -37,7 +37,14 @@ Open **`http://127.0.0.1:3000`** in Chrome.
 
 ---
 
-## 3. Remaining Work
+## 3. Verification Results
+
+- **375×812 `/benchmark` Long-ID `StatusLabel` Retest (`ds_b35ff89e-b610-432d-9309-bad9367231e6`) — PASS**:
+  - Top context pill (`Benchmark dataset: w7-long-dataset-name-rete...`): `x=14, width=347` (`right=361px <= 375px`) with ellipsis truncation.
+  - Results header pill (`Dataset: w7-long-dataset-name-retest.xlsx (d...`): `x=35, width=305` (`right=340px <= 375px`) with ellipsis truncation.
+  - Zero horizontal viewport scrolling (`html` and `body` width `375px`, horizontal wheel scroll unchanged).
+
+## 4. Remaining Work
 
 | Open Item | Owner | Dependency | Retest Steps |
 | --- | --- | --- | --- |
