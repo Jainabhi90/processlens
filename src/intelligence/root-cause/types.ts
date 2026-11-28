@@ -1,4 +1,3 @@
-import type { CaseResult, CaseInput, Event, SOPStep } from '../../contracts';
 
 export type FindingCategory =
   | 'cohort_delay'

@@ -126,7 +126,7 @@ export function analyzeCohortComparisons(
 } {
   const minSampleSize = options.minSampleSize ?? 5;
   const metaMap = extractAllCaseMetadata(cases, caseInputs, events);
-  const { delayedCases, baselineCases, delayThresholdMin } = classifyCaseDelays(cases, options);
+  const { delayedCases, delayThresholdMin } = classifyCaseDelays(cases, options);
 
   const delayedSet = new Set(delayedCases.map((c) => c.caseId));
   const dimensions: CohortDimension[] = [
