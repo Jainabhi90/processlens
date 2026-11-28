@@ -20,3 +20,5 @@ Before opening a PR, run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm bu
 The starter includes a health endpoint at `/api/v1/health`, a SQLite schema, and a labeled synthetic fixture in `src/fixtures`. Feature APIs and pages will be implemented on the assigned branches. No external credentials are required.
 
 See [architecture](ARCHITECTURE.md) and [API contracts](docs/api-contracts.md) for ownership and integration boundaries.
+
+See [starter file layout](docs/file-structure.md) for the module and route locations.

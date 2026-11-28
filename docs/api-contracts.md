@@ -16,4 +16,4 @@ Prefix `/api/v1`. Dataset reads use `/datasets/:id`. All dataset responses have 
 | GET /datasets/:id/replay | Arya |
 | POST /datasets/:id/simulate | Arya |
 
-Case filters: status, priority, complexity, site, channel, variant, q, page, pageSize (1–100). Null is unknown and zero is measured zero. Times are epoch milliseconds, displayed in IST. All future endpoint implementations require validation, consistent evidence references and dataset IDs. The scaffold implements `/health` only.
+Case filters: status, priority, complexity, site, channel, variant, q, page, pageSize (1–100). Null is unknown and zero is measured zero. Times are epoch milliseconds, displayed in IST. All future endpoint implementations require validation, consistent evidence references and dataset IDs. The scaffold implements `/health`. Dataset route entrypoints are reserved and return HTTP 501 until their owners implement them.
