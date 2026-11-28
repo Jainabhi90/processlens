@@ -39,15 +39,11 @@ export type CreateFindingParams = {
 };
 
 export function createFinding(params: CreateFindingParams): Finding {
-  const caseId = params.caseIds[0] ?? '';
   return {
     id: params.id,
     datasetId: params.datasetId,
     kind: params.kind ?? 'observation',
     title: params.title,
-    code: params.id,
-    caseId,
-    message: params.title,
     value: params.value ?? null,
     unit: params.unit,
     sampleSize: params.sampleSize ?? params.caseIds.length,
@@ -55,7 +51,6 @@ export function createFinding(params: CreateFindingParams): Finding {
     filter: params.filter ?? {},
     caseIds: [...params.caseIds],
     eventIds: [...params.eventIds],
-    evidenceIds: [...params.eventIds],
     ruleIds: [...params.ruleIds],
     limitations: [...params.limitations],
     recommendation: params.recommendation,

@@ -19,3 +19,6 @@ export type {
   ComplianceViewProps,
   ComplianceViewState,
 } from './types';
+
+export { toComplianceFindingRecord } from './adapter';
+export type { CompliancePresentation } from './adapter';

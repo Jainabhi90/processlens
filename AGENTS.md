@@ -1,5 +1,7 @@
 # ProcessLens engineering boundaries
 
+For the final correction round, read docs/final-agent-launch.md first. Its exclusive ownership table supersedes historical agent scopes and PR targets below. Arya and Goral have released the reassigned files, confirmed by the human on 28 November 2026. Only Codex updates the Notion tracker.
+
 Read docs/contract-decisions.md, docs/agent-handoffs.md and docs/engineering-ledger.md before implementation. Shared domain types are exclusively in src/contracts. Never fork these types or calculate production values from fixtures.
 
 Use your assigned isolated worktree. Check `pwd`, `git status --short --branch` and `git worktree list` before editing. Another agent may be using the original checkout. Never switch another worktree's branch, overwrite uncommitted work or move an existing branch without checking ownership.

@@ -1,5 +1,7 @@
 # Five-agent handoff
 
+The final correction assignment is now docs/final-agent-launch.md. Its ownership table and published Notion launch SHA supersede the historical branches and module scopes below.
+
 The integration lead owns AB-01/AB-06. Antigravity agents implement AB-02 through AB-05 in isolated directories, not this integration checkout. Read the complete Master PRD and named assignment PDFs before starting. Source originals on this machine are `/Users/abhijain/Downloads/ProcessLens_Master_PRD_v2.pdf` and `/Users/abhijain/Downloads/ProcessLens_Developer_Module_Assignment.pdf`. All four official workbooks are in `/Users/abhijain/Documents/ChatGPT/hackathon/sources/participant-pack`. Do not commit uploads or private files.
 
 All five child branches must start at the foundation commit recorded in docs/engineering-ledger.md. Existing branches with unrelated work must be preserved and reported as blocked until their author coordinates the foundation merge. Never reset them. Technical readiness does not replace required human review.
