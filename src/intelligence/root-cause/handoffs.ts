@@ -272,7 +272,7 @@ export function analyzeDepartmentHandoffs(
   const hypotheses: RootCauseHypothesis[] = [];
 
   // Generate Hypothesis 1: Department handoffs and wait times
-  if (nWith > 0 || nWithout > 0) {
+  if (nWith > 0) {
     const stats = compareCohortMetrics(
       'Handoff Cumulative Wait Time (min)',
       waitWithHandoffs,
@@ -348,6 +348,10 @@ export function analyzeDepartmentHandoffs(
       .filter((c) => hasCaseRework(c))
       .map((c) => c.caseId)
       .sort();
+    const sourceCases =
+      reworkCases.length > 0
+        ? reworkCases
+        : casesWithHandoffs.map((c) => c.caseId).sort();
 
     hypotheses.push({
       id: 'HYP-HANDOFF-REWORK-02',
@@ -377,7 +381,7 @@ export function analyzeDepartmentHandoffs(
       hypothesis: `Information or document re-submissions appear more frequently in multi-department cases. Observational data indicates an association between handoffs and repeated step occurrences.`,
       limitation: `Correlation does not prove that department transitions cause rework. Complex or defective cases may naturally necessitate input from multiple specialized departments.`,
       recommendedHumanInvestigation: `Review handoff intake criteria to verify whether incomplete documentation transferred between departments triggers secondary revision requests.`,
-      sourceCaseIds: reworkCases,
+      sourceCaseIds: sourceCases,
       activityNames: Array.from(
         new Set(
           casesWithHandoffs
@@ -417,6 +421,10 @@ export function analyzeDepartmentHandoffs(
       .filter((c) => hasCaseRouteDeviation(c, sopSteps))
       .map((c) => c.caseId)
       .sort();
+    const sourceCases =
+      deviationCases.length > 0
+        ? deviationCases
+        : casesWithHandoffs.map((c) => c.caseId).sort();
 
     hypotheses.push({
       id: 'HYP-HANDOFF-DEVIATION-03',
@@ -442,7 +450,7 @@ export function analyzeDepartmentHandoffs(
       hypothesis: `Cases spanning multiple departments are more frequently routed through non-standard transition pathways. Cross-team handoffs correlate with variations from standard operating procedures.`,
       limitation: `Observational association does not prove causation; exceptional cases with unique regulatory requirements may mandate both multi-department review and non-standard execution paths.`,
       recommendedHumanInvestigation: `Examine SOP transition paths between the involved departments to determine whether current procedures accommodate edge cases or if ad-hoc bypasses are occurring.`,
-      sourceCaseIds: deviationCases,
+      sourceCaseIds: sourceCases,
       activityNames: Array.from(
         new Set(
           casesWithHandoffs

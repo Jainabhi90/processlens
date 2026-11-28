@@ -195,7 +195,7 @@ export function analyzeCohortComparisons(
             : 'identical to';
 
       const hypothesisItem: RootCauseHypothesis = {
-        id: `HYP-COHORT-${dim.toUpperCase()}-${groupKey.replace(/[^a-zA-Z0-9]/g, '_')}`,
+        id: `HYP-COHORT-${dim.toUpperCase()}-${groupKey.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase()}`,
         title: `${dim.charAt(0).toUpperCase() + dim.slice(1)} Cohort Duration Analysis: "${groupKey}"`,
         category: 'cohort_delay',
         status,
