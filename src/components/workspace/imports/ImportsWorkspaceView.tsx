@@ -33,12 +33,16 @@ export function ImportsWorkspaceView({
       </header>
 
       <WorkbookImportForm
+        title="1. Select Scenario & Workbook"
         scenarioOptions={DEFAULT_IMPORT_SCENARIO_OPTIONS}
         maxUploadBytes={DEFAULT_MAX_UPLOAD_BYTES}
         serviceReady={false}
       />
 
-      <ImportValidationReport report={report} />
+      <ImportValidationReport
+        title="2. Validation Report"
+        report={report}
+      />
     </div>
   );
 }

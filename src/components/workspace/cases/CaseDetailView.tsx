@@ -265,13 +265,19 @@ function PopulatedCaseDetail({
           </div>
 
           <div className={styles.pathGroup}>
-            <p className={styles.pathLabel}>Observed Path</p>
+            <div className={styles.chipList}>
+              <p className={styles.pathLabel}>Observed Path</p>
+              <StatusLabel label="Observed" tone="neutral" size="sm" />
+            </div>
             <PathSequence steps={caseData.path} variant="observed" />
           </div>
 
           {expectedPath !== undefined ? (
             <div className={styles.pathGroup}>
-              <p className={styles.pathLabel}>Expected Path</p>
+              <div className={styles.chipList}>
+                <p className={styles.pathLabel}>Expected Path</p>
+                <StatusLabel label="Expected" tone="info" size="sm" />
+              </div>
               {expectedPath === null ? (
                 <StatusLabel label="Unknown" tone="neutral" size="sm" />
               ) : (

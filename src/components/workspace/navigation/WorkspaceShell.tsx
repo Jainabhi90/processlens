@@ -19,6 +19,7 @@ import {
   WORKSPACE_NAV_ITEMS,
   isWorkspaceRouteActive,
 } from './navItems';
+import tokens from '../tokens.module.css';
 import styles from './WorkspaceShell.module.css';
 
 export interface WorkspaceShellProps {
@@ -225,7 +226,7 @@ function WorkspaceShellContent({
   }, [pathname, router, caseListHref]);
 
   return (
-    <div className={styles.shell}>
+    <div className={`${tokens.theme} ${styles.shell}`}>
       <a href="#workspace-main" className={styles.skipLink}>
         Skip to main content
       </a>
@@ -360,7 +361,11 @@ function WorkspaceShellContent({
         ) : null}
 
         <main id="workspace-main" className={styles.main} tabIndex={-1}>
-          <div className={styles.mainInner}>{children}</div>
+          <div className={styles.mainInner}>
+            <div key={pathname ?? 'root'} className={styles.routeStage}>
+              {children}
+            </div>
+          </div>
         </main>
       </div>
     </div>

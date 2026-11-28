@@ -3,8 +3,8 @@
   flex-direction: column;
   gap: 1.5rem;
   min-width: 0;
-  color: var(--pl-neutral-900, #0f172a);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: var(--pl-ink, #17202b);
+  font-family: var(--pl-font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
 }
 
 .page,
@@ -21,13 +21,13 @@
   justify-content: space-between;
   gap: 0.75rem 1rem;
   padding-bottom: 1rem;
-  border-bottom: 1px solid var(--pl-neutral-200, #e2e8f0);
+  border-bottom: 1px solid var(--pl-border, #e2dfd7);
 }
 
 .headerText {
   display: flex;
   flex-direction: column;
-  gap: 0.3125rem;
+  gap: 0.25rem;
   min-width: 0;
 }
 
@@ -37,12 +37,12 @@
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  color: var(--pl-navy-950, #091526);
+  color: var(--pl-navy-950, #131c28);
 }
 
 .subtitle {
   margin: 0;
   font-size: 0.9375rem;
-  color: var(--pl-neutral-600, #475569);
+  color: var(--pl-ink-muted, #4b5563);
   line-height: 1.45;
 }
