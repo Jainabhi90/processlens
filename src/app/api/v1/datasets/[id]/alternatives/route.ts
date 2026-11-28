@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import type { CaseInput, CaseResult, SOPStep } from '@/contracts';
 import { ok, failure } from '@/server/http';
 import { analyzeRouteOptimization } from '@/intelligence/optimization';
 import { defaultDatasetService } from '@/server/datasets';
@@ -19,7 +20,11 @@ export function GET(
       }
 
       const { dataset, snapshot, metadata } = data;
-      const optimization = analyzeRouteOptimization(snapshot.cases, dataset.cases, dataset.sop);
+      const optimization = analyzeRouteOptimization(
+        structuredClone(snapshot.cases) as CaseResult[],
+        structuredClone(dataset.cases) as CaseInput[],
+        structuredClone(dataset.sop) as SOPStep[]
+      );
 
       return ok(
         optimization,
