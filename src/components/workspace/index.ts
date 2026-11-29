@@ -103,3 +103,5 @@ export type {
   WorkbookImportFormProps,
   WorkbookValidationResult,
 } from './imports';
+
+export * from './demo';
