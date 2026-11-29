@@ -35,6 +35,7 @@ export function ImportsWorkspaceView({
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [serviceReady, setServiceReady] = useState<boolean | null>(null);
   const [maxUploadBytes, setMaxUploadBytes] = useState(DEFAULT_MAX_UPLOAD_BYTES);
+  const [directUpload, setDirectUpload] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [report, setReport] = useState<ImportValidationReportData | null>(
     initialReport,
@@ -58,6 +59,7 @@ export function ImportsWorkspaceView({
         if (!controller.signal.aborted) {
           setServiceReady(res.ok);
           if (typeof body.data?.maxUploadBytes === 'number') setMaxUploadBytes(body.data.maxUploadBytes);
+          setDirectUpload(body.data?.directUpload === true);
         }
       })
       .catch(() => {
@@ -100,6 +102,7 @@ export function ImportsWorkspaceView({
           payload,
           fetch,
           controller.signal,
+          directUpload,
         );
         if (controller.signal.aborted) {
           return;
@@ -145,7 +148,7 @@ export function ImportsWorkspaceView({
         }
       }
     },
-    [workspace],
+    [workspace, directUpload],
   );
 
   return (
@@ -183,7 +186,7 @@ export function ImportsWorkspaceView({
         <a className={actions.actionSecondary} href="/api/v1/examples/template" download>Download the correct template</a>
         {report ? <details className={styles.details}><summary>Full validation report</summary><ImportValidationReport report={report} /></details> : null}
       </section> : null}
-      <WorkbookGuide />
+      <WorkbookGuide accountMode={directUpload} />
       {report && report.status !== 'rejected' ? <details className={styles.details}><summary>View import quality report</summary><ImportValidationReport report={report} /></details> : null}
     </div>
   );

@@ -1,0 +1,224 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+}
+
+.stepperHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.stepperHeader h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--pl-obsidian-950, #172338);
+  margin: 0;
+}
+
+.stepperHeader p {
+  font-size: 0.9375rem;
+  color: #4b5563;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.progressBarContainer {
+  width: 100%;
+  height: 6px;
+  background-color: #e5e7eb;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.progressBar {
+  height: 100%;
+  background-color: var(--pl-primary-bg, #12634f);
+  transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.stepNavStrip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.stepNavButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid #d1d5db;
+  border-radius: var(--pl-radius-md, 0.75rem);
+  background-color: var(--pl-surface, #ffffff);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #4b5563;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.stepNavButton:hover {
+  background-color: #f3f4f6;
+  border-color: #9ca3af;
+  color: #111827;
+}
+
+.stepNavButton:focus-visible {
+  outline: 2px solid var(--pl-primary-bg, #12634f);
+}
+
+.stepNavButtonActive {
+  background-color: var(--pl-primary-bg, #12634f);
+  border-color: var(--pl-primary-bg, #12634f);
+  color: #ffffff;
+}
+
+.stepNavButtonActive:hover {
+  background-color: #0e4f3f;
+  color: #ffffff;
+}
+
+.stepNumberBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  background-color: rgba(0, 0, 0, 0.08);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.stepNavButtonActive .stepNumberBadge {
+  background-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.stepCard {
+  background-color: var(--pl-surface, #ffffff);
+  border: 1px solid #e5e7eb;
+  border-radius: var(--pl-radius-md, 0.75rem);
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.stepCardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.stepMetaArea {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.stagePill {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pl-primary-bg, #12634f);
+}
+
+.stepTitle {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--pl-obsidian-950, #172338);
+  margin: 0;
+}
+
+.stepCounter {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #6b7280;
+  background-color: #f3f4f6;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+}
+
+.stepContentGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.infoBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--pl-radius-md, 0.75rem);
+  padding: 1rem;
+}
+
+.infoBox h3 {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569;
+  margin: 0;
+}
+
+.infoBox p {
+  font-size: 0.875rem;
+  color: #1e293b;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.observationBox {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.observationBox h3 {
+  color: #166534;
+}
+
+.observationBox p {
+  color: #14532d;
+}
+
+.stepFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #f3f4f6;
+  flex-wrap: wrap;
+}
+
+.navControls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.actionButton {
+  min-width: 110px;
+}
+
+.workspaceActionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+}

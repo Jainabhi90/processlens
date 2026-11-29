@@ -8,6 +8,7 @@ import {
   WorkspaceDatasetProvider,
   useOptionalWorkspaceDataset,
 } from './DatasetContext';
+import { AccountBar } from '../AccountBar';
 import { SampleBanner } from '../onboarding/SampleBanner';
 import { DatasetSelector } from './DatasetSelector';
 import {
@@ -265,10 +266,11 @@ function WorkspaceShellContent({
           </Link>
         </div>
 
+        <Link href="/demo" className={styles.startDemo}>▷ Start Guided Demo</Link>
         <nav aria-label="Primary" className={styles.sidebarNav}>
           <WorkspaceNavGroups pathname={pathname} />
         </nav>
-
+        <div className={styles.accountFooter}><AccountBar /></div>
       </aside>
 
       <div className={styles.workspaceColumn}>
@@ -380,12 +382,14 @@ function WorkspaceShellContent({
                 </button>
               </div>
 
+              <Link href="/demo" onClick={handleNavItemClick} className={styles.startDemo}>▷ Start Guided Demo</Link>
               <nav aria-label="Mobile navigation">
                 <WorkspaceNavGroups
                   pathname={pathname}
                   onNavigate={handleNavItemClick}
                 />
               </nav>
+              <div className={styles.accountFooter}><AccountBar /></div>
             </div>
           </div>
         ) : null}

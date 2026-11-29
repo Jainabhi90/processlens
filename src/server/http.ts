@@ -1,5 +1,6 @@
 import type { ApiError, ApiResult, Meta } from '../contracts';
 import { z } from 'zod';
+import { AuthenticationRequiredError, CloudRequestError } from './auth';
 
 /** Preserve query validation before a caller can discard repeated values. */
 export function parseQuery<T>(params: URLSearchParams, schema: z.ZodType<T>): T {
@@ -24,6 +25,8 @@ export function failure(status: number, code: string, message: string, details?:
 }
 
 export function internalFailure(_error?: unknown, message?: string) {
+  if (_error instanceof AuthenticationRequiredError) return failure(401, 'AUTH_REQUIRED', 'Sign in to access your private workspace.');
+  if (_error instanceof CloudRequestError) return failure(_error.status, _error.code, _error.message);
   return failure(500, 'INTERNAL_ERROR', message ?? 'An unexpected error occurred.');
 }
 
