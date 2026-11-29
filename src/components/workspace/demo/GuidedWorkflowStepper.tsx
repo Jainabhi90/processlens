@@ -10,10 +10,16 @@ import styles from './GuidedWorkflowStepper.module.css';
 export interface GuidedWorkflowStepperProps {
   initialStepIndex?: number;
   onStepChange?: (step: GuidedWorkflowStep) => void;
+  onStartDemoClick?: () => void;
   className?: string;
 }
 
-export function GuidedWorkflowStepper({ initialStepIndex = 0, onStepChange, className }: GuidedWorkflowStepperProps) {
+export function GuidedWorkflowStepper({
+  initialStepIndex = 0,
+  onStepChange,
+  onStartDemoClick,
+  className,
+}: GuidedWorkflowStepperProps) {
   const [currentIndex, setCurrentIndex] = useState<number>(initialStepIndex);
   const containerRef = useRef<HTMLDivElement>(null);
   const workspace = useOptionalWorkspaceDataset();
@@ -184,16 +190,31 @@ export function GuidedWorkflowStepper({ initialStepIndex = 0, onStepChange, clas
           role="note"
           style={{
             fontSize: '0.8125rem',
-            color: '#6b7280',
-            backgroundColor: '#f9fafb',
-            padding: '0.75rem 1rem',
+            color: '#475569',
+            backgroundColor: '#f8fafc',
+            padding: '0.85rem 1.25rem',
             borderRadius: '0.5rem',
-            border: '1px solid #e5e7eb',
+            border: '1px solid #e2e8f0',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
           }}
         >
-          <strong>Tip for Judges:</strong> No dataset is currently loaded. Click the <em>Sample Library</em> tab above to
-          load any of the 4 official benchmark workbooks with a single click, then return here to follow the steps with real
-          data.
+          <div>
+            <strong>Quick Start:</strong> No dataset is currently selected. Start the official Procure-to-Pay demo or select another authorized scenario from the Sample Library to step through live analysis.
+          </div>
+          {onStartDemoClick && (
+            <button
+              type="button"
+              className={actions.actionPrimary}
+              onClick={onStartDemoClick}
+              style={{ fontSize: '0.8125rem', padding: '0.4rem 0.85rem' }}
+            >
+              🚀 Start Procure-to-Pay Demo
+            </button>
+          )}
         </aside>
       )}
     </section>

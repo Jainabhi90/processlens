@@ -7,10 +7,17 @@ import styles from './DemoControls.module.css';
 
 export interface DemoControlsProps {
   onQuickLoadClick?: () => void;
+  onStartDemoClick?: () => void;
+  isLoading?: boolean;
   className?: string;
 }
 
-export function DemoControls({ onQuickLoadClick, className }: DemoControlsProps) {
+export function DemoControls({
+  onQuickLoadClick,
+  onStartDemoClick,
+  isLoading = false,
+  className,
+}: DemoControlsProps) {
   const workspace = useOptionalWorkspaceDataset();
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
 
@@ -69,6 +76,17 @@ export function DemoControls({ onQuickLoadClick, className }: DemoControlsProps)
         </div>
 
         <div className={styles.rightGroup}>
+          {!hasActiveDataset && onStartDemoClick && (
+            <button
+              type="button"
+              className={styles.startDemoToolbarButton}
+              onClick={onStartDemoClick}
+              disabled={isLoading}
+            >
+              {isLoading ? '⏳ Loading...' : '🚀 Start Demo'}
+            </button>
+          )}
+
           {onQuickLoadClick && (
             <button
               type="button"

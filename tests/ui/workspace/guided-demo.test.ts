@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   OFFICIAL_DEMO_SAMPLES,
   INTELLIGENCE_ENGINES,
@@ -42,6 +42,14 @@ describe('Guided Demo & Product Experience UI Model', () => {
       const builtIn = findDemoSample('sample-procurement');
       expect(builtIn).toBeDefined();
       expect(builtIn?.isBuiltIn).toBe(true);
+    });
+
+    it('prioritizes Procure-to-Pay as the featured demo sample for first-time evaluation', () => {
+      const firstSample = OFFICIAL_DEMO_SAMPLES[0];
+      expect(firstSample.id).toBe('procurement');
+      expect(firstSample.isFeatured).toBe(true);
+      expect(firstSample.scenario).toBe('procurement');
+      expect(firstSample.fileName).toBe('PS03_2_Procure_to_Pay.xlsx');
     });
 
     it('each sample provides rich operational highlights and recommendations', () => {

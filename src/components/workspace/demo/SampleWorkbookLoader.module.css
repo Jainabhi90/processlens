@@ -48,6 +48,12 @@
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08);
 }
 
+.featuredCard {
+  border: 2px solid var(--pl-primary-bg, #12634f);
+  background: linear-gradient(180deg, #fafffd 0%, #ffffff 100%);
+  box-shadow: 0 4px 12px rgba(18, 99, 79, 0.12);
+}
+
 .cardActive {
   border-color: var(--pl-primary-bg, #12634f);
   box-shadow: 0 0 0 2px rgba(18, 99, 79, 0.2);
@@ -66,6 +72,19 @@
   justify-content: space-between;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+.featuredBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.65rem;
+  border-radius: 9999px;
+  background-color: #12634f;
+  color: #ffffff;
+  letter-spacing: 0.02em;
 }
 
 .scenarioBadge {
@@ -93,7 +112,7 @@
 }
 
 .cardTitle {
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
   font-weight: 700;
   color: var(--pl-obsidian-950, #172338);
   margin: 0;
@@ -183,6 +202,7 @@
   border-radius: var(--pl-radius-md, 0.75rem);
   font-size: 0.875rem;
   font-weight: 600;
+  flex-wrap: wrap;
 }
 
 .feedbackSuccess {
@@ -197,6 +217,12 @@
   color: #991b1b;
 }
 
+.feedbackActionGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
 .feedbackAction {
   display: inline-flex;
   align-items: center;
@@ -204,6 +230,33 @@
   font-weight: 700;
   text-decoration: underline;
   color: inherit;
+}
+
+.retryButton {
+  background: #ffffff;
+  border: 1px solid #dc2626;
+  color: #dc2626;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--pl-radius-md, 0.75rem);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.retryButton:hover {
+  background-color: #fef2f2;
+}
+
+.provenanceDisclosure {
+  font-size: 0.75rem;
+  color: #6b7280;
+  line-height: 1.4;
+  padding: 0.75rem 1rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--pl-radius-md, 0.75rem);
+  margin-top: 0.5rem;
 }
 
 @media (max-width: 640px) {

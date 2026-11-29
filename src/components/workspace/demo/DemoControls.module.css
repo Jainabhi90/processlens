@@ -50,6 +50,34 @@
   flex-wrap: wrap;
 }
 
+.startDemoToolbarButton {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--pl-radius-md, 0.75rem);
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 3px rgba(16, 185, 129, 0.3);
+}
+
+.startDemoToolbarButton:hover:not(:disabled) {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  transform: translateY(-1px);
+}
+
+.startDemoToolbarButton:focus-visible {
+  outline: 2px solid #34d399;
+}
+
+.startDemoToolbarButton:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .shortcutsButton {
   background: none;
   border: 1px solid #d1d5db;

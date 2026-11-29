@@ -6,9 +6,9 @@ import { INTELLIGENCE_ENGINES } from '@/lib/demo-catalog';
 import styles from './EngineExplainer.module.css';
 
 const CATEGORIES = [
-  { id: 'all', label: 'All Engines (10)' },
-  { id: 'core', label: 'Core & Conformance', match: ['Core Ingestion', 'Process Mining Core', 'Compliance & Audit'] },
-  { id: 'analytics', label: 'Discovery & Analytics', match: ['Process Mining', 'Performance Analytics'] },
+  { id: 'all', label: 'All Capabilities (10)' },
+  { id: 'core', label: 'Core Ingestion & Conformance', match: ['Core Ingestion', 'Process Mining Core', 'Compliance & Audit'] },
+  { id: 'analytics', label: 'Discovery & Bottlenecks', match: ['Process Mining', 'Performance Analytics'] },
   { id: 'ai', label: 'Statistical AI & Prediction', match: ['Statistical AI', 'Predictive Intelligence'] },
   { id: 'simulation', label: 'Simulation & Export', match: ['Simulation & Digital Twin', 'Prescriptive Simulation', 'Data Governance & Interop'] },
 ];
@@ -21,8 +21,9 @@ export interface EngineExplainerProps {
 export function EngineExplainer({ className, defaultExpandedEngineId }: EngineExplainerProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  // All technical explanations collapsed by default as requested
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() =>
-    new Set(defaultExpandedEngineId ? [defaultExpandedEngineId] : ['reconstruction-pairing', 'conformance-monitoring'])
+    new Set(defaultExpandedEngineId ? [defaultExpandedEngineId] : [])
   );
 
   const searchInputId = useId();
@@ -39,9 +40,16 @@ export function EngineExplainer({ className, defaultExpandedEngineId }: EngineEx
     });
   };
 
+  const toggleAll = () => {
+    if (expandedIds.size > 0) {
+      setExpandedIds(new Set());
+    } else {
+      setExpandedIds(new Set(INTELLIGENCE_ENGINES.map((e) => e.id)));
+    }
+  };
+
   const filteredEngines = useMemo(() => {
     return INTELLIGENCE_ENGINES.filter((engine) => {
-      // Category filter
       if (selectedCategory !== 'all') {
         const cat = CATEGORIES.find((c) => c.id === selectedCategory);
         if (cat?.match && !cat.match.includes(engine.tag)) {
@@ -49,7 +57,6 @@ export function EngineExplainer({ className, defaultExpandedEngineId }: EngineEx
         }
       }
 
-      // Search filter
       if (searchQuery.trim().length > 0) {
         const query = searchQuery.toLowerCase();
         const matchesName = engine.name.toLowerCase().includes(query);
@@ -67,10 +74,10 @@ export function EngineExplainer({ className, defaultExpandedEngineId }: EngineEx
   return (
     <section className={`${styles.container} ${className ?? ''}`} aria-labelledby="engine-explainer-title">
       <div className={styles.header}>
-        <h2 id="engine-explainer-title">ProcessLens Intelligence Engines Architecture</h2>
+        <h2 id="engine-explainer-title">ProcessLens Intelligence Engine Architecture</h2>
         <p>
-          A transparent overview of the 10 domain and intelligence engines powering ProcessLens, explaining the mathematical
-          models, lifecycle pairing algorithms, and statistical tests behind each recommendation.
+          ProcessLens operates ten deterministic domain engines to parse raw logs, reconstruct chronological case
+          journeys, identify bottlenecks, enforce compliance rules, and simulate interventions.
         </p>
       </div>
 
@@ -90,24 +97,35 @@ export function EngineExplainer({ className, defaultExpandedEngineId }: EngineEx
           ))}
         </div>
 
-        <div>
-          <label htmlFor={searchInputId} className="sr-only">
-            Search intelligence engines
-          </label>
-          <input
-            id={searchInputId}
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search engines (e.g., Welch, DFG, SLA)…"
-            className={styles.searchInput}
-          />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <button
+            type="button"
+            className={styles.expandToggle}
+            onClick={toggleAll}
+            title={expandedIds.size > 0 ? 'Collapse all technical details' : 'Expand all technical details'}
+          >
+            {expandedIds.size > 0 ? 'Collapse All' : 'Expand All'}
+          </button>
+
+          <div>
+            <label htmlFor={searchInputId} className="sr-only">
+              Search intelligence engines
+            </label>
+            <input
+              id={searchInputId}
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search engines (e.g. Welch, DFG, SLA)…"
+              className={styles.searchInput}
+            />
+          </div>
         </div>
       </div>
 
       {filteredEngines.length === 0 ? (
         <div className={styles.emptyResults} role="status">
-          <p>No intelligence engines match your search query &quot;{searchQuery}&quot;.</p>
+          <p>No intelligence capabilities match &quot;{searchQuery}&quot;.</p>
         </div>
       ) : (
         <div className={styles.engineList}>
@@ -131,24 +149,24 @@ export function EngineExplainer({ className, defaultExpandedEngineId }: EngineEx
                     className={styles.expandToggle}
                     onClick={() => toggleExpand(engine.id)}
                   >
-                    {isExpanded ? 'Hide Details ▲' : 'View Architecture ▼'}
+                    {isExpanded ? 'Hide Technical Details ▲' : 'Technical Details ▼'}
                   </button>
                 </div>
 
                 {isExpanded && (
                   <div id={contentId} className={styles.detailsGrid}>
                     <div className={styles.detailSection}>
-                      <h4>Strategic Purpose</h4>
+                      <h4>Operational Purpose</h4>
                       <p>{engine.purpose}</p>
                     </div>
 
                     <div className={styles.detailSection}>
-                      <h4>Algorithm & Mathematical Method</h4>
+                      <h4>Algorithm & Mathematical Model</h4>
                       <p>{engine.howItWorks}</p>
                     </div>
 
                     <div className={styles.detailSection}>
-                      <h4>Contract Inputs & Outputs</h4>
+                      <h4>Inputs & Outputs</h4>
                       <p>
                         <strong>Inputs:</strong> {engine.inputs.join(', ')}
                       </p>
@@ -158,7 +176,7 @@ export function EngineExplainer({ className, defaultExpandedEngineId }: EngineEx
                     </div>
 
                     <div className={styles.detailSection}>
-                      <h4>Monitored KPIs & Invariants</h4>
+                      <h4>Monitored Metrics & KPIs</h4>
                       <ul>
                         {engine.keyMetrics.map((m, i) => (
                           <li key={i}>{m}</li>
@@ -170,7 +188,7 @@ export function EngineExplainer({ className, defaultExpandedEngineId }: EngineEx
 
                 <div className={styles.cardFooter}>
                   <Link href={engine.relatedRoute} className={styles.routeLink}>
-                    Open Engine Workspace View ({engine.relatedRoute}) →
+                    Open In Workspace ({engine.relatedRoute}) →
                   </Link>
                 </div>
               </article>

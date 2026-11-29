@@ -69,6 +69,7 @@ describe('Browser Acceptance: Guided Product Experience & Official Samples (Q1â€
 
         const buffer = await response.arrayBuffer();
         expect(buffer.byteLength).toBeGreaterThan(1000); // Genuine workbook archive
+        expect(response.headers.get('X-Dataset-Provenance')).toContain('INNOVEDAM 2026 PS03');
       });
     }
 
@@ -151,6 +152,29 @@ describe('Browser Acceptance: Guided Product Experience & Official Samples (Q1â€
       expect(analyticsJson.data.totalCases).toBe(125);
       expect(Object.keys(analyticsJson.data.activities).length).toBeGreaterThan(0);
       expect(analyticsJson.data.elapsed.finalElapsed.median).toBeGreaterThan(0);
+    });
+
+    it('loads the prioritized Procure-to-Pay sample and enables downstream intelligence routes', async () => {
+      const req = createSameOriginRequest('/api/v1/demo/load', 'POST', { sampleId: 'procurement' });
+      const response = await postLoadSample(req);
+      expect(response.status).toBe(201);
+
+      const json = await response.json();
+      expect(json.data.status).toBe('ready');
+      expect(json.data.counts.cases).toBe(125);
+      expect(json.data.counts.rawEvents).toBe(2022);
+
+      const datasetId = json.data.datasetId;
+      expect(datasetId).toBeDefined();
+
+      // Query detail
+      const detailReq = createSameOriginRequest(`/api/v1/datasets/${datasetId}`);
+      const detailRes = await getDatasetDetail(detailReq, { params: Promise.resolve({ id: datasetId }) });
+      expect(detailRes.status).toBe(200);
+
+      const detailJson = await detailRes.json();
+      expect(detailJson.data.scenario).toBe('procurement');
+      expect(detailJson.data.counts.cases).toBe(125);
     });
   });
 });

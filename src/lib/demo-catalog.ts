@@ -11,10 +11,30 @@ export interface DemoSampleSpec {
   description: string;
   highlights: readonly string[];
   recommendedFor: string;
+  isFeatured?: boolean;
   isBuiltIn: boolean;
 }
 
 export const OFFICIAL_DEMO_SAMPLES: readonly DemoSampleSpec[] = [
+  {
+    id: 'procurement',
+    name: 'Procure-to-Pay Lifecycle',
+    scenario: 'procurement',
+    fileName: 'PS03_2_Procure_to_Pay.xlsx',
+    caseCount: 125,
+    eventCount: 2022,
+    description:
+      'Corporate procurement from purchase requisition through purchase order creation, manager approvals, goods receipt, and vendor invoice settlement.',
+    highlights: [
+      'PO approval rework loops and multi-step resubmissions',
+      'Vendor invoice three-way matching queue delays',
+      'Mandatory budget approval policy compliance monitoring',
+      'High-value requisition escalation patterns',
+    ],
+    recommendedFor: 'Primary recommended demo for testing approval bottlenecks and what-if simulation savings',
+    isFeatured: true,
+    isBuiltIn: false,
+  },
   {
     id: 'client-delivery',
     name: 'Client Delivery Pipeline',
@@ -25,30 +45,13 @@ export const OFFICIAL_DEMO_SAMPLES: readonly DemoSampleSpec[] = [
     description:
       'Customer order fulfillment tracking from order intake through packaging, quality control, courier dispatch, and customer delivery confirmation.',
     highlights: [
-      'Quality check queue wait-time bottleneck',
+      'Quality inspection queue wait-time bottleneck',
       'Courier dispatch delivery SLA breach risk',
       'Alternative approval routing analysis',
-      'Multi-site distribution performance (Oslo vs Bern vs Pune)',
+      'Multi-site distribution performance variances',
     ],
     recommendedFor: 'Analyzing cross-stage queue bottlenecks and delivery SLA breaches',
-    isBuiltIn: false,
-  },
-  {
-    id: 'procurement',
-    name: 'Procure-to-Pay Lifecycle',
-    scenario: 'procurement',
-    fileName: 'PS03_2_Procure_to_Pay.xlsx',
-    caseCount: 125,
-    eventCount: 2022,
-    description:
-      'End-to-end enterprise procurement from purchase requisition creation to PO generation, manager approval, goods receipt, and vendor invoice settlement.',
-    highlights: [
-      'PO approval rework loops and multi-step repeat submissions',
-      'Vendor invoice three-way matching delays',
-      'Mandatory budget approval control compliance',
-      'High-value requisition escalation patterns',
-    ],
-    recommendedFor: 'Testing PO approval rework loops and what-if simulation interventions',
+    isFeatured: false,
     isBuiltIn: false,
   },
   {
@@ -59,14 +62,15 @@ export const OFFICIAL_DEMO_SAMPLES: readonly DemoSampleSpec[] = [
     caseCount: 125,
     eventCount: 1978,
     description:
-      'Mission-critical production incident lifecycle from automated alert and user ticket triage through Tier-1 diagnosis, Tier-2 escalation, fix deployment, and post-mortem.',
+      'Production incident lifecycle from automated alert and user ticket triage through Tier-1 diagnosis, Tier-2 escalation, fix deployment, and post-mortem.',
     highlights: [
-      'Critical severity SLA breach indicators',
+      'Critical severity SLA breach early indicators',
       'Tier-1 triage to Tier-2 specialist handoff wait time',
       'Unresolved ticket re-escalation cycles',
       'Root-cause factors driving weekend incident delays',
     ],
     recommendedFor: 'Evaluating early risk prediction and incident escalation queues',
+    isFeatured: false,
     isBuiltIn: false,
   },
   {
@@ -85,6 +89,7 @@ export const OFFICIAL_DEMO_SAMPLES: readonly DemoSampleSpec[] = [
       'Remote vs on-site provisioning speed variances',
     ],
     recommendedFor: 'Examining cross-departmental handoffs and compliance audit milestones',
+    isFeatured: false,
     isBuiltIn: false,
   },
   {
@@ -102,6 +107,7 @@ export const OFFICIAL_DEMO_SAMPLES: readonly DemoSampleSpec[] = [
       'Zero-risk exploration environment',
     ],
     recommendedFor: 'Instant zero-wait product evaluation',
+    isFeatured: false,
     isBuiltIn: true,
   },
 ];
@@ -273,80 +279,80 @@ export const GUIDED_WORKFLOW_STEPS: readonly GuidedWorkflowStep[] = [
   {
     stepNumber: 1,
     id: 'ingest',
-    title: 'Ingest & Validate Event Log',
+    title: 'Load Dataset & Validate Structure',
     shortLabel: '1. Ingest',
     stage: 'Data Ingestion & Integrity',
     route: '/imports',
-    objective: 'Load raw multi-tab spreadsheet operational data and verify schema health.',
-    keyAction: 'Load an authorized official sample (or upload your custom XLSX workbook) to initiate validation.',
+    objective: 'Load the Procure-to-Pay benchmark dataset and verify relational integrity.',
+    keyAction: 'Load the official Procure-to-Pay sample with one click to trigger automatic pipeline analysis.',
     whatToLookFor:
-      'Review the five required sheets (Cases, Event_Log, SOP, Policies, Employees). Confirm zero fatal validation issues, accepted event count, and clean timestamp parsing.',
-    expectedOutcome: 'A validated, content-hashed dataset ready for deterministic reconstruction.',
+      'Confirm all 125 cases and 2,022 events ingest cleanly with 0 fatal errors, proper Start/Complete lifecycles, and UTC timestamps.',
+    expectedOutcome: 'A fully validated, content-hashed dataset ready for immediate process analysis.',
   },
   {
     stepNumber: 2,
     id: 'overview',
-    title: 'Examine Process Health & Bottlenecks',
+    title: 'Review Process Health & Bottlenecks',
     shortLabel: '2. Overview',
     stage: 'Operational Health',
     route: '/',
-    objective: 'Assess overall process health, cycle-time distributions, and primary bottleneck queues.',
-    keyAction: 'Review the KPI summary cards, median cycle time, completion rate, and longest wait activity.',
+    objective: 'Measure overall process throughput and isolate the primary queue bottleneck.',
+    keyAction: 'Review the KPI summary cards, median cycle time, and top bottleneck queue.',
     whatToLookFor:
-      'Notice the gap between active processing time and idle queue wait time. Identify the primary bottleneck activity where cases spend the most time waiting.',
-    expectedOutcome: 'Clear identification of the primary bottleneck causing cycle-time inflation.',
+      'Notice that the median cycle time is largely driven by idle queue wait time at the PO Approval step rather than active work.',
+    expectedOutcome: 'Clear identification of the primary bottleneck causing process slowdowns.',
   },
   {
     stepNumber: 3,
     id: 'discovery',
-    title: 'Explore the Process Map (DFG)',
+    title: 'Trace Flow & Rework in the Process Map',
     shortLabel: '3. Discovery',
-    stage: 'Visual Process Mining',
+    stage: 'Process Discovery (DFG)',
     route: '/process',
-    objective: 'Visualize how cases actually transition between activities versus theoretical expectations.',
-    keyAction: 'Trace the high-frequency path transitions in the Directly-Follows Graph and inspect variant splits.',
+    objective: 'Visualize true case paths and identify hidden approval rework loops.',
+    keyAction: 'Inspect the Directly-Follows Graph and trace variant paths between Submit Request, Budget Approval, and PO Creation.',
     whatToLookFor:
-      'Look for rework loops (e.g. repeated review steps), unexpected bypasses of standard stages, and high-frequency transition edges.',
-    expectedOutcome: 'Visual comprehension of standard flows, rework loops, and non-standard variant paths.',
+      'Look for rework cycles where cases repeat the approval step multiple times before advancing to purchase order creation.',
+    expectedOutcome: 'Visual understanding of standard execution vs deviation pathways and loopbacks.',
   },
   {
     stepNumber: 4,
     id: 'compliance',
-    title: 'Audit SOP Conformance & Control Gaps',
+    title: 'Audit SOP Rules & Control Milestones',
     shortLabel: '4. Conformance',
     stage: 'Regulatory & SOP Compliance',
     route: '/compliance',
-    objective: 'Monitor compliance with standard operating procedures and identify mandatory control violations.',
-    keyAction: 'Inspect the conformance cards, violation breakdown, and cases with MISSING_MANDATORY flags.',
+    objective: 'Verify adherence to required SOP steps and audit mandatory internal controls.',
+    keyAction: 'Review the conformance breakdown and inspect cases flagged for missing mandatory controls.',
     whatToLookFor:
-      'Cases that skipped mandatory approval or verification steps. Review raw event evidence citations linking directly to offending rows.',
-    expectedOutcome: 'Complete visibility into regulatory risks, missing control milestones, and audit evidence.',
+      'Confirm that all standard cases strictly adhere to the mandatory budget approval policy, reviewing exact event timestamps as evidence.',
+    expectedOutcome: 'Complete compliance assurance and evidentiary audit trail for every case.',
   },
   {
     stepNumber: 5,
     id: 'intelligence',
-    title: 'Diagnose Root Causes & Predict Risk',
+    title: 'Diagnose Root Causes & Active Risk',
     shortLabel: '5. Intelligence',
     stage: 'Diagnostic & Predictive AI',
     route: '/intelligence',
-    objective: 'Uncover statistical drivers of delay and flag active cases at risk of breaching SLAs.',
-    keyAction: 'Review the statistical hypothesis cards and examine active cases on the risk prediction roster.',
+    objective: 'Identify statistically significant drivers of delay and monitor in-progress case risks.',
+    keyAction: 'Examine Welch t-test statistical hypotheses and check active cases on the risk roster.',
     whatToLookFor:
-      'Statistically significant differences across sites or channels (p < 0.05). Identify in-progress cases with high risk scores before they breach.',
-    expectedOutcome: 'Data-driven diagnosis of systemic delay drivers plus an early warning intervention list.',
+      'Notice statistical differences in approval duration across departments and sites (p < 0.05). Identify in-progress cases with high risk scores.',
+    expectedOutcome: 'Data-driven diagnosis of systemic delay factors and early warning intervention list.',
   },
   {
     stepNumber: 6,
     id: 'replay',
-    title: 'Replay History with the Digital Twin',
+    title: 'Inspect Queue Buildup with Digital Twin',
     shortLabel: '6. Replay',
     stage: 'Temporal Digital Twin',
     route: '/replay',
-    objective: 'Rewind time to observe how queues and bottlenecks formed at specific historical points.',
-    keyAction: 'Drag the timeline slider or use playback controls to observe case progression across timestamps.',
+    objective: 'Rewind time to observe historical queue formation and concurrent load surges.',
+    keyAction: 'Use the timeline slider to step through historical time and watch queue depths fluctuate.',
     whatToLookFor:
-      'Notice queue buildup spikes during shift transitions or weekend cutoffs. Observe how individual cases move from idle waiting to active processing.',
-    expectedOutcome: 'Temporal understanding of queue dynamics and system load surges over time.',
+      'Observe how cases accumulate in the PO Approval queue during specific peak periods and watch concurrent in-flight case volume.',
+    expectedOutcome: 'Dynamic visibility into queue buildup dynamics and operational peak load periods.',
   },
   {
     stepNumber: 7,
@@ -355,10 +361,10 @@ export const GUIDED_WORKFLOW_STEPS: readonly GuidedWorkflowStep[] = [
     shortLabel: '7. Simulate',
     stage: 'Prescriptive Simulation & Export',
     route: '/simulator',
-    objective: 'Model targeted wait-time reductions and export audit-ready benchmark data safely.',
-    keyAction: 'Target the primary bottleneck activity with a 25% to 50% wait reduction and observe projected savings.',
+    objective: 'Model proposed process improvements and export audit-ready benchmark results securely.',
+    keyAction: 'Apply a simulated 30% wait reduction to the PO Approval queue and inspect projected cycle-time savings.',
     whatToLookFor:
-      'Verify projected median cycle time reduction and total hours saved across the cohort. Then visit /benchmark to download the formula-injection-safe CSV.',
-    expectedOutcome: 'Quantified ROI for process improvements and secure benchmark documentation for stakeholders.',
+      'Observe projected median cycle time reduction and total hours saved across the cohort. Then visit /benchmark to download the sanitized CSV.',
+    expectedOutcome: 'Quantified ROI for process optimization and secure formula-safe benchmark export.',
   },
 ];

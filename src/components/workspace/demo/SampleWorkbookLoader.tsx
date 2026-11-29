@@ -22,9 +22,12 @@ export interface SampleWorkbookLoaderProps {
 export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkbookLoaderProps) {
   const workspace = useOptionalWorkspaceDataset();
   const [loadingSampleId, setLoadingSampleId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string; datasetId?: string } | null>(
-    null
-  );
+  const [lastFailedSample, setLastFailedSample] = useState<DemoSampleSpec | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+    datasetId?: string;
+  } | null>(null);
 
   const activeDatasetId = workspace?.activeDatasetId;
 
@@ -36,7 +39,6 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
   };
 
   const handleLoadSample = async (sample: DemoSampleSpec) => {
-    // If it's already active, no reload needed
     if (isSampleActive(sample)) {
       setFeedback({
         type: 'success',
@@ -48,6 +50,7 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
 
     setLoadingSampleId(sample.id);
     setFeedback(null);
+    setLastFailedSample(null);
 
     // Fast-path for the built-in teaching sample
     if (sample.isBuiltIn) {
@@ -97,6 +100,7 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
       onDatasetLoaded?.(newDatasetId, sample);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'An unexpected error occurred while loading the workbook.';
+      setLastFailedSample(sample);
       setFeedback({
         type: 'error',
         message: msg,
@@ -109,10 +113,10 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
   return (
     <section className={`${styles.container} ${className ?? ''}`} aria-labelledby="sample-loader-title">
       <div className={styles.header}>
-        <h2 id="sample-loader-title">One-Click Authorized Sample Workbooks</h2>
+        <h2 id="sample-loader-title">One-Click Benchmark Datasets</h2>
         <p>
-          Select from the four official benchmark workbooks or the instant built-in sample. Each workbook is processed
-          through the complete reconstruction and conformance engine with zero synthetic shortcuts.
+          Select an authorized operational dataset to explore real process dynamics. Each workbook runs through the complete
+          relational reconstruction and compliance evaluation pipeline with verified integrity.
         </p>
       </div>
 
@@ -125,11 +129,22 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
           }`}
         >
           <span>{feedback.message}</span>
-          {feedback.datasetId && (
-            <Link href="/" className={styles.feedbackAction}>
-              Explore in Overview →
-            </Link>
-          )}
+          <div className={styles.feedbackActionGroup}>
+            {feedback.datasetId && (
+              <Link href="/" className={styles.feedbackAction}>
+                Explore in Overview →
+              </Link>
+            )}
+            {feedback.type === 'error' && lastFailedSample && (
+              <button
+                type="button"
+                className={styles.retryButton}
+                onClick={() => void handleLoadSample(lastFailedSample)}
+              >
+                Retry Load
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -138,16 +153,21 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
           const isActive = isSampleActive(sample);
           const isLoading = loadingSampleId === sample.id;
           const anyLoading = loadingSampleId !== null;
+          const isFeatured = sample.isFeatured;
 
           return (
             <article
               key={sample.id}
-              className={`${styles.card} ${isActive ? styles.cardActive : ''}`}
+              className={`${styles.card} ${isFeatured ? styles.featuredCard : ''} ${isActive ? styles.cardActive : ''}`}
               aria-label={`Sample: ${sample.name}`}
             >
               <div className={styles.cardTop}>
                 <div className={styles.cardBadgeRow}>
-                  <span className={styles.scenarioBadge}>{sample.scenario.replace('-', ' ')}</span>
+                  {isFeatured ? (
+                    <span className={styles.featuredBadge}>★ Recommended Primary Demo</span>
+                  ) : (
+                    <span className={styles.scenarioBadge}>{sample.scenario.replace('-', ' ')}</span>
+                  )}
                   {isActive && <span className={styles.activeBadge}>✓ Active in Workspace</span>}
                 </div>
 
@@ -188,7 +208,9 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
                   {isLoading ? (
                     'Processing…'
                   ) : isActive ? (
-                    'Active Dataset'
+                    'Active Dataset ✓'
+                  ) : isFeatured ? (
+                    'Load Primary Demo'
                   ) : sample.isBuiltIn ? (
                     'Load Instant Sample'
                   ) : (
@@ -200,7 +222,7 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
                   href={`/api/v1/demo/samples/${sample.id}`}
                   download
                   className={styles.downloadLink}
-                  title={`Download ${sample.name} (.xlsx)`}
+                  title={`Download non-confidential ${sample.name} (.xlsx)`}
                 >
                   Download .xlsx ↓
                 </a>
@@ -209,6 +231,12 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
           );
         })}
       </div>
+
+      <aside className={styles.provenanceNotice} aria-label="Data provenance disclosure">
+        <strong>Data Redistribution & Provenance Notice:</strong> All downloadable sample workbooks are authorized,
+        synthetic non-confidential participant benchmark datasets (INNOVEDAM 2026 PS03 Public Synthetic Pack). No jury
+        or proprietary records are included.
+      </aside>
     </section>
   );
 }
