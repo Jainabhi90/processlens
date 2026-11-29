@@ -202,8 +202,15 @@ describe('ExecutiveDashboardView UI Component', () => {
     expect(html).toContain('Executive Intelligence');
     expect(html).toContain('Procure to Pay 2026');
 
-    // Health Card
+    // Key Takeaways Hero Banner
+    expect(html).toContain('MOST CRITICAL FINDING');
+    expect(html).toContain('PRIORITY RECOMMENDED ACTION');
+    expect(html).toContain('Missing Mandatory Approval Gate');
+    expect(html).toContain('Deploy SLA Auto-Escalation at Payment Approval');
+
+    // Health Card & Composite Heuristic Label
     expect(html).toContain('Overall Process Health');
+    expect(html).toContain('Custom Composite Heuristic');
     expect(html).toContain('82');
     expect(html).toContain('Good');
     expect(html).toContain('72.8%');

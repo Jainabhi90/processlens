@@ -423,8 +423,22 @@ export function extractHistoricalRiskWarnings(
   inputCases: CaseInput[],
   analytics: ProcessAnalyticsSummary
 ): HistoricalRiskWarning[] {
-  const medianFinalElapsed = analytics.elapsed.finalElapsed.median ?? 1000;
-  const p90FinalElapsed = analytics.elapsed.finalElapsed.p90 ?? 2000;
+  const completedDurations = cases
+    .filter((c) => (c.status === 'Completed' || c.status === 'Closed') && c.elapsedMin !== null && c.elapsedMin > 0)
+    .map((c) => c.elapsedMin!)
+    .sort((a, b) => a - b);
+
+  const medianFinalElapsed =
+    analytics.elapsed.finalElapsed.median ??
+    (completedDurations.length > 0
+      ? completedDurations[Math.floor(completedDurations.length * 0.5)]
+      : null);
+
+  const p90FinalElapsed =
+    analytics.elapsed.finalElapsed.p90 ??
+    (completedDurations.length > 0
+      ? completedDurations[Math.floor(completedDurations.length * 0.9)]
+      : null);
 
   const topBottleneck = (analytics.rankings.byCumulativeWait || [])[0]?.activity;
 
@@ -446,20 +460,23 @@ export function extractHistoricalRiskWarnings(
     let primaryFactor = 'In progress within expected pacing';
     let severity: HistoricalRiskWarning['severity'] = 'info';
 
-    if (elapsed > p90FinalElapsed) {
-      breachProbability = 0.95;
-      primaryFactor = `Active duration (${Math.round(elapsed)} min) exceeds 90th percentile (${Math.round(p90FinalElapsed)} min)`;
+    if (p90FinalElapsed !== null && elapsed > p90FinalElapsed) {
+      breachProbability = Math.min(0.95, Math.round((0.85 + 0.1 * Math.min(1, (elapsed - p90FinalElapsed) / p90FinalElapsed)) * 100) / 100);
+      primaryFactor = `Active duration (${Math.round(elapsed)} min) exceeds empirical 90th percentile (${Math.round(p90FinalElapsed)} min)`;
       severity = 'critical';
-    } else if (elapsed > medianFinalElapsed) {
-      breachProbability = 0.75;
-      primaryFactor = `Active duration (${Math.round(elapsed)} min) exceeds median cycle time (${Math.round(medianFinalElapsed)} min)`;
+    } else if (medianFinalElapsed !== null && elapsed > medianFinalElapsed) {
+      const excessRatio = p90FinalElapsed !== null && p90FinalElapsed > medianFinalElapsed
+        ? (elapsed - medianFinalElapsed) / (p90FinalElapsed - medianFinalElapsed)
+        : 0.5;
+      breachProbability = Math.min(0.84, Math.round((0.60 + 0.24 * Math.min(1, excessRatio)) * 100) / 100);
+      primaryFactor = `Active duration (${Math.round(elapsed)} min) exceeds empirical cohort median (${Math.round(medianFinalElapsed)} min)`;
       severity = 'warning';
     } else if (hasVisitedBottleneck && (inp?.complexity === 'High' || inp?.priority === 'High')) {
-      breachProbability = 0.65;
+      breachProbability = 0.55;
       primaryFactor = `High complexity case queuing in primary bottleneck (${topBottleneck})`;
       severity = 'warning';
     } else if (inp?.complexity === 'High') {
-      breachProbability = 0.45;
+      breachProbability = 0.40;
       primaryFactor = 'High complexity workflow with multiple pending dependencies';
       severity = 'info';
     }
@@ -498,11 +515,18 @@ export function derivePrioritizedOpportunities(
   const opportunities: PrioritizedOpportunity[] = [];
   let optIndex = 1;
 
+  const completedDurations = cases
+    .filter((c) => (c.status === 'Completed' || c.status === 'Closed') && c.elapsedMin !== null && c.elapsedMin > 0)
+    .map((c) => c.elapsedMin!)
+    .sort((a, b) => a - b);
+  const medianBaseline = completedDurations.length > 0
+    ? completedDurations[Math.floor(completedDurations.length * 0.5)]
+    : (bottlenecks[0]?.meanWaitMin ?? 100);
+
   // 1. Primary Bottleneck Queue Compression
   if (bottlenecks.length > 0) {
     const top = bottlenecks[0];
     const estimatedSavedPerCase = Math.round(top.meanWaitMin * 0.35 * 10) / 10;
-    const medianBaseline = cases[0]?.elapsedMin ?? 1000;
     const pct = medianBaseline > 0 ? Math.round((estimatedSavedPerCase / medianBaseline) * 1000) / 10 : 15;
 
     opportunities.push({
@@ -550,14 +574,32 @@ export function derivePrioritizedOpportunities(
   // 3. Mandatory Control Remediation
   const mandatoryFinding = compliance.find((c) => c.category === 'mandatory_gaps');
   if (mandatoryFinding && mandatoryFinding.affectedCasesCount > 0) {
+    const affectedCaseSet = new Set(mandatoryFinding.caseIds);
+    const affectedDurations = cases
+      .filter((c) => affectedCaseSet.has(c.caseId) && c.elapsedMin !== null && c.elapsedMin > 0)
+      .map((c) => c.elapsedMin!);
+    const cleanDurations = cases
+      .filter((c) => !affectedCaseSet.has(c.caseId) && c.elapsedMin !== null && c.elapsedMin > 0)
+      .map((c) => c.elapsedMin!);
+
+    const avgAffected = affectedDurations.length > 0
+      ? affectedDurations.reduce((a, b) => a + b, 0) / affectedDurations.length
+      : 0;
+    const avgClean = cleanDurations.length > 0
+      ? cleanDurations.reduce((a, b) => a + b, 0) / cleanDurations.length
+      : 0;
+    const empiricalGap = Math.max(0, Math.round((avgAffected - avgClean) * 10) / 10);
+    const estimatedSavedPerCase = empiricalGap > 0 ? empiricalGap : Math.round((medianBaseline * 0.05) * 10) / 10;
+    const pct = medianBaseline > 0 ? Math.round((estimatedSavedPerCase / medianBaseline) * 1000) / 10 : 4.5;
+
     opportunities.push({
       id: `OPT-${optIndex++}`,
       priorityRank: 'P2',
       title: 'Automate Pre-Transition Mandatory Verification',
       category: 'Rework Prevention',
       description: `Integrate validation hook into core system to eliminate ${mandatoryFinding.affectedCasesCount} non-conformant bypasses and eliminate post-hoc audit rework.`,
-      estimatedCycleTimeReductionMin: 45,
-      percentageReduction: 4.5,
+      estimatedCycleTimeReductionMin: estimatedSavedPerCase,
+      percentageReduction: pct,
       affectedCasesCount: mandatoryFinding.affectedCasesCount,
       eligibleCaseIds: mandatoryFinding.caseIds,
       feasibility: 'High',

@@ -10,7 +10,7 @@ export interface RecommendedActionsCardProps {
 
 export function RecommendedActionsCard({ actions }: RecommendedActionsCardProps) {
   return (
-    <div className={styles.card} data-testid="recommended-actions-card">
+    <div id="recommended-actions-card" className={styles.card} data-testid="recommended-actions-card">
       <div className={styles.cardHeader}>
         <div>
           <h2 className={styles.cardTitle}>Evidence-Backed Recommended Actions</h2>
