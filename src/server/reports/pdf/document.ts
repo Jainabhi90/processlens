@@ -352,6 +352,35 @@ export class PdfPage {
 
     return curY;
   }
+
+  public splitTextIntoLines(
+    text: string,
+    maxWidth: number,
+    fontSize: number = 10,
+    font: StandardFont = 'Helvetica'
+  ): string[] {
+    const words = text.split(/\s+/);
+    const lines: string[] = [];
+    let currentLine = '';
+
+    for (const word of words) {
+      const testLine = currentLine.length > 0 ? `${currentLine} ${word}` : word;
+      const testWidth = this.measureTextWidth(testLine, fontSize, font);
+
+      if (testWidth > maxWidth && currentLine.length > 0) {
+        lines.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = testLine;
+      }
+    }
+
+    if (currentLine.length > 0) {
+      lines.push(currentLine);
+    }
+
+    return lines;
+  }
 }
 
 function getFontId(font: StandardFont): string {

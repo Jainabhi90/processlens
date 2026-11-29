@@ -396,17 +396,41 @@ export async function generateAuditReportData(
   }
   totalQueueTimeMin = Math.round(totalQueueTimeMin * 10) / 10;
 
-  // Flow nodes and edges from discovery
-  const flowNodes = (discovery?.graph.nodes || []).map((n) => {
-    const actPerf = analytics?.activities[n.activity];
-    return {
-      id: n.id,
-      label: n.activity,
-      occurrenceCount: n.totalOccurrences,
-      distinctCaseCount: n.caseCount,
-      medianWaitMin: actPerf?.wait.median || null,
-    };
-  });
+  // Flow nodes ordered logically by primary variant execution path or SOP sequence
+  const primaryPath = discovery?.variants && discovery.variants.length > 0 ? discovery.variants[0].path : [];
+  const sopSequenceMap = new Map<string, number>();
+  for (const s of scopedSop) {
+    if (!sopSequenceMap.has(s.activity)) {
+      sopSequenceMap.set(s.activity, s.sequence);
+    }
+  }
+
+  const flowNodes = (discovery?.graph.nodes || [])
+    .map((n) => {
+      const actPerf = analytics?.activities[n.activity];
+      return {
+        id: n.id,
+        label: n.activity,
+        occurrenceCount: n.totalOccurrences,
+        distinctCaseCount: n.caseCount,
+        medianWaitMin: actPerf?.wait.median || null,
+      };
+    })
+    .sort((a, b) => {
+      const idxA = primaryPath.indexOf(a.label);
+      const idxB = primaryPath.indexOf(b.label);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+
+      const seqA = sopSequenceMap.get(a.label);
+      const seqB = sopSequenceMap.get(b.label);
+      if (seqA !== undefined && seqB !== undefined) return seqA - seqB;
+      if (seqA !== undefined) return -1;
+      if (seqB !== undefined) return 1;
+
+      return b.occurrenceCount - a.occurrenceCount;
+    });
 
   const flowEdges = (discovery?.graph.edges || []).map((e) => ({
     from: e.source,

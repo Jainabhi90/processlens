@@ -284,6 +284,16 @@ export function drawTable(
       const col = columns[c];
       const val = row[c] !== undefined && row[c] !== null ? String(row[c]) : '-';
 
+      // Truncate text cleanly with ellipsis if wider than column width
+      const maxTextWidth = Math.max(10, col.width - 12);
+      let displayVal = val;
+      if (page.measureTextWidth(displayVal, fontSize, 'Helvetica') > maxTextWidth) {
+        while (displayVal.length > 3 && page.measureTextWidth(displayVal + '...', fontSize, 'Helvetica') > maxTextWidth) {
+          displayVal = displayVal.slice(0, -1);
+        }
+        displayVal = displayVal.trim() + '...';
+      }
+
       const textX =
         col.align === 'right'
           ? colX + col.width - 6
@@ -291,7 +301,7 @@ export function drawTable(
             ? colX + col.width / 2
             : colX + 6;
 
-      page.drawText(val, textX, curY + 12, {
+      page.drawText(displayVal, textX, curY + 12, {
         font: 'Helvetica',
         size: fontSize,
         color: COLORS.slate800,
@@ -407,8 +417,17 @@ export function drawProcessFlowchart(
       align: 'center',
     });
 
-    // Step Name
-    page.drawText(node.label, x + 24, y + 15, {
+    // Step Name with width protection
+    const maxLabelWidth = nodeWidth - 28;
+    let displayLabel = node.label;
+    if (page.measureTextWidth(displayLabel, 7.5, 'Helvetica-Bold') > maxLabelWidth) {
+      while (displayLabel.length > 3 && page.measureTextWidth(displayLabel + '...', 7.5, 'Helvetica-Bold') > maxLabelWidth) {
+        displayLabel = displayLabel.slice(0, -1);
+      }
+      displayLabel = displayLabel.trim() + '...';
+    }
+
+    page.drawText(displayLabel, x + 24, y + 15, {
       font: 'Helvetica-Bold',
       size: 7.5,
       color: COLORS.slate900,
@@ -437,6 +456,22 @@ export function drawProcessFlowchart(
         lineWidth: 1,
       });
       page.drawLine(arrowX + 11, arrowY + 3, arrowX + 15, arrowY, {
+        stroke: COLORS.slate400,
+        lineWidth: 1,
+      });
+    } else if (col === maxPerRow - 1 && i < nodes.length - 1) {
+      // Transition indicator to next row
+      const downX = x + nodeWidth / 2;
+      const downY = y + nodeHeight + 2;
+      page.drawLine(downX, downY, downX, downY + 14, {
+        stroke: COLORS.slate400,
+        lineWidth: 1,
+      });
+      page.drawLine(downX - 3, downY + 11, downX, downY + 15, {
+        stroke: COLORS.slate400,
+        lineWidth: 1,
+      });
+      page.drawLine(downX + 3, downY + 11, downX, downY + 15, {
         stroke: COLORS.slate400,
         lineWidth: 1,
       });

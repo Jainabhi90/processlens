@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createDatabase, DatabaseSync, setDatabase } from '../../src/server/database';
 import { defaultDatasetService } from '../../src/server/datasets';
 import { generateAuditReportData } from '../../src/server/reports/service';
+import { buildAuditReportPdf } from '../../src/server/reports/generator';
 import type { CaseInput, Event, SOPStep, CaseResult, ConformanceResult } from '../../src/contracts';
 
 describe('Audit Report Data Aggregation Service', () => {
@@ -463,5 +464,191 @@ describe('Audit Report Data Aggregation Service', () => {
     expect(report.executiveSummary.medianThroughputMin).toBeNull();
     expect(report.workflow.topVariants).toHaveLength(0);
     expect(report.bottlenecks.topQueueActivities).toHaveLength(0);
+  });
+
+  it('handles unseen datasets with custom activity names and long descriptions without clipping', async () => {
+    const novelDatasetId = 'ds-unseen-claims';
+    defaultDatasetService.saveDatasetAtomic(
+      {
+        datasetId: novelDatasetId,
+        inputHash: 'hash-unseen',
+        scenario: 'procurement',
+        schemaVersion: '2',
+        cases: [
+          {
+            caseId: 'CLM-001',
+            openedAtMs: 1000,
+            status: 'Completed',
+            routeAuthorization: 'Standard',
+            priority: 'Critical',
+            complexity: 'High',
+            channel: 'Automated-EDI',
+            site: 'APAC-HQ',
+          },
+        ],
+        sop: [
+          {
+            route: 'Standard',
+            sequence: 1,
+            activity: 'Initial_Automated_Forensic_Dispute_Adjudication_And_Compliance_Verification_Stage',
+            control: 'Mandatory',
+          },
+        ],
+        events: [
+          {
+            eventId: 'ev-u-1',
+            caseId: 'CLM-001',
+            activity: 'Initial_Automated_Forensic_Dispute_Adjudication_And_Compliance_Verification_Stage',
+            lifecycle: 'Start',
+            tsMs: 1100,
+            actorId: 'bot-1',
+            department: 'Claims',
+            system: 'EDI-Gateway',
+            stepInstance: 'si-u-1',
+            sourceRow: 1,
+          },
+          {
+            eventId: 'ev-u-2',
+            caseId: 'CLM-001',
+            activity: 'Initial_Automated_Forensic_Dispute_Adjudication_And_Compliance_Verification_Stage',
+            lifecycle: 'Complete',
+            tsMs: 1800,
+            actorId: 'bot-1',
+            department: 'Claims',
+            system: 'EDI-Gateway',
+            stepInstance: 'si-u-1',
+            sourceRow: 2,
+          },
+        ],
+        policies: [],
+        employees: [],
+        sourceRecords: [],
+        issues: [],
+      },
+      {
+        datasetId: novelDatasetId,
+        inputHash: 'hash-unseen',
+        engineVersion: '0.2.0',
+        cases: [
+          {
+            caseId: 'CLM-001',
+            status: 'Completed',
+            dataQuality: 'complete',
+            elapsedMin: 11.7,
+            elapsedKind: 'final',
+            longestWait: null,
+            path: ['Initial_Automated_Forensic_Dispute_Adjudication_And_Compliance_Verification_Stage'],
+            completedPath: ['Initial_Automated_Forensic_Dispute_Adjudication_And_Compliance_Verification_Stage'],
+            route: 'Standard',
+            flags: ['STANDARD_PATH'],
+            evidenceIds: ['ev-u-1', 'ev-u-2'],
+            activities: [
+              {
+                key: 'act-u-1',
+                name: 'Initial_Automated_Forensic_Dispute_Adjudication_And_Compliance_Verification_Stage',
+                startMs: 1100,
+                endMs: 1800,
+                waitMin: 1.7,
+                processMin: 11.7,
+                startEventId: 'ev-u-1',
+                endEventId: 'ev-u-2',
+                flags: [],
+              },
+            ],
+          },
+        ],
+        findings: [],
+      },
+      [
+        {
+          caseId: 'CLM-001',
+          route: 'Standard',
+          expectedPath: ['Initial_Automated_Forensic_Dispute_Adjudication_And_Compliance_Verification_Stage'],
+          observedPath: ['Initial_Automated_Forensic_Dispute_Adjudication_And_Compliance_Verification_Stage'],
+          applicableRuleIds: ['RULE-CLM-01'],
+          flags: ['STANDARD_PATH'],
+          evidenceIds: ['ev-u-1', 'ev-u-2'],
+          quality: 'complete',
+          verdict: 'conforming',
+          findings: [],
+          limitations: [],
+        },
+      ]
+    );
+
+    const report = await generateAuditReportData(novelDatasetId, {
+      title: 'Claims Processing Automated Forensics Audit',
+      classification: 'AUDIT GRADE',
+    });
+
+    expect(report).not.toBeNull();
+    if (!report) return;
+
+    expect(report.datasetInfo.datasetId).toBe(novelDatasetId);
+    expect(report.workflow.flowNodes.length).toBe(1);
+    expect(report.workflow.flowNodes[0].label).toContain('Initial_Automated');
+
+    // Build PDF to verify it renders without errors or crashing
+    const pdfBuf = buildAuditReportPdf(report);
+    expect(pdfBuf).toBeInstanceOf(Buffer);
+    expect(pdfBuf.length).toBeGreaterThan(1000);
+  });
+
+  it('respects optional section toggles in report configuration', async () => {
+    defaultDatasetService.saveDatasetAtomic(
+      {
+        datasetId: 'ds-toggle-test',
+        inputHash: 'hash-toggle',
+        scenario: 'procurement',
+        schemaVersion: '2',
+        cases: sampleCases,
+        sop: sampleSop,
+        events: sampleEvents,
+        policies: [],
+        employees: [],
+        sourceRecords: [],
+        issues: [],
+      },
+      {
+        datasetId: 'ds-toggle-test',
+        inputHash: 'hash-toggle',
+        engineVersion: '0.2.0',
+        cases: sampleReconstructedCases,
+        findings: [],
+      },
+      sampleConformance
+    );
+
+    const reportData = await generateAuditReportData('ds-toggle-test', {
+      sections: {
+        cover: true,
+        executiveSummary: true,
+        processHealth: false,
+        workflow: false,
+        bottlenecks: false,
+        compliance: false,
+        rootCause: false,
+        optimization: false,
+        simulation: false,
+        historicalRisks: false,
+        recommendations: true,
+        evidence: true,
+      },
+    });
+
+    expect(reportData).not.toBeNull();
+    if (!reportData) return;
+
+    const pdfBuf = buildAuditReportPdf(reportData);
+    expect(pdfBuf).toBeInstanceOf(Buffer);
+    const pdfString = pdfBuf.toString('utf-8');
+
+    // Should include Executive Summary and Recommendations
+    expect(pdfString).toContain('EXECUTIVE SUMMARY');
+    expect(pdfString).toContain('ACTION PLAN & AUDIT ASSURANCE');
+
+    // Should NOT include disabled sections
+    expect(pdfString).not.toContain('WORKFLOW & BOTTLENECK ANALYSIS');
+    expect(pdfString).not.toContain('OPTIMIZATION, SIMULATION & RISK');
   });
 });

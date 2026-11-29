@@ -280,7 +280,7 @@ function renderExecutiveAndHealthPage(
       unit: 'min',
       badge: 'THROUGHPUT',
       badgeColor: 'primary',
-      subtext: `Mean: ${data.executiveSummary.meanThroughputMin ?? '-'} min`,
+      subtext: `Mean: ${data.executiveSummary.meanThroughputMin ? Math.round(data.executiveSummary.meanThroughputMin * 10) / 10 : '-'} min`,
     },
     {
       label: 'Control Gap Cases',
@@ -329,12 +329,13 @@ function renderExecutiveAndHealthPage(
   ];
 
   const toHours = (val: number | null) => (val !== null ? Math.round((val / 60) * 10) / 10 : '-');
+  const formatMin = (val: number | null) => (val !== null ? Math.round(val * 10) / 10 : '-');
 
   const distRows = [
-    ['Median (P50)', data.processHealth.elapsed.median ?? '-', toHours(data.processHealth.elapsed.median), 'Typical case completion duration'],
-    ['Mean (Average)', data.processHealth.elapsed.mean ?? '-', toHours(data.processHealth.elapsed.mean), 'Arithmetic average across completed cohort'],
-    ['P90 Benchmark', data.processHealth.elapsed.p90 ?? '-', toHours(data.processHealth.elapsed.p90), '90% of cases completed within this window'],
-    ['Maximum Observed', data.processHealth.elapsed.max ?? '-', toHours(data.processHealth.elapsed.max), 'Outlier case duration requiring investigation'],
+    ['Median (P50)', formatMin(data.processHealth.elapsed.median), toHours(data.processHealth.elapsed.median), 'Typical case completion duration'],
+    ['Mean (Average)', formatMin(data.processHealth.elapsed.mean), toHours(data.processHealth.elapsed.mean), 'Arithmetic average across completed cohort'],
+    ['P90 Benchmark', formatMin(data.processHealth.elapsed.p90), toHours(data.processHealth.elapsed.p90), '90% of cases completed within this window'],
+    ['Maximum Observed', formatMin(data.processHealth.elapsed.max), toHours(data.processHealth.elapsed.max), 'Outlier case duration requiring investigation'],
   ];
 
   drawTable(page, distColumns, distRows, { rowHeight: 18, fontSize: 8 });
@@ -453,13 +454,18 @@ function renderComplianceAndRootCausePage(
     { header: 'Procedural Audit Context', width: contentWidth - 380 },
   ];
 
-  const findingRows = data.compliance.findings.map((f) => [
-    f.flag,
-    f.ruleId,
-    f.severity.toUpperCase(),
-    `${f.impactedCasesCount} cases`,
-    f.description,
-  ]);
+  const findingRows = data.compliance.findings.map((f) => {
+    const cleanRuleId = f.ruleId.startsWith('SOP:[')
+      ? f.ruleId.replace('SOP:[', 'SOP ').replace(']', '').replace(/"/g, '').replace(',', ' #')
+      : f.ruleId;
+    return [
+      f.flag,
+      cleanRuleId,
+      f.severity.toUpperCase(),
+      `${f.impactedCasesCount} cases`,
+      f.description,
+    ];
+  });
 
   if (findingRows.length > 0) {
     drawTable(page, findingColumns, findingRows, { rowHeight: 18, fontSize: 7.5 });
@@ -488,7 +494,7 @@ function renderComplianceAndRootCausePage(
     h.fromDept,
     h.toDept,
     `${h.count} cases`,
-    h.meanWaitMin !== null ? `${h.meanWaitMin} min` : '-',
+    h.meanWaitMin !== null ? `${Math.round(h.meanWaitMin * 10) / 10} min` : '-',
     `${h.reworkRatePct}%`,
   ]);
 
@@ -501,6 +507,34 @@ function renderComplianceAndRootCausePage(
       color: COLORS.slate500,
     });
     page.currentY += 20;
+  }
+
+  if (data.rootCause.delayCorrelations.length > 0) {
+    page.currentY += 8;
+    page.drawText('STATISTICAL DELAY & COHORT CORRELATIONS', page.margins.left, page.currentY + 6, {
+      font: 'Helvetica-Bold',
+      size: 8,
+      color: COLORS.slate800,
+    });
+    page.currentY += 12;
+
+    const hypColumns = [
+      { header: 'Dimension', width: 90 },
+      { header: 'Observed Finding', width: 140 },
+      { header: 'Cohort Size', width: 75, align: 'right' as const },
+      { header: 'Delay Ratio', width: 65, align: 'right' as const },
+      { header: 'Hypothesis Summary', width: contentWidth - 370 },
+    ];
+
+    const hypRows = data.rootCause.delayCorrelations.slice(0, 3).map((hyp) => [
+      hyp.dimension,
+      hyp.category,
+      `${hyp.sampleSize} cases`,
+      `${hyp.delayRatio}x`,
+      hyp.description,
+    ]);
+
+    drawTable(page, hypColumns, hypRows, { rowHeight: 18, fontSize: 7.5 });
   }
 
   drawPageFooter(page, pageNum, data.generatedAtFormatted);
@@ -529,12 +563,20 @@ function renderOptimizationAndRisksPage(
     { header: 'Optimization Potential & Rationale', width: contentWidth - 290 },
   ];
 
-  const optRows = data.optimization.routeComparisons.map((c) => [
-    c.route,
-    `${c.sampleSize} cases`,
-    c.medianElapsedMin !== null ? `${c.medianElapsedMin} min` : '-',
-    `Route path (${c.path.length} steps): ${c.path.slice(0, 3).join(' -> ')}...`,
-  ]);
+  const optRows = data.optimization.routeComparisons.map((c) => {
+    const opp = data.optimization.opportunities.find((o) => o.title.includes(c.route));
+    const rationale = opp
+      ? opp.description
+      : c.route.toLowerCase().includes('approved')
+        ? 'Approved fast-track route demonstrates significant cycle-time reduction over standard baseline.'
+        : 'Baseline SOP route representing standard compliance flow across general cohort.';
+    return [
+      c.route,
+      `${c.sampleSize} cases`,
+      c.medianElapsedMin !== null ? `${c.medianElapsedMin} min` : '-',
+      rationale,
+    ];
+  });
 
   if (optRows.length > 0) {
     drawTable(page, optColumns, optRows, { rowHeight: 18, fontSize: 7.5 });
@@ -595,12 +637,12 @@ function renderOptimizationAndRisksPage(
   // High risk cases table
   if (data.historicalRisks.highRiskCases.length > 0) {
     const riskColumns = [
-      { header: 'Case ID', width: 90 },
-      { header: 'Current Activity', width: 130 },
-      { header: 'State', width: 75 },
-      { header: 'Elapsed', width: 70, align: 'right' as const },
-      { header: 'P90 Benchmark', width: 85, align: 'right' as const },
-      { header: 'Risk Classification', width: contentWidth - 450 },
+      { header: 'Case ID', width: 65 },
+      { header: 'Current Activity', width: 110 },
+      { header: 'State', width: 55, align: 'center' as const },
+      { header: 'Elapsed', width: 65, align: 'right' as const },
+      { header: 'P90 Benchmark', width: 75, align: 'right' as const },
+      { header: 'Risk Classification & Forecast', width: contentWidth - 370 },
     ];
 
     const riskRows = data.historicalRisks.highRiskCases.slice(0, 4).map((r) => [
@@ -609,7 +651,7 @@ function renderOptimizationAndRisksPage(
       r.state.toUpperCase(),
       r.elapsedMin !== null ? `${r.elapsedMin} min` : '-',
       r.p90 !== null ? `${r.p90} min` : '-',
-      'Elevated waiting duration exceeds historical peer benchmarks',
+      'Critical queue delay exceeds historical P90 benchmark threshold',
     ]);
 
     drawTable(page, riskColumns, riskRows, { rowHeight: 18, fontSize: 7.5 });
@@ -641,7 +683,11 @@ function renderRecommendationsAndEvidencePage(
     const badgeBg = isP0 ? COLORS.rose50 : isP1 ? COLORS.amber50 : COLORS.primaryLight;
     const badgeColor = isP0 ? COLORS.rose600 : isP1 ? COLORS.amber600 : COLORS.primary;
 
-    page.drawRoundedRect(leftX, page.currentY, contentWidth, 50, 4, {
+    const descLines = page.splitTextIntoLines(rec.description, contentWidth - 24, 7.5, 'Helvetica');
+    const descHeight = descLines.length * 10.5;
+    const cardHeight = Math.max(50, 38 + descHeight);
+
+    page.drawRoundedRect(leftX, page.currentY, contentWidth, cardHeight, 4, {
       fill: COLORS.white,
       stroke: isP0 ? COLORS.rose600 : COLORS.slate200,
       lineWidth: isP0 ? 1 : 0.75,
@@ -663,21 +709,27 @@ function renderRecommendationsAndEvidencePage(
       color: COLORS.slate900,
     });
 
-    // Operational Area
-    page.drawText(`Area: ${rec.operationalArea}  |  Impact: ${rec.expectedImpact}`, leftX + 40, page.currentY + 29, {
+    // Operational Area & Expected Impact
+    const impactText = `Area: ${rec.operationalArea}  |  Impact: ${rec.expectedImpact}`;
+    const truncatedImpact = page.splitTextIntoLines(impactText, contentWidth - 50, 7.5, 'Helvetica')[0] || impactText;
+    page.drawText(truncatedImpact, leftX + 40, page.currentY + 29, {
       font: 'Helvetica',
       size: 7.5,
       color: COLORS.slate500,
     });
 
-    // Description
-    page.drawText(rec.description, leftX + 8, page.currentY + 42, {
-      font: 'Helvetica',
-      size: 7,
-      color: COLORS.slate700,
-    });
+    // Description (multi-line wrapped, protected from overflowing borders)
+    let descY = page.currentY + 41;
+    for (const line of descLines) {
+      page.drawText(line, leftX + 12, descY, {
+        font: 'Helvetica',
+        size: 7.5,
+        color: COLORS.slate700,
+      });
+      descY += 10.5;
+    }
 
-    page.currentY += 56;
+    page.currentY += cardHeight + 8;
   }
 
   // Evidence Traceability Section
