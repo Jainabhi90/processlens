@@ -38,6 +38,14 @@ describe('account dataset authorization boundary', () => {
     ctx.client.from.mockReturnValue(query);
     await expect(new AccountDatasetService().getDatasetSnapshot(datasetId)).rejects.toBeInstanceOf(CloudRequestError);
   });
+  it('history pagination retains full total and authenticated ownership', async () => {
+    ctx.user = { id: userA };
+    const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), range: vi.fn(async () => ({ data: [], count: 123, error: null })) };
+    ctx.client.from.mockReturnValue(query);
+    expect(await new AccountDatasetService().history(3)).toEqual({ rows: [], total: 123, page: 3, pageSize: 50 });
+    expect(query.eq).toHaveBeenCalledWith('owner_user_id', userA);
+    expect(query.range).toHaveBeenCalledWith(100, 149);
+  });
   it('original-file access requires authentication even for valid UUIDs', async () => {
     await expect(new AccountDatasetService().downloadOriginal('22222222-2222-4222-8222-222222222222')).rejects.toBeInstanceOf(AuthenticationRequiredError);
     expect(ctx.client.storage.from).not.toHaveBeenCalled();

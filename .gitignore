@@ -3,6 +3,8 @@ node_modules/
 .next/
 coverage/
 .data/
+.vercel/
+supabase/.temp/
 .env*
 !.env.example
 *.tsbuildinfo

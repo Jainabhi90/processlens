@@ -102,9 +102,9 @@ export class AccountDatasetService extends DatasetService {
     if (uploaded.error) { await this.reject(u); checked(uploaded.error); }
     return this.completeUpload(ticket.uploadId);
   }
-  async history() {
+  async history(page = 1) {
     const user = await requireUser(); const client = await authClient();
-    const { data, error } = await client.from('processlens_uploads').select('id,name,scenario,size_bytes,state,dataset_id,created_at').eq('owner_user_id', user.id).order('created_at', { ascending: false }).limit(100); checked(error); return data;
+    const { data, error, count } = await client.from('processlens_uploads').select('id,name,scenario,size_bytes,state,dataset_id,created_at', { count: 'exact' }).eq('owner_user_id', user.id).order('created_at', { ascending: false }).order('id').range((page - 1) * 50, page * 50 - 1); checked(error); return { rows: data, total: count, page, pageSize: 50 };
   }
   async downloadOriginal(id: string) {
     const u = await this.upload(id); if (u.state !== 'committed') throw new CloudRequestError(404, 'NOT_FOUND');
