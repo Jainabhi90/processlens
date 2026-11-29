@@ -27,6 +27,8 @@ export const currentUser = cache(async () => {
   const client = await authClient();
   const { data, error } = await client.auth.getUser();
   if (error || !data.user || data.user.is_anonymous) return null;
+  const active = await client.rpc('processlens_session_active');
+  if (active.error || active.data !== true) return null;
   return data.user;
 });
 export async function requireUser() {

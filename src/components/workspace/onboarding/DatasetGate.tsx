@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { OFFICIAL_DEMO_SAMPLES, type DemoSampleSpec } from '@/lib/demo-catalog';
+import { PUBLIC_DEMO_SAMPLES, type DemoSampleSpec } from '@/lib/demo-catalog';
 import { EXAMPLE_DATASET_ID } from '@/lib/example';
 import { useOptionalWorkspaceDataset } from '../navigation/DatasetContext';
 import { LoadingState } from '../LoadingState';
@@ -116,7 +116,7 @@ export function DatasetGate({
           <div className={styles.quickSamplesSection}>
             <p>Or load an authorized benchmark dataset directly:</p>
             <div className={styles.chipRow}>
-              {OFFICIAL_DEMO_SAMPLES.filter((s) => !s.isBuiltIn).map((sample) => (
+              {PUBLIC_DEMO_SAMPLES.filter((s) => !s.isBuiltIn).map((sample) => (
                 <button
                   key={sample.id}
                   type="button"

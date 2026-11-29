@@ -24,6 +24,14 @@ export function NavIcon({ name, className }: NavIconProps) {
   };
 
   switch (name) {
+    case 'executive':
+      return <svg {...commonProps}><path d="M4 20V10m6 10V4m6 16v-7m5 7H2" /><path d="m14 6 3-3 4 3" /></svg>;
+    case 'copilot':
+      return <svg {...commonProps}><path d="M20 14a3 3 0 0 1-3 3H9l-5 4V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3Z" /><path d="m12 6 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" /></svg>;
+    case 'reports':
+      return <svg {...commonProps}><path d="M14 3H5v18h14V8Z" /><path d="M14 3v5h5M8 12h8M8 16h6" /></svg>;
+    case 'impact':
+      return <svg {...commonProps}><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><path d="m12 12 8-8m-4 0h4v4" /></svg>;
     case 'overview':
       return (
         <svg {...commonProps}>

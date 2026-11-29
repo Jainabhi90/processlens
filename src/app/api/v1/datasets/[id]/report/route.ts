@@ -1,10 +1,12 @@
 export const runtime = 'nodejs';
 
+import { z } from 'zod';
+import { boundedJson } from '@/server/cloud-body';
+import { reportConfigSchema, reportFormatSchema, reportQuerySchema } from '@/server/reports/validation';
 import type { NextRequest } from 'next/server';
-import { failure, internalFailure, ok } from '@/server/http';
+import { failure, internalFailure, isSameOriginRequest, ok, parseQuery } from '@/server/http';
 import { generateAuditReportData } from '@/server/reports/service';
 import { buildAuditReportPdf } from '@/server/reports/generator';
-import type { ReportConfig, ReportSectionKey } from '@/server/reports/types';
 
 function sanitizeFilename(name: string): string {
   return name.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
@@ -21,32 +23,7 @@ export async function GET(
     }
 
     const { searchParams } = new URL(request.url);
-    const format = searchParams.get('format')?.toLowerCase() || 'json';
-    const title = searchParams.get('title') || undefined;
-    const subtitle = searchParams.get('subtitle') || undefined;
-    const classification = searchParams.get('classification') as ReportConfig['classification'] || undefined;
-    const includeSimulation = searchParams.get('includeSimulation') === 'true';
-
-    // Parse section toggles if provided e.g. ?sections=cover,executiveSummary,workflow
-    let sections: Partial<Record<ReportSectionKey, boolean>> | undefined = undefined;
-    const sectionsParam = searchParams.get('sections');
-    if (sectionsParam) {
-      sections = {};
-      const enabledList = sectionsParam.split(',').map((s) => s.trim());
-      for (const s of enabledList) {
-        if (s) {
-          sections[s as ReportSectionKey] = true;
-        }
-      }
-    }
-
-    const config: ReportConfig = {
-      title,
-      subtitle,
-      classification,
-      includeSimulation,
-      sections,
-    };
+    const { format, ...config } = parseQuery(searchParams, reportQuerySchema);
 
     const reportData = await generateAuditReportData(id.trim(), config);
     if (!reportData) {
@@ -81,7 +58,8 @@ export async function GET(
     if (process.env.NODE_ENV !== 'production') {
       console.error('Unexpected failure in GET /api/v1/datasets/[id]/report:', error);
     }
-    return internalFailure();
+    if (error instanceof z.ZodError) return failure(400, 'BAD_REQUEST', 'Invalid report options.');
+    return internalFailure(error);
   }
 }
 
@@ -95,15 +73,9 @@ export async function POST(
       return failure(400, 'BAD_REQUEST', 'Dataset ID is required.');
     }
 
-    let config: ReportConfig = {};
-    try {
-      config = await request.json();
-    } catch {
-      return failure(400, 'BAD_REQUEST', 'Request body must be valid JSON.');
-    }
-
-    const { searchParams } = new URL(request.url);
-    const format = searchParams.get('format')?.toLowerCase() || 'json';
+    if (!isSameOriginRequest(request)) return failure(403, 'ORIGIN_MISMATCH', 'Use the same workspace origin.');
+    const config = reportConfigSchema.parse(await boundedJson(request, 16384));
+    const { format } = parseQuery(new URL(request.url).searchParams, reportFormatSchema);
 
     const reportData = await generateAuditReportData(id.trim(), config);
     if (!reportData) {
@@ -134,6 +106,7 @@ export async function POST(
     if (process.env.NODE_ENV !== 'production') {
       console.error('Unexpected failure in POST /api/v1/datasets/[id]/report:', error);
     }
-    return internalFailure();
+    if (error instanceof z.ZodError) return failure(400, 'BAD_REQUEST', 'Invalid report options.');
+    return internalFailure(error);
   }
 }

@@ -8,6 +8,8 @@ export function getOfficialWorkbookBytes(spec: DemoSampleSpec): Promise<Uint8Arr
     return buildExampleWorkbook(false);
   }
 
+  // Participant provenance does not establish public redistribution rights.
+  if (process.env.PROCESSLENS_OFFICIAL_DEMO_AUTHORIZED !== '1') return null;
   const candidateDirs = [
     process.env.PROCESSLENS_WORKBOOK_DIR,
     path.join(process.cwd(), 'tests/fixtures/public'),

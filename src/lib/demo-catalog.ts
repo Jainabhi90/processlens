@@ -97,8 +97,8 @@ export const OFFICIAL_DEMO_SAMPLES: readonly DemoSampleSpec[] = [
     name: EXAMPLE_NAME,
     scenario: 'procurement',
     fileName: 'sample',
-    caseCount: 12,
-    eventCount: 48,
+    caseCount: 36,
+    eventCount: 252,
     description:
       'Lightweight built-in demonstration dataset designed for instant, zero-upload walkthroughs with full conformance and analytics support.',
     highlights: [
@@ -111,6 +111,9 @@ export const OFFICIAL_DEMO_SAMPLES: readonly DemoSampleSpec[] = [
     isBuiltIn: true,
   },
 ];
+
+// Only authored teaching data is cleared for public redistribution.
+export const PUBLIC_DEMO_SAMPLES = OFFICIAL_DEMO_SAMPLES.filter(sample => sample.isBuiltIn);
 
 export function findDemoSample(id: string): DemoSampleSpec | undefined {
   return OFFICIAL_DEMO_SAMPLES.find((s) => s.id === id);
@@ -242,7 +245,7 @@ export const INTELLIGENCE_ENGINES: readonly IntelligenceEngineSpec[] = [
     purpose: 'Enables risk-free evaluation of operational changes before committing capital or altering live procedures.',
     howItWorks:
       'Simulates the impact of targeted percentage wait-time reductions at specific bottleneck activities. Recalculates projected total cycle times, SLA pass rates, and aggregate time saved across the cohort with full snapshot immutability.',
-    inputs: ['Baseline case durations', 'Target activity', 'Intervention parameters (e.g., -30% wait)'],
+    inputs: ['Baseline case durations', 'Target activity', 'Intervention parameters (e.g., -20% wait)'],
     outputs: ['Projected cycle-time distribution', 'Net hours/days saved', 'Projected SLA compliance rate'],
     keyMetrics: ['Total Hours Saved', 'Projected Median Reduction (min)', 'Affected Case Count'],
     relatedRoute: '/simulator',
@@ -284,9 +287,9 @@ export const GUIDED_WORKFLOW_STEPS: readonly GuidedWorkflowStep[] = [
     stage: 'Data Ingestion & Integrity',
     route: '/imports',
     objective: 'Load the Procure-to-Pay benchmark dataset and verify relational integrity.',
-    keyAction: 'Load the official Procure-to-Pay sample with one click to trigger automatic pipeline analysis.',
+    keyAction: 'Start with the approved fictional procurement sample, then inspect the computed analysis.',
     whatToLookFor:
-      'Confirm all 125 cases and 2,022 events ingest cleanly with 0 fatal errors, proper Start/Complete lifecycles, and UTC timestamps.',
+      'Inspect actual case and event counts, validation issues, lifecycle pairing and timestamp provenance.',
     expectedOutcome: 'A fully validated, content-hashed dataset ready for immediate process analysis.',
   },
   {
@@ -325,7 +328,7 @@ export const GUIDED_WORKFLOW_STEPS: readonly GuidedWorkflowStep[] = [
     objective: 'Verify adherence to required SOP steps and audit mandatory internal controls.',
     keyAction: 'Review the conformance breakdown and inspect cases flagged for missing mandatory controls.',
     whatToLookFor:
-      'Confirm that all standard cases strictly adhere to the mandatory budget approval policy, reviewing exact event timestamps as evidence.',
+      'Inspect flagged controls and supporting events; do not assume every sample case conforms.',
     expectedOutcome: 'Complete compliance assurance and evidentiary audit trail for every case.',
   },
   {
@@ -338,7 +341,7 @@ export const GUIDED_WORKFLOW_STEPS: readonly GuidedWorkflowStep[] = [
     objective: 'Identify statistically significant drivers of delay and monitor in-progress case risks.',
     keyAction: 'Examine Welch t-test statistical hypotheses and check active cases on the risk roster.',
     whatToLookFor:
-      'Notice statistical differences in approval duration across departments and sites (p < 0.05). Identify in-progress cases with high risk scores.',
+      'Review available cohort comparisons, sample sizes and uncertainty. Inspect active risk only when evidence supports it.',
     expectedOutcome: 'Data-driven diagnosis of systemic delay factors and early warning intervention list.',
   },
   {
@@ -362,7 +365,7 @@ export const GUIDED_WORKFLOW_STEPS: readonly GuidedWorkflowStep[] = [
     stage: 'Prescriptive Simulation & Export',
     route: '/simulator',
     objective: 'Model proposed process improvements and export audit-ready benchmark results securely.',
-    keyAction: 'Apply a simulated 30% wait reduction to the PO Approval queue and inspect projected cycle-time savings.',
+    keyAction: 'Apply a simulated 20% wait reduction to the PO Approval queue and inspect projected cycle-time savings.',
     whatToLookFor:
       'Observe projected median cycle time reduction and total hours saved across the cohort. Then visit /benchmark to download the sanitized CSV.',
     expectedOutcome: 'Quantified ROI for process optimization and secure formula-safe benchmark export.',

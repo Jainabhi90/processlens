@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { getExampleDataset } from '@/server/examples/dataset';
+import { boundedJson } from '@/server/cloud-body';
 import { ENGINE_VERSION, SCHEMA_VERSION } from '@/contracts';
 import { EXAMPLE_DATASET_ID } from '@/lib/example';
 import { datasetService, StorageUnavailableError } from '@/server/datasets';
@@ -6,9 +9,7 @@ import { failure, internalFailure, isSameOriginRequest, ok } from '@/server/http
 
 export const runtime = 'nodejs';
 
-interface LoadRequestBody {
-  sampleId?: unknown;
-}
+const loadSchema = z.object({ sampleId: z.string().trim().min(1).max(100) }).strict();
 
 export async function POST(request: Request) {
   try {
@@ -16,32 +17,13 @@ export async function POST(request: Request) {
       return failure(403, 'ORIGIN_MISMATCH', 'Demo workbooks can only be loaded from within this workspace.');
     }
 
-    let body: LoadRequestBody;
-    try {
-      body = (await request.json()) as LoadRequestBody;
-    } catch {
-      return failure(400, 'MALFORMED_REQUEST', 'Request body must be valid JSON containing sampleId.');
-    }
-
-    const { sampleId } = body;
-    if (typeof sampleId !== 'string' || sampleId.trim().length === 0) {
-      return failure(400, 'MALFORMED_REQUEST', 'Missing or invalid sampleId parameter.');
-    }
+    const parsed = loadSchema.safeParse(await boundedJson(request));
+    if (!parsed.success) return failure(400, 'MALFORMED_REQUEST', 'Provide one valid sampleId.');
+    const { sampleId } = parsed.data;
 
     // Special handling for the lightweight built-in sample
     if (sampleId === 'sample-procurement' || sampleId === EXAMPLE_DATASET_ID) {
-      const sampleReport = {
-        datasetId: EXAMPLE_DATASET_ID,
-        status: 'ready' as const,
-        counts: {
-          cases: 12,
-          rawEvents: 48,
-          accepted: 48,
-          ignored: 0,
-          quarantined: 0,
-        },
-        issues: [],
-      };
+      const sampleReport = (await getExampleDataset()).metadata.health;
       return ok(
         sampleReport,
         {

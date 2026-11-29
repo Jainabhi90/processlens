@@ -1,4 +1,4 @@
-export type WorkspaceNavGroupId = 'workspace' | 'intelligence';
+export type WorkspaceNavGroupId = 'workspace' | 'intelligence' | 'assist';
 
 export type WorkspaceRouteMatch = 'exact' | 'prefix';
 
@@ -11,7 +11,11 @@ export type WorkspaceNavIconName =
   | 'process'
   | 'intelligence'
   | 'simulator'
-  | 'replay';
+  | 'replay'
+  | 'executive'
+  | 'copilot'
+  | 'reports'
+  | 'impact';
 
 export interface WorkspaceNavItem {
   id: string;
@@ -29,83 +33,25 @@ export interface WorkspaceNavGroup {
 
 export const WORKSPACE_NAV_GROUPS: readonly WorkspaceNavGroup[] = [
   { id: 'workspace', label: 'Workspace' },
-  { id: 'intelligence', label: 'Intelligence' },
-] as const;
+  { id: 'intelligence', label: 'Analysis' },
+  { id: 'assist', label: 'Assist & Report' },
+];
 
 export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
-  {
-    id: 'overview',
-    label: 'Overview',
-    href: '/',
-    group: 'workspace',
-    match: 'exact',
-    icon: 'overview',
-  },
-  {
-    id: 'imports',
-    label: 'Imports',
-    href: '/imports',
-    group: 'workspace',
-    match: 'prefix',
-    icon: 'imports',
-  },
-  {
-    id: 'cases',
-    label: 'Cases',
-    href: '/cases',
-    group: 'workspace',
-    match: 'prefix',
-    icon: 'cases',
-  },
-  {
-    id: 'compliance',
-    label: 'Compliance',
-    href: '/compliance',
-    group: 'workspace',
-    match: 'prefix',
-    icon: 'compliance',
-  },
-  {
-    id: 'benchmark',
-    label: 'Benchmark',
-    href: '/benchmark',
-    group: 'workspace',
-    match: 'prefix',
-    icon: 'benchmark',
-  },
-  {
-    id: 'process',
-    label: 'Process Discovery',
-    href: '/process',
-    group: 'intelligence',
-    match: 'prefix',
-    icon: 'process',
-  },
-  {
-    id: 'intelligence',
-    label: 'Intelligence',
-    href: '/intelligence',
-    group: 'intelligence',
-    match: 'prefix',
-    icon: 'intelligence',
-  },
-  {
-    id: 'simulator',
-    label: 'Simulator',
-    href: '/simulator',
-    group: 'intelligence',
-    match: 'prefix',
-    icon: 'simulator',
-  },
-  {
-    id: 'replay',
-    label: 'Replay',
-    href: '/replay',
-    group: 'intelligence',
-    match: 'prefix',
-    icon: 'replay',
-  },
-] as const;
+  { id: 'overview', label: 'Overview', href: '/', group: 'workspace', match: 'exact', icon: 'overview' },
+  { id: 'executive', label: 'Executive Intelligence', href: '/executive', group: 'workspace', match: 'prefix', icon: 'executive' },
+  { id: 'imports', label: 'Imports', href: '/imports', group: 'workspace', match: 'prefix', icon: 'imports' },
+  { id: 'cases', label: 'Cases', href: '/cases', group: 'workspace', match: 'prefix', icon: 'cases' },
+  { id: 'compliance', label: 'Compliance', href: '/compliance', group: 'workspace', match: 'prefix', icon: 'compliance' },
+  { id: 'process', label: 'Process Discovery', href: '/process', group: 'intelligence', match: 'prefix', icon: 'process' },
+  { id: 'intelligence', label: 'Intelligence', href: '/intelligence', group: 'intelligence', match: 'prefix', icon: 'intelligence' },
+  { id: 'replay', label: 'Digital Twin', href: '/replay', group: 'intelligence', match: 'prefix', icon: 'replay' },
+  { id: 'simulator', label: 'Simulator', href: '/simulator', group: 'intelligence', match: 'prefix', icon: 'simulator' },
+  { id: 'impact', label: 'Impact Lab', href: '/impact-lab', group: 'intelligence', match: 'prefix', icon: 'impact' },
+  { id: 'copilot', label: 'AI Copilot', href: '/copilot', group: 'assist', match: 'prefix', icon: 'copilot' },
+  { id: 'reports', label: 'Audit Reports', href: '/reports', group: 'assist', match: 'prefix', icon: 'reports' },
+  { id: 'benchmark', label: 'Benchmark', href: '/benchmark', group: 'assist', match: 'prefix', icon: 'benchmark' },
+];
 
 /**
  * Normalizes a URL pathname for deterministic route matching.

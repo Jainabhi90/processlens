@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import type { ImportResult } from '@/contracts';
-import { OFFICIAL_DEMO_SAMPLES, type DemoSampleSpec } from '@/lib/demo-catalog';
+import { PUBLIC_DEMO_SAMPLES, type DemoSampleSpec } from '@/lib/demo-catalog';
 import { EXAMPLE_DATASET_ID } from '@/lib/example';
 import { useOptionalWorkspaceDataset } from '../navigation/DatasetContext';
 import actions from '../ActionControl.module.css';
@@ -149,7 +149,7 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
       )}
 
       <div className={styles.grid}>
-        {OFFICIAL_DEMO_SAMPLES.map((sample) => {
+        {PUBLIC_DEMO_SAMPLES.map((sample) => {
           const isActive = isSampleActive(sample);
           const isLoading = loadingSampleId === sample.id;
           const anyLoading = loadingSampleId !== null;

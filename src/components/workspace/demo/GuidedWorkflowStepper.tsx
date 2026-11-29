@@ -203,7 +203,7 @@ export function GuidedWorkflowStepper({
           }}
         >
           <div>
-            <strong>Quick Start:</strong> No dataset is currently selected. Start the official Procure-to-Pay demo or select another authorized scenario from the Sample Library to step through live analysis.
+            <strong>Quick Start:</strong> No dataset is currently selected. Start the synthetic procurement demo or select another authorized scenario from the Sample Library to step through live analysis.
           </div>
           {onStartDemoClick && (
             <button

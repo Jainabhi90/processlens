@@ -1,8 +1,9 @@
+import { boundedJson } from '@/server/cloud-body';
 import type { NextRequest } from 'next/server';
 import type { CaseResult, ConformanceResult, SOPStep } from '@/contracts';
 import { cohortFilterSchema, selectCaseCohort } from '@/contracts';
 import { defaultDatasetService } from '@/server/datasets';
-import { failure, ok, parseQuery } from '@/server/http';
+import { failure, internalFailure, isSameOriginRequest, ok, parseQuery } from '@/server/http';
 import { computeProcessAnalytics } from '@/intelligence/analytics';
 import { analyzeRouteOptimization } from '@/intelligence/optimization';
 import { simulateInterventions } from '@/intelligence/simulation';
@@ -97,9 +98,7 @@ export async function GET(
       engineVersion: data.metadata.engineVersion,
     });
   } catch (err: unknown) {
-    if (err instanceof Error) console.error('EXECUTIVE ROUTE ERROR STACK:', err.stack);
-    const message = err instanceof Error ? err.message : 'Failed to generate executive intelligence.';
-    return failure(500, 'INTERNAL_ERROR', message);
+    return internalFailure(err, 'Failed to generate executive intelligence.');
   }
 }
 
@@ -113,12 +112,8 @@ export async function POST(
       return failure(400, 'BAD_REQUEST', 'Dataset ID is required.');
     }
 
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return failure(400, 'BAD_REQUEST', 'Request body must be valid JSON.');
-    }
+    if (!isSameOriginRequest(request)) return failure(403, 'ORIGIN_MISMATCH', 'Use the same workspace origin.');
+    const body = await boundedJson(request);
 
     if (!body || typeof body !== 'object') {
       return failure(400, 'BAD_REQUEST', 'Invalid simulation payload.');
@@ -154,7 +149,6 @@ export async function POST(
       engineVersion: data.metadata.engineVersion,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Simulation failed.';
-    return failure(500, 'INTERNAL_ERROR', message);
+    return internalFailure(err, 'Simulation failed.');
   }
 }

@@ -3,7 +3,7 @@ import { failure, internalFailure } from '@/server/http';
 
 export const runtime = 'nodejs';
 
-const PROVENANCE_DECLARATION = 'INNOVEDAM 2026 PS03 Public Synthetic Participant Pack; Authorized Non-Confidential Data';
+const PROVENANCE_DECLARATION = 'ProcessLens authored fictional teaching data; not company or benchmark results';
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -18,7 +18,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="processlens-${resolved.spec.id}.xlsx"`,
         'Cache-Control': 'public, max-age=3600',
-        'X-Dataset-Provenance': PROVENANCE_DECLARATION,
+        'X-Dataset-Provenance': resolved.spec.isBuiltIn ? PROVENANCE_DECLARATION : 'INNOVEDAM 2026 PS03; explicit redistribution authorization required',
       },
     });
   } catch (error) {

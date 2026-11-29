@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { ImportResult } from '@/contracts';
-import { OFFICIAL_DEMO_SAMPLES } from '@/lib/demo-catalog';
+import { PUBLIC_DEMO_SAMPLES } from '@/lib/demo-catalog';
 import { useOptionalWorkspaceDataset } from '../navigation/DatasetContext';
 import { DemoControls } from './DemoControls';
 import { EngineExplainer } from './EngineExplainer';
@@ -31,7 +31,7 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
   const activeDatasetName = workspace?.activeDataset?.name;
   const hasActiveDataset = Boolean(activeDatasetId);
 
-  const featuredSample = OFFICIAL_DEMO_SAMPLES.find((s) => s.isFeatured) ?? OFFICIAL_DEMO_SAMPLES[0];
+  const featuredSample = PUBLIC_DEMO_SAMPLES.find((s) => s.isFeatured) ?? PUBLIC_DEMO_SAMPLES[0];
   const isFeaturedSampleActive =
     activeDatasetName === featuredSample.name || activeDatasetId === featuredSample.id;
 
@@ -86,7 +86,7 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
         <h1 className={styles.heroTitle}>Guided Product Experience & Demo</h1>
         <p className={styles.heroSubtitle}>
           Explore how ProcessLens transforms raw enterprise event logs into actionable process optimization.
-          Follow the step-by-step journey, load official authorized workbooks with one click, and inspect the
+          Follow the step-by-step journey, explore the approved fictional procurement sample, and inspect the
           underlying mathematical algorithms.
         </p>
 
@@ -103,7 +103,7 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
               {isLoadingDemo ? (
                 <>
                   <span className={styles.spinner} aria-hidden="true" />
-                  <span>Loading Procure-to-Pay Benchmark (125 cases, 2,022 events)...</span>
+                  <span>Preparing the approved procurement sample…</span>
                 </>
               ) : (
                 <>
@@ -298,7 +298,7 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
               <div className={criterionBoxStyle()}>
                 <h4>✓ Sub-Second Processing Budget</h4>
                 <p>
-                  All four official benchmark workbooks (125 cases, 2,000+ events) ingest, reconstruct, evaluate conformance,
+                  The approved sample and your authorized private workbooks ingest, reconstruct, evaluate conformance,
                   and persist in under 150 ms—far below the 3.0-second budget requirement.
                 </p>
               </div>

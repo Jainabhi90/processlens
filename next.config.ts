@@ -2,9 +2,7 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   poweredByHeader: false,
-  outputFileTracingIncludes: {
-    '/api/v1/demo/**/*': ['./tests/fixtures/public/**/*'],
-  },
+  // Public demo workbooks are authored at runtime; participant files are not packaged.
   async headers() {
     return [
       {

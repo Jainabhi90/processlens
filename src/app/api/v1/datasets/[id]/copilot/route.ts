@@ -1,5 +1,7 @@
+import { CloudRequestError } from '@/server/auth';
+import { boundedJson } from '@/server/cloud-body';
 import type { NextRequest } from 'next/server';
-import { failure, internalFailure, ok } from '@/server/http';
+import { failure, internalFailure, isSameOriginRequest, ok } from '@/server/http';
 import { defaultDatasetService } from '@/server/datasets';
 import {
   CANONICAL_QUESTIONS,
@@ -60,6 +62,7 @@ export async function GET(
       },
     );
   } catch (error) {
+    if (error instanceof CloudRequestError && error.status === 400) return failure(400, 'BAD_REQUEST', 'Request body must be valid JSON.');
     return internalFailure(error);
   }
 }
@@ -87,12 +90,8 @@ export async function POST(
       }
     }
 
-    let rawBody: unknown;
-    try {
-      rawBody = await request.json();
-    } catch {
-      return failure(400, 'BAD_REQUEST', 'Request body must be valid JSON.');
-    }
+    if (!isSameOriginRequest(request)) return failure(403, 'ORIGIN_MISMATCH', 'Use the same workspace origin.');
+    const rawBody = await boundedJson(request, 65536);
 
     const parseResult = copilotRequestSchema.safeParse(rawBody);
     if (!parseResult.success) {
@@ -120,6 +119,7 @@ export async function POST(
       engineVersion: data.metadata.engineVersion,
     });
   } catch (error) {
+    if (error instanceof CloudRequestError && error.status === 400) return failure(400, 'BAD_REQUEST', 'Request body must be valid JSON.');
     return internalFailure(error);
   }
 }
