@@ -132,8 +132,7 @@ export async function POST(
     try {
       filter = parseQuery(searchParams, cohortFilterSchema);
     } catch {
-      // Default to empty filter if unspecified
-      filter = {};
+      return failure(400, 'BAD_REQUEST', 'Invalid cohort filters.');
     }
 
     const data = await defaultDatasetService.getDatasetSnapshot(id);

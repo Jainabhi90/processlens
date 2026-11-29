@@ -16,7 +16,7 @@ export function RiskWarningsCard({ risks }: RiskWarningsCardProps) {
         <div>
           <h2 className={styles.cardTitle}>Historical Risk & Delay Warnings</h2>
           <p className={styles.cardSubtitle}>
-            Active in-progress cases with high statistical likelihood of SLA breach or prolonged queue delay
+            Active-case warning heuristics based on current cohort durations. Scores are not calibrated breach probabilities.
           </p>
         </div>
       </div>
@@ -24,7 +24,7 @@ export function RiskWarningsCard({ risks }: RiskWarningsCardProps) {
       <div className={styles.cardBody}>
         {risks.length === 0 ? (
           <div style={{ color: 'var(--pl-cobalt-600, #304f75)', fontSize: '0.875rem' }}>
-            Zero active cases currently exceeding high-risk SLA delay thresholds.
+            No active cases triggered the current warning rules. This does not establish SLA compliance.
           </div>
         ) : (
           <div className={styles.itemList}>
@@ -72,10 +72,10 @@ export function RiskWarningsCard({ risks }: RiskWarningsCardProps) {
 
                 <div className={styles.itemActionArea}>
                   <span style={{ fontSize: '1rem', fontWeight: 800, color: '#e11d48' }}>
-                    {Math.round(risk.breachProbability * 100)}%
+                    {Math.round(risk.breachProbability * 100)}/100
                   </span>
                   <span style={{ fontSize: '0.7rem', color: 'var(--pl-cobalt-500, #42678d)' }}>
-                    Breach Probability
+                    Heuristic score
                   </span>
                   <Link
                     href={`/cases/${encodeURIComponent(risk.caseId)}`}

@@ -233,7 +233,9 @@ describe('ExecutiveDashboardView UI Component', () => {
     // Historical Risk Warnings
     expect(html).toContain('Historical Risk &amp; Delay Warnings');
     expect(html).toContain('CASE-99');
-    expect(html).toContain('85%');
+    expect(html).toContain('85/100');
+    expect(html).toContain('Heuristic score');
+    expect(html).toContain('not calibrated breach probabilities');
 
     // Opportunities & Actions
     expect(html).toContain('Prioritized Improvement Opportunities');
