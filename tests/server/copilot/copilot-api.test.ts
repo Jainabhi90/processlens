@@ -242,6 +242,34 @@ describe('Copilot API Endpoints (/api/v1/datasets/:id/copilot)', () => {
       expect(json.data.message.evidence.metrics?.fraction).toBe(0.2);
     });
 
+    it('returns 401 when authorization header is malformed', async () => {
+      const req = new Request(`http://localhost:3000/api/v1/datasets/${datasetId}/copilot`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ',
+        },
+        body: JSON.stringify({ message: 'Where are our biggest bottlenecks?' }),
+      }) as unknown as NextRequest;
+
+      const res = await postCopilot(req, { params: Promise.resolve({ id: datasetId }) });
+      expect(res.status).toBe(401);
+      const json = await res.json();
+      expect(json.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('gracefully handles unsupported questions with domain explanation and suggestions', async () => {
+      const req = createMockPostRequest(`http://localhost:3000/api/v1/datasets/${datasetId}/copilot`, {
+        message: 'What is the weather in Tokyo?',
+      });
+      const res = await postCopilot(req, { params: Promise.resolve({ id: datasetId }) });
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.data.message.intent).toBe('unsupported');
+      expect(json.data.message.content).toContain('Out of Scope Query');
+      expect(json.data.suggestedNextQuestions.length).toBeGreaterThan(0);
+    });
+
     it('answers "What should management investigate first?" with prioritized P1/P2 plan', async () => {
       const req = createMockPostRequest(`http://localhost:3000/api/v1/datasets/${datasetId}/copilot`, {
         message: 'What should management investigate first?',

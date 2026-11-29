@@ -10,7 +10,8 @@ export type CopilotIntentType =
   | 'simulate_wait_reduction'
   | 'early_risk'
   | 'management_priorities'
-  | 'general_help';
+  | 'general_help'
+  | 'unsupported';
 
 export const copilotCitationSchema = z.object({
   type: z.enum(['case', 'event', 'rule', 'activity']),
@@ -50,6 +51,7 @@ export const copilotMessageSchema = z.object({
     'early_risk',
     'management_priorities',
     'general_help',
+    'unsupported',
   ]).optional(),
   evidence: copilotEvidenceSchema.optional(),
   suggestedNextQuestions: z.array(z.string()).optional(),

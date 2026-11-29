@@ -873,8 +873,46 @@ Based on data synthesis across **${cases.length} cases**, management should addr
 }
 
 /**
- * General Overview / Help Fallback
+ * Out of Scope / Unsupported Fallback
  */
+export function toolGetUnsupported(
+  data: SnapshotInput,
+): CopilotToolResult {
+  const md = `### Out of Scope Query
+
+I am **ProcessLens Copilot**, an intelligence assistant dedicated exclusively to **business process telemetry, cycle-time reconstruction, and SOP compliance auditing** for dataset **${data.metadata.name}**.
+
+I cannot answer general-knowledge questions, create unrelated content, or execute arbitrary code.
+
+#### Verified Demonstration Questions Available for this Dataset:
+1. ⚡ **Bottlenecks**: *Where are our biggest bottlenecks?*
+2. ⏱️ **Approval Latency**: *Why might approvals be delayed?*
+3. 🛡️ **SOP Violations**: *Which cases violate SOP?*
+4. 🛣️ **Route Efficiency**: *Which compliant route is more efficient?*
+5. 🔮 **Wait Simulation**: *What happens if waiting time is reduced by 20%?*
+6. ⚠️ **Early Risk**: *Which historical cases showed early risk?*
+7. 🎯 **Management Priorities**: *What should management investigate first?*`;
+
+  return {
+    title: 'Out of Scope Query',
+    summary: 'ProcessLens Copilot is specialized for process timing, bottleneck, and compliance telemetry.',
+    markdownContent: md,
+    evidence: {
+      caseIds: [],
+      eventIds: [],
+      ruleIds: [],
+      citations: [],
+      limitations: ['Query outside process intelligence boundary.'],
+      dataQuality: 'complete',
+      sampleSize: data.snapshot.cases.length,
+    },
+    suggestedNextQuestions: [
+      'Where are our biggest bottlenecks?',
+      'Which cases violate SOP?',
+      'What should management investigate first?',
+    ],
+  };
+}
 export function toolGetGeneralHelp(
   data: SnapshotInput,
 ): CopilotToolResult {

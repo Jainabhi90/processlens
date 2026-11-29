@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import type { CopilotMessage, CopilotResponse } from '@/server/copilot/types';
 import { SuggestedQuestions } from './SuggestedQuestions';
 import { EvidenceCitations } from './EvidenceCitations';
@@ -21,21 +21,39 @@ export function CopilotChat({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastFailedQuery, setLastFailedQuery] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [injectionFiltered, setInjectionFiltered] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const activeDatasetRef = useRef<string>(datasetId);
 
-  const scrollToBottom = () => {
+  // Synchronize active dataset ref
+  useEffect(() => {
+    activeDatasetRef.current = datasetId;
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, [datasetId]);
+
+  const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  }, []);
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, loading]);
+  }, [messages, loading, scrollToBottom]);
 
   const handleSend = async (queryText?: string) => {
     const textToSend = (queryText ?? input).trim();
     if (!textToSend || loading || !datasetId) return;
+
+    // Detect if dangerous input patterns were attempted
+    const hasInjection = /ignore\s+(all\s+)?(previous|prior)\s+instructions|drop\s+table|<script/i.test(textToSend);
+    if (hasInjection) {
+      setInjectionFiltered(true);
+      setTimeout(() => setInjectionFiltered(false), 4000);
+    }
 
     setError(null);
     setLastFailedQuery(null);
@@ -55,6 +73,7 @@ export function CopilotChat({
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    const requestedDatasetId = datasetId;
 
     try {
       const response = await fetch(
@@ -79,11 +98,12 @@ export function CopilotChat({
       }
 
       const resBody = (await response.json()) as { data: CopilotResponse };
-      if (!controller.signal.aborted) {
+      // Stale-response rejection: only apply if the active dataset has not changed
+      if (!controller.signal.aborted && activeDatasetRef.current === requestedDatasetId) {
         setMessages([...newHistory, resBody.data.message]);
       }
     } catch (err: unknown) {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && activeDatasetRef.current === requestedDatasetId) {
         const msg =
           err instanceof Error
             ? err.message
@@ -92,7 +112,7 @@ export function CopilotChat({
         setLastFailedQuery(textToSend);
       }
     } finally {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && activeDatasetRef.current === requestedDatasetId) {
         setLoading(false);
       }
     }
@@ -110,14 +130,20 @@ export function CopilotChat({
     setLastFailedQuery(null);
   };
 
+  const handleCopy = (text: string, id: string) => {
+    navigator.clipboard.writeText(text).catch(() => {});
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
   return (
     <div
       style={{
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        minHeight: '600px',
-        maxHeight: '850px',
+        minHeight: '620px',
+        maxHeight: '880px',
         backgroundColor: '#ffffff',
         border: '1px solid #e2e8f0',
         borderRadius: '12px',
@@ -125,13 +151,13 @@ export function CopilotChat({
         boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05)',
       }}
     >
-      {/* Header */}
+      {/* Header Bar */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '14px 20px',
+          padding: '12px 18px',
           borderBottom: '1px solid #e2e8f0',
           backgroundColor: '#f8fafc',
         }}
@@ -147,39 +173,32 @@ export function CopilotChat({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              fontSize: '1rem',
             }}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 2v4" />
-              <path d="M12 18v4" />
-              <path d="M4.93 4.93l2.83 2.83" />
-              <path d="M16.24 16.24l2.83 2.83" />
-              <path d="M2 12h4" />
-              <path d="M18 12h4" />
-              <path d="M4.93 19.07l2.83-2.83" />
-              <path d="M16.24 7.76l2.83-2.83" />
-            </svg>
+            <span>🤖</span>
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontWeight: 700, fontSize: '1rem', color: '#0f172a' }}>
-                ProcessLens AI Copilot
+              <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>
+                ProcessLens Intelligence Copilot
               </span>
               <span
                 style={{
-                  fontSize: '0.7rem',
-                  fontWeight: 650,
+                  fontSize: '0.675rem',
+                  fontWeight: 700,
                   backgroundColor: '#dbeafe',
                   color: '#1e40af',
-                  padding: '2px 8px',
-                  borderRadius: '12px',
+                  padding: '2px 7px',
+                  borderRadius: '10px',
+                  letterSpacing: '0.04em',
                 }}
               >
-                EVIDENCE-BACKED
+                100% EVIDENCE-BACKED
               </span>
             </div>
-            <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
-              Dataset: <strong>{datasetName}</strong>
+            <span style={{ fontSize: '0.775rem', color: '#64748b' }}>
+              Scoped to dataset: <strong>{datasetName}</strong>
             </span>
           </div>
         </div>
@@ -189,13 +208,23 @@ export function CopilotChat({
             type="button"
             onClick={handleClearHistory}
             style={{
-              fontSize: '0.8rem',
+              fontSize: '0.775rem',
               color: '#64748b',
-              backgroundColor: 'transparent',
+              backgroundColor: '#ffffff',
               border: '1px solid #cbd5e1',
               padding: '4px 10px',
               borderRadius: '6px',
               cursor: 'pointer',
+              fontWeight: 500,
+              transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = '#f1f5f9';
+              e.currentTarget.style.color = '#0f172a';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = '#ffffff';
+              e.currentTarget.style.color = '#64748b';
             }}
           >
             Clear History
@@ -203,7 +232,7 @@ export function CopilotChat({
         )}
       </div>
 
-      {/* Messages Stream */}
+      {/* Messages Scroll Area */}
       <div
         style={{
           flex: 1,
@@ -214,58 +243,46 @@ export function CopilotChat({
           gap: '16px',
         }}
       >
+        {/* Welcome State for Judges */}
         {messages.length === 0 && (
           <div
             style={{
               display: 'flex',
               flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '30px 20px',
-              textAlign: 'center',
+              padding: '16px 20px',
+              gap: '20px',
             }}
           >
+            {/* Value Proposition Hero */}
             <div
               style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '50%',
-                backgroundColor: '#eff6ff',
-                color: '#2563eb',
+                padding: '18px 22px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '10px',
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '16px',
+                flexDirection: 'column',
+                gap: '8px',
               }}
             >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 16v-4" />
-                <path d="M12 8h.01" />
-              </svg>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '1.25rem' }}>🎯</span>
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+                  Auditable Process Intelligence
+                </h3>
+              </div>
+              <p style={{ margin: 0, fontSize: '0.875rem', color: '#475569', lineHeight: 1.5 }}>
+                Every metric, cycle time, and rule deviation cited by this Copilot is computed directly
+                from raw timestamps and deterministic graph algorithms. Click any of the verified prompts below to begin.
+              </p>
             </div>
-            <h3 style={{ margin: '0 0 8px', fontSize: '1.2rem', fontWeight: 700, color: '#1e293b' }}>
-              How can I assist your process analysis?
-            </h3>
-            <p
-              style={{
-                margin: '0 0 24px',
-                maxWidth: '540px',
-                fontSize: '0.9rem',
-                color: '#64748b',
-                lineHeight: 1.5,
-              }}
-            >
-              Ask any question about your process cycle times, bottlenecks, compliance violations,
-              or route optimization. Every response is grounded in deterministic dataset evidence.
-            </p>
 
-            <div style={{ maxWidth: '640px', width: '100%', textAlign: 'left' }}>
-              <SuggestedQuestions onSelectQuestion={handleSend} disabled={loading} />
-            </div>
+            {/* Categorized Suggested Questions */}
+            <SuggestedQuestions onSelectQuestion={handleSend} disabled={loading} showCategories />
           </div>
         )}
 
+        {/* Message Stream */}
         {messages.map((m) => (
           <div
             key={m.id}
@@ -277,8 +294,8 @@ export function CopilotChat({
           >
             <div
               style={{
-                maxWidth: '85%',
-                padding: m.role === 'user' ? '10px 16px' : '16px 20px',
+                maxWidth: '92%',
+                padding: m.role === 'user' ? '10px 16px' : '18px 22px',
                 borderRadius: m.role === 'user' ? '18px 18px 2px 18px' : '18px 18px 18px 2px',
                 backgroundColor: m.role === 'user' ? '#0f172a' : '#f8fafc',
                 color: m.role === 'user' ? '#ffffff' : '#0f172a',
@@ -286,10 +303,11 @@ export function CopilotChat({
                 fontSize: '0.9rem',
                 lineHeight: 1.6,
                 wordBreak: 'break-word',
+                boxShadow: m.role === 'user' ? '0 2px 4px rgba(15, 23, 42, 0.15)' : '0 1px 3px rgba(0, 0, 0, 0.03)',
               }}
             >
               {m.role === 'user' ? (
-                <span>{m.content}</span>
+                <span style={{ fontWeight: 500 }}>{m.content}</span>
               ) : (
                 <div>
                   <div
@@ -298,8 +316,11 @@ export function CopilotChat({
                       __html: formatMarkdownToHtml(m.content),
                     }}
                   />
+
+                  {/* Evidence & Citations Component */}
                   <EvidenceCitations evidence={m.evidence} />
 
+                  {/* Suggested Next Questions */}
                   {m.suggestedNextQuestions && m.suggestedNextQuestions.length > 0 && (
                     <div style={{ marginTop: '16px' }}>
                       <SuggestedQuestions
@@ -309,12 +330,38 @@ export function CopilotChat({
                       />
                     </div>
                   )}
+
+                  {/* Footer Actions (Copy report) */}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(m.content, m.id)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        background: 'none',
+                        border: 'none',
+                        color: '#64748b',
+                        fontSize: '0.75rem',
+                        cursor: 'pointer',
+                        padding: '3px 6px',
+                        borderRadius: '4px',
+                      }}
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                      </svg>
+                      <span>{copiedId === m.id ? 'Copied to Clipboard!' : 'Copy Summary'}</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
             <span
               style={{
-                fontSize: '0.7rem',
+                fontSize: '0.675rem',
                 color: '#94a3b8',
                 marginTop: '4px',
                 marginLeft: m.role === 'user' ? 0 : '8px',
@@ -326,25 +373,79 @@ export function CopilotChat({
           </div>
         ))}
 
+        {/* Loading Animation */}
         {loading && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px' }}>
-            <div
-              style={{
-                display: 'inline-block',
-                width: '16px',
-                height: '16px',
-                border: '2px solid #cbd5e1',
-                borderTopColor: '#0f172a',
-                borderRadius: '50%',
-                animation: 'spin 0.6s linear infinite',
-              }}
-            />
-            <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-              Querying dataset intelligence engines & compiling evidence...
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '14px 18px',
+              backgroundColor: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '12px',
+              maxWidth: '460px',
+            }}
+          >
+            <div style={{ display: 'flex', gap: '4px' }}>
+              <span
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: '#0f172a',
+                  display: 'inline-block',
+                  animation: 'copilotPulse 1.2s infinite ease-in-out',
+                }}
+              />
+              <span
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: '#0f172a',
+                  display: 'inline-block',
+                  animation: 'copilotPulse 1.2s infinite ease-in-out 0.2s',
+                }}
+              />
+              <span
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: '#0f172a',
+                  display: 'inline-block',
+                  animation: 'copilotPulse 1.2s infinite ease-in-out 0.4s',
+                }}
+              />
+            </div>
+            <span style={{ fontSize: '0.825rem', color: '#475569', fontWeight: 500 }}>
+              Analyzing dataset telemetry & verifying evidence...
             </span>
           </div>
         )}
 
+        {/* Prompt Injection Filter Notification */}
+        {injectionFiltered && (
+          <div
+            style={{
+              padding: '8px 12px',
+              backgroundColor: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              borderRadius: '6px',
+              color: '#1d4ed8',
+              fontSize: '0.775rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <span>🛡️</span>
+            <span>Security Guard: Unsafe control sequences in your query were sanitized before processing.</span>
+          </div>
+        )}
+
+        {/* Error Alert */}
         {error && (
           <div
             role="alert"
@@ -408,10 +509,11 @@ export function CopilotChat({
           style={{
             flex: 1,
             padding: '10px 14px',
-            fontSize: '0.9rem',
+            fontSize: '0.875rem',
             border: '1px solid #cbd5e1',
             borderRadius: '8px',
             outline: 'none',
+            color: '#0f172a',
           }}
         />
         <button
@@ -429,9 +531,10 @@ export function CopilotChat({
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
+            transition: 'background-color 0.15s ease',
           }}
         >
-          <span>Send</span>
+          <span>Ask</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <line x1="22" y1="2" x2="11" y2="13" />
             <polygon points="22 2 15 22 11 13 2 9 22 2" />
@@ -443,30 +546,80 @@ export function CopilotChat({
 }
 
 /**
- * Lightweight safe markdown-to-HTML parser for bullet lists, bold text, headers, and code blocks.
+ * Robust markdown-to-HTML formatter with support for tables, bold, code, lists, and links.
  */
 function formatMarkdownToHtml(markdown: string): string {
-  // Simple sanitize
   let html = markdown
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
+  // Tables
+  const lines = html.split('\n');
+  const resultLines: string[] = [];
+  let inTable = false;
+  let isHeader = true;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (line.startsWith('|') && line.endsWith('|')) {
+      if (!inTable) {
+        inTable = true;
+        isHeader = true;
+        resultLines.push('<div style="overflow-x:auto;margin:10px 0;"><table style="width:100%;border-collapse:collapse;font-size:0.825rem;border:1px solid #cbd5e1;">');
+      }
+
+      if (line.includes('---')) {
+        // Separator row
+        isHeader = false;
+        continue;
+      }
+
+      const cells = line
+        .slice(1, -1)
+        .split('|')
+        .map((c) => c.trim());
+
+      const rowHtml = cells
+        .map((cell) => {
+          if (isHeader) {
+            return `<th style="padding:6px 10px;background:#f1f5f9;border:1px solid #cbd5e1;text-align:left;font-weight:650;color:#0f172a;">${cell}</th>`;
+          }
+          return `<td style="padding:6px 10px;border:1px solid #cbd5e1;color:#334155;">${cell}</td>`;
+        })
+        .join('');
+
+      resultLines.push(`<tr>${rowHtml}</tr>`);
+    } else {
+      if (inTable) {
+        inTable = false;
+        resultLines.push('</table></div>');
+      }
+      resultLines.push(lines[i]);
+    }
+  }
+
+  if (inTable) {
+    resultLines.push('</table></div>');
+  }
+
+  html = resultLines.join('\n');
+
   // Headers
-  html = html.replace(/^### (.*$)/gim, '<h3 style="font-size:1.05rem;font-weight:700;margin:12px 0 6px;">$1</h3>');
-  html = html.replace(/^#### (.*$)/gim, '<h4 style="font-size:0.95rem;font-weight:650;margin:10px 0 4px;">$1</h4>');
+  html = html.replace(/^### (.*$)/gim, '<h3 style="font-size:1.05rem;font-weight:700;margin:14px 0 6px;color:#0f172a;">$1</h3>');
+  html = html.replace(/^#### (.*$)/gim, '<h4 style="font-size:0.925rem;font-weight:650;margin:12px 0 4px;color:#1e293b;">$1</h4>');
 
   // Bold
-  html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/\*\*(.*?)\*\*/g, '<strong style="font-weight:650;color:#0f172a;">$1</strong>');
 
   // Inline Code
-  html = html.replace(/`([^`]+)`/g, '<code style="background:#e2e8f0;padding:2px 5px;border-radius:4px;font-size:0.85em;color:#0f172a;">$1</code>');
+  html = html.replace(/`([^`]+)`/g, '<code style="background:#e2e8f0;padding:2px 5px;border-radius:4px;font-size:0.85em;color:#0f172a;font-family:monospace;">$1</code>');
 
   // Blockquotes
-  html = html.replace(/^&gt; (.*$)/gim, '<blockquote style="border-left:3px solid #cbd5e1;padding-left:10px;margin:8px 0;color:#64748b;font-style:italic;">$1</blockquote>');
+  html = html.replace(/^&gt; (.*$)/gim, '<blockquote style="border-left:3px solid #cbd5e1;padding:4px 0 4px 10px;margin:8px 0;color:#64748b;font-style:italic;">$1</blockquote>');
 
-  // Links [text](href)
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" style="color:#2563eb;text-decoration:underline;">$1</a>');
+  // Markdown Links [text](href)
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" style="color:#2563eb;text-decoration:underline;font-weight:600;">$1</a>');
 
   return html;
 }

@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { createDatabase } from '../../../src/server/database';
+import { DatasetService } from '../../../src/server/datasets/service';
 import type { DatasetSnapshot } from '../../../src/server/datasets';
 import {
   toolGetBottlenecks,
@@ -257,5 +261,62 @@ describe('Copilot Structured Intelligence Tools', () => {
     const res = toolGetGeneralHelp(snapshot);
     expect(res.title).toBe('ProcessLens Copilot Help');
     expect(res.suggestedNextQuestions.length).toBe(4);
+  });
+
+  describe('Official Procurement Workbook Numerical Accuracy & Evidence Invariants', () => {
+    it('verifies exact numerical metrics and evidence links on PS03_2_Procure_to_Pay.xlsx', async () => {
+      const p2pPath = path.resolve('tests/fixtures/public/PS03_2_Procure_to_Pay.xlsx');
+      if (!existsSync(p2pPath)) return;
+
+      const db = createDatabase(':memory:');
+      const service = new DatasetService(() => db);
+      const fileBytes = readFileSync(p2pPath);
+      const report = await service.importWorkbook(fileBytes, {
+        scenario: 'procurement',
+        name: 'Procure to Pay Benchmark',
+      });
+
+      const snapshot = await service.getDatasetSnapshot(report.datasetId!);
+      expect(snapshot).not.toBeNull();
+      expect(snapshot!.snapshot.cases.length).toBe(125);
+
+      // 1. Bottleneck: Payment approval
+      const bRes = toolGetBottlenecks(snapshot!);
+      expect(bRes.evidence.metrics?.primaryActivity).toBe('Payment approval');
+      expect(bRes.evidence.caseIds.length).toBeGreaterThan(0);
+      expect(bRes.evidence.citations.some((c) => c.href?.startsWith('/cases/'))).toBe(true);
+
+      // 2. Approval Delays
+      const aRes = toolGetApprovalDelays(snapshot!);
+      expect(aRes.evidence.metrics?.significantFindingsCount).toBeGreaterThan(0);
+      expect(aRes.evidence.caseIds.length).toBeGreaterThan(0);
+
+      // 3. SOP Violations: Exactly 50 violating cases (40%)
+      const vRes = toolGetSOPViolations(snapshot!);
+      expect(vRes.evidence.metrics?.violatingCasesCount).toBe(50);
+      expect(vRes.evidence.metrics?.complianceRatePercent).toBe(60);
+      expect(vRes.evidence.ruleIds).toContain('MISSING_MANDATORY');
+
+      // 4. Route Comparison: Approved alternative is fastest
+      const rRes = toolCompareCompliantRoutes(snapshot!);
+      expect(rRes.evidence.metrics?.fastestRoute).toBe('Approved alternative');
+      expect(Number(rRes.evidence.metrics?.efficiencyDeltaMin)).toBeGreaterThan(500);
+
+      // 5. 20% Simulation on Payment approval: saves > 4000 minutes
+      const sRes = toolSimulateWaitReduction(snapshot!, { fraction: 0.2 });
+      expect(sRes.evidence.metrics?.targetActivity).toBe('Payment approval');
+      expect(sRes.evidence.metrics?.eligibleCaseCount).toBe(106);
+      expect(sRes.evidence.metrics?.rejectedCaseCount).toBe(19);
+      expect(Number(sRes.evidence.metrics?.waitSavedMin)).toBeGreaterThan(4000);
+
+      // 6. Early Risk: Evaluates high risk cohort
+      const eRes = toolGetEarlyRisk(snapshot!);
+      expect(eRes.evidence.metrics?.highRiskCount).toBeGreaterThan(0);
+
+      // 7. Management Priorities: P1 is SOP compliance (50 cases), P2 is Payment approval
+      const mRes = toolGetManagementPriorities(snapshot!);
+      expect(mRes.evidence.metrics?.violationCount).toBe(50);
+      expect(mRes.evidence.metrics?.topBottleneckActivity).toBe('Payment approval');
+    });
   });
 });

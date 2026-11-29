@@ -41,7 +41,7 @@ describe('Copilot UI Component Rendering', () => {
       })
     );
 
-    expect(html).toContain('Evidence &amp; Verified Citations');
+    expect(html).toContain('Verified Evidence &amp; Telemetry Citations');
     expect(html).toContain('2 cases cited');
   });
 
@@ -53,9 +53,9 @@ describe('Copilot UI Component Rendering', () => {
       })
     );
 
-    expect(html).toContain('ProcessLens AI Copilot');
+    expect(html).toContain('ProcessLens Intelligence Copilot');
     expect(html).toContain('Procurement Q3');
-    expect(html).toContain('How can I assist your process analysis?');
+    expect(html).toContain('Auditable Process Intelligence');
     expect(html).toContain('Where are our biggest bottlenecks?');
   });
 

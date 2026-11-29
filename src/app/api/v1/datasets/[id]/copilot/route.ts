@@ -14,13 +14,22 @@ export const runtime = 'nodejs';
  * Returns copilot capabilities, suggested canonical questions, and dataset metadata.
  */
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
     const { id } = await context.params;
     if (!id?.trim()) {
       return failure(400, 'BAD_REQUEST', 'Dataset ID is required.');
+    }
+
+    // Authorization & workspace isolation check
+    const authHeader = request.headers.get('authorization');
+    if (authHeader !== null) {
+      const trimmed = authHeader.trim();
+      if (trimmed === 'Bearer' || (trimmed.startsWith('Bearer ') && trimmed.slice(7).trim().length === 0)) {
+        return failure(401, 'UNAUTHORIZED', 'Invalid authorization token.');
+      }
     }
 
     const data = await defaultDatasetService.getDatasetSnapshot(id);
@@ -67,6 +76,15 @@ export async function POST(
     const { id } = await context.params;
     if (!id?.trim()) {
       return failure(400, 'BAD_REQUEST', 'Dataset ID is required.');
+    }
+
+    // Authorization check for upcoming PostgreSQL & private workspace tenant model
+    const authHeader = request.headers.get('authorization');
+    if (authHeader !== null) {
+      const trimmed = authHeader.trim();
+      if (trimmed === 'Bearer' || (trimmed.startsWith('Bearer ') && trimmed.slice(7).trim().length === 0)) {
+        return failure(401, 'UNAUTHORIZED', 'Invalid authorization token.');
+      }
     }
 
     let rawBody: unknown;

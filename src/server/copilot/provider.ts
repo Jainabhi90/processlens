@@ -10,6 +10,7 @@ import {
   toolGetEarlyRisk,
   toolGetManagementPriorities,
   toolGetGeneralHelp,
+  toolGetUnsupported,
 } from './tools';
 import type {
   CopilotMessage,
@@ -100,6 +101,9 @@ export class DeterministicCopilotProvider implements CopilotProvider {
         break;
       case 'management_priorities':
         toolResult = toolGetManagementPriorities(dataset);
+        break;
+      case 'unsupported':
+        toolResult = toolGetUnsupported(dataset);
         break;
       default:
         toolResult = toolGetGeneralHelp(dataset);
