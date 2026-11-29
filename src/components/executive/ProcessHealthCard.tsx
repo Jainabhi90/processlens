@@ -21,9 +21,12 @@ export function ProcessHealthCard({ health }: ProcessHealthCardProps) {
     <div className={styles.card} data-testid="process-health-card">
       <div className={styles.cardHeader}>
         <div>
-          <h2 className={styles.cardTitle}>Overall Process Health</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.2rem' }}>
+            <h2 className={styles.cardTitle}>Overall Process Health</h2>
+            <span className={styles.heuristicBadge}>Custom Composite Heuristic</span>
+          </div>
           <p className={styles.cardSubtitle}>
-            Composite operational index based on strict compliance, SLA velocity, and flow efficiency
+            Empirical weighted index: 40% Conformance + 35% SLA Velocity + 25% Flow Efficiency
           </p>
         </div>
         <StatusLabel tone={health.statusTone} label={health.statusLabel} />
@@ -37,11 +40,16 @@ export function ProcessHealthCard({ health }: ProcessHealthCardProps) {
               <span className={styles.scoreMax}>/ 100</span>
             </div>
             <div className={styles.scoreMeta}>
-              <span className={styles.scoreStatusTitle}>
-                {health.statusLabel} Health Index
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <span className={styles.scoreStatusTitle}>
+                  {health.statusLabel} Health Index
+                </span>
+                <span className={styles.scoreFormulaBadge}>
+                  round(0.40 × Conf + 0.35 × SLA + 0.25 × Flow)
+                </span>
+              </div>
               <span className={styles.scoreExplanation}>
-                Evaluated across {formatExecutiveCount(health.totalCases)} cases. {health.conformantCases} cases ({health.conformanceRatePercent}%) strictly conformant.
+                Evaluated across {formatExecutiveCount(health.totalCases)} cases using empirical dataset measurements: {health.conformantCases} cases ({health.conformanceRatePercent}%) strictly conformant.
                 {health.casesWithMandatoryGaps > 0
                   ? ` ${health.casesWithMandatoryGaps} cases have mandatory control gaps.`
                   : ' Zero mandatory control breaches.'}

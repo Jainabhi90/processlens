@@ -120,7 +120,7 @@ export function LiveExecutiveDashboard() {
   const handleRunCustomSimulation = async (activity: string, fraction: number) => {
     if (!activeDatasetId) return;
     try {
-      const res = await fetch(`/api/v1/datasets/${activeDatasetId}/executive`, {
+      const res = await fetch(`/api/v1/datasets/${activeDatasetId}/executive${filterQueryString}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ activity, fraction }),

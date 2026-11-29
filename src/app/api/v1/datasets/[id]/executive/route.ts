@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import type { CaseResult, ConformanceResult, SOPStep } from '@/contracts';
+import type { ConformanceResult, SOPStep } from '@/contracts';
 import { cohortFilterSchema, selectCaseCohort } from '@/contracts';
 import { defaultDatasetService } from '@/server/datasets';
 import { failure, ok, parseQuery } from '@/server/http';
@@ -132,12 +132,21 @@ export async function POST(
       return failure(400, 'BAD_REQUEST', 'Fraction must be a number between 0 and 1.');
     }
 
+    const searchParams = request.nextUrl?.searchParams ?? new URL(request.url).searchParams;
+    let filter;
+    try {
+      filter = parseQuery(searchParams, cohortFilterSchema);
+    } catch {
+      // Default to empty filter if unspecified
+      filter = {};
+    }
+
     const data = await defaultDatasetService.getDatasetSnapshot(id);
     if (!data) {
       return failure(404, 'NOT_FOUND', 'This dataset is not available in your workspace.');
     }
 
-    const cohortCases = structuredClone(data.snapshot.cases) as CaseResult[];
+    const cohortCases = selectCaseCohort(data.snapshot.cases, data.dataset.cases, filter);
     const result = simulateInterventions(cohortCases, {
       interventions: [
         {
