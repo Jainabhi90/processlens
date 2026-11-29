@@ -1,0 +1,168 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem 1rem;
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background: linear-gradient(135deg, #172338 0%, #1e3a5f 100%);
+  color: #ffffff;
+  border-radius: var(--pl-radius-md, 0.75rem);
+  padding: 2rem 1.75rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.eyebrow {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #34d399;
+  margin: 0;
+}
+
+.heroTitle {
+  font-size: 1.875rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+  line-height: 1.25;
+}
+
+.heroSubtitle {
+  font-size: 1rem;
+  color: #cbd5e1;
+  margin: 0;
+  max-width: 800px;
+  line-height: 1.5;
+}
+
+.tabNav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 2px solid #e5e7eb;
+  padding-bottom: 0.25rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tabButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.15rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #4b5563;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  margin-bottom: -0.25rem;
+}
+
+.tabButton:hover {
+  color: #111827;
+}
+
+.tabButton:focus-visible {
+  outline: 2px solid var(--pl-primary-bg, #12634f);
+  border-radius: 0.25rem;
+}
+
+.tabButtonActive {
+  color: var(--pl-primary-bg, #12634f);
+  border-bottom-color: var(--pl-primary-bg, #12634f);
+  font-weight: 700;
+}
+
+.tabBadge {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background-color: #f3f4f6;
+  color: #374151;
+}
+
+.tabButtonActive .tabBadge {
+  background-color: #d1fae5;
+  color: #065f46;
+}
+
+.tabPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  outline: none;
+}
+
+.judgeGuideCard {
+  background-color: var(--pl-surface, #ffffff);
+  border: 1px solid #e5e7eb;
+  border-radius: var(--pl-radius-md, 0.75rem);
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.judgeGuideCard h3 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--pl-obsidian-950, #172338);
+  margin: 0 0 0.5rem 0;
+}
+
+.judgeGuideCard p {
+  font-size: 0.9375rem;
+  color: #4b5563;
+  line-height: 1.5;
+  margin: 0 0 1.25rem 0;
+}
+
+.criteriaList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.25rem;
+}
+
+.criterionBox {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--pl-radius-md, 0.75rem);
+  padding: 1rem;
+}
+
+.criterionBox h4 {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0 0 0.4rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.criterionBox p {
+  font-size: 0.8125rem;
+  color: #475569;
+  line-height: 1.45;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .hero {
+    padding: 1.5rem 1.25rem;
+  }
+  .heroTitle {
+    font-size: 1.5rem;
+  }
+}
