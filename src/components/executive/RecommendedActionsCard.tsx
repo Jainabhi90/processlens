@@ -81,7 +81,7 @@ export function RecommendedActionsCard({ actions }: RecommendedActionsCardProps)
                       fontWeight: 600,
                     }}
                   >
-                    <span>🎯 Expected Impact: {act.expectedImpact}</span>
+                    <span>Expected Impact: {act.expectedImpact}</span>
                     <span style={{ color: 'var(--pl-cobalt-600, #304f75)' }}>
                       Owner: {act.operationalOwner}
                     </span>

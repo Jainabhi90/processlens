@@ -102,7 +102,7 @@ export function SideBySideComparison({
               gap: '0.4rem',
             }}
           >
-            📥 Download CSV Summary
+            Download CSV Summary
           </button>
           <button
             type="button"
@@ -121,7 +121,7 @@ export function SideBySideComparison({
               gap: '0.4rem',
             }}
           >
-            📋 Download JSON
+            Download JSON
           </button>
         </div>
       </div>

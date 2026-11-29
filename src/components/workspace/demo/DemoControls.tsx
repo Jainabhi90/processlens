@@ -83,7 +83,7 @@ export function DemoControls({
               onClick={onStartDemoClick}
               disabled={isLoading}
             >
-              {isLoading ? '⏳ Loading...' : '🚀 Start Demo'}
+              {isLoading ? 'Loading...' : 'Start Demo'}
             </button>
           )}
 
@@ -93,7 +93,7 @@ export function DemoControls({
               className={styles.shortcutsButton}
               onClick={onQuickLoadClick}
             >
-              ⚡ Choose Sample Workbook
+              Choose Sample Dataset
             </button>
           )}
 
@@ -104,7 +104,7 @@ export function DemoControls({
             aria-expanded={showShortcuts}
             onClick={() => setShowShortcuts(true)}
           >
-            ⌨ Shortcuts (?)
+            Keyboard Shortcuts
           </button>
         </div>
       </div>

@@ -119,7 +119,6 @@ export function ExecutiveDashboardView({
         </div>
 
         <div className={styles.datasetPill}>
-          <span style={{ fontSize: '0.9rem' }}>📊</span>
           <span>{data.datasetName}</span>
           <span style={{ opacity: 0.6 }}>({data.scenario})</span>
         </div>

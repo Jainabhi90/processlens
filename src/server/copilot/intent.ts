@@ -23,23 +23,23 @@ export const CATEGORIZED_QUESTIONS = [
   {
     category: 'Process Timing & Queues',
     questions: [
-      { text: 'Where are our biggest bottlenecks?', icon: '⚡' },
-      { text: 'Why might approvals be delayed?', icon: '⏱️' },
+      { text: 'Where are our biggest bottlenecks?', icon: '' },
+      { text: 'Why might approvals be delayed?', icon: '' },
     ],
   },
   {
     category: 'Governance & SOP Compliance',
     questions: [
-      { text: 'Which cases violate SOP?', icon: '🛡️' },
-      { text: 'Which compliant route is more efficient?', icon: '🛣️' },
+      { text: 'Which cases violate SOP?', icon: '' },
+      { text: 'Which compliant route is more efficient?', icon: '' },
     ],
   },
   {
     category: 'Projections & Action Items',
     questions: [
-      { text: 'What happens if waiting time is reduced by 20%?', icon: '🔮' },
-      { text: 'Which historical cases showed early risk?', icon: '⚠️' },
-      { text: 'What should management investigate first?', icon: '🎯' },
+      { text: 'What happens if waiting time is reduced by 20%?', icon: '' },
+      { text: 'Which historical cases showed early risk?', icon: '' },
+      { text: 'What should management investigate first?', icon: '' },
     ],
   },
 ] as const;

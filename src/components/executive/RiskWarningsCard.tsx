@@ -56,7 +56,7 @@ export function RiskWarningsCard({ risks }: RiskWarningsCardProps) {
                   </div>
 
                   <div className={styles.itemDescription} style={{ color: '#991b1b', fontWeight: 500 }}>
-                    ⚠️ {risk.primaryRiskFactor}
+                    {risk.primaryRiskFactor}
                   </div>
 
                   <div

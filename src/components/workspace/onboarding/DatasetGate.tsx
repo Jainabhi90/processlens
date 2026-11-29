@@ -124,7 +124,7 @@ export function DatasetGate({
                   disabled={loadingSampleId !== null}
                   onClick={() => void handleQuickLoad(sample)}
                 >
-                  {loadingSampleId === sample.id ? 'Loading…' : `⚡ ${sample.name}`}
+                  {loadingSampleId === sample.id ? 'Loading…' : sample.name}
                 </button>
               ))}
             </div>

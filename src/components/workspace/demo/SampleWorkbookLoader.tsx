@@ -164,11 +164,11 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
               <div className={styles.cardTop}>
                 <div className={styles.cardBadgeRow}>
                   {isFeatured ? (
-                    <span className={styles.featuredBadge}>★ Recommended Primary Demo</span>
+                    <span className={styles.featuredBadge}>Recommended Primary Demo</span>
                   ) : (
                     <span className={styles.scenarioBadge}>{sample.scenario.replace('-', ' ')}</span>
                   )}
-                  {isActive && <span className={styles.activeBadge}>✓ Active in Workspace</span>}
+                  {isActive && <span className={styles.activeBadge}>Active in Workspace</span>}
                 </div>
 
                 <h3 className={styles.cardTitle}>{sample.name}</h3>
@@ -208,7 +208,7 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
                   {isLoading ? (
                     'Processing…'
                   ) : isActive ? (
-                    'Active Dataset ✓'
+                    'Active Dataset'
                   ) : isFeatured ? (
                     'Load Primary Demo'
                   ) : sample.isBuiltIn ? (

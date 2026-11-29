@@ -125,9 +125,9 @@ describe('Guided Demo & Product Experience UI Model', () => {
       expect(GUIDED_WORKFLOW_STEPS[5].id).toBe('replay');
       expect(GUIDED_WORKFLOW_STEPS[5].route).toBe('/replay');
 
-      // Stage 7: Simulate & Export
+      // Stage 7: Impact Lab & Export
       expect(GUIDED_WORKFLOW_STEPS[6].id).toBe('simulate-export');
-      expect(GUIDED_WORKFLOW_STEPS[6].route).toBe('/simulator');
+      expect(GUIDED_WORKFLOW_STEPS[6].route).toBe('/impact-lab');
     });
 
     it('each step specifies clear action guidance, what to look for, and expected outcomes', () => {

@@ -126,9 +126,8 @@ export function ScenarioControls({
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '1rem' }}>⚡</span>
               <strong style={{ fontSize: '0.9rem', color: '#166534', fontWeight: 700 }}>
-                Jury Demonstration: 1-Click 20% Wait-Reduction
+                1-Click 20% Wait-Reduction Scenario
               </strong>
               <span
                 style={{
@@ -140,11 +139,11 @@ export function ScenarioControls({
                   color: '#ffffff',
                 }}
               >
-                Instant Model
+                Model
               </span>
             </div>
             <p style={{ margin: 0, fontSize: '0.8rem', color: '#15803d' }}>
-              Immediately simulates a targeted 20% waiting time reduction on the primary workflow queue.
+              Simulates a targeted 20% waiting time reduction on the primary workflow queue.
             </p>
           </div>
 
@@ -168,7 +167,7 @@ export function ScenarioControls({
               gap: '0.5rem',
             }}
           >
-            {simulating ? 'Simulating...' : '⚡ Apply 20% Wait-Reduction Demo'}
+            {simulating ? 'Simulating...' : 'Apply 20% Wait-Reduction Scenario'}
           </button>
         </div>
       )}
