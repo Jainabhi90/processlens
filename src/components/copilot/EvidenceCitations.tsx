@@ -46,7 +46,6 @@ export function EvidenceCitations({ evidence }: EvidenceCitationsProps) {
         onClick={() => setExpanded(!expanded)}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '1rem' }}>🔍</span>
           <span style={{ fontWeight: 650, color: '#0f172a', fontSize: '0.85rem' }}>
             Verified Evidence & Telemetry Citations
           </span>
@@ -189,7 +188,6 @@ export function EvidenceCitations({ evidence }: EvidenceCitationsProps) {
                       textDecoration: 'none',
                     }}
                   >
-                    <span>🛡️</span>
                     <span>Rule: {rid}</span>
                   </Link>
                 ))}
@@ -213,7 +211,6 @@ export function EvidenceCitations({ evidence }: EvidenceCitationsProps) {
                 lineHeight: 1.45,
               }}
             >
-              <span style={{ fontSize: '1rem', lineHeight: 1 }}>✅</span>
               <div>
                 <strong style={{ display: 'block', marginBottom: '2px', color: '#14532d' }}>
                   Actionable Recommendation
@@ -239,7 +236,6 @@ export function EvidenceCitations({ evidence }: EvidenceCitationsProps) {
                 lineHeight: 1.4,
               }}
             >
-              <span style={{ fontSize: '1rem', lineHeight: 1 }}>⚠️</span>
               <div>
                 <strong style={{ display: 'block', marginBottom: '2px', color: '#7c2d12' }}>
                   Analytical Caveats & Data Boundaries

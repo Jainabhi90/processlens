@@ -212,7 +212,7 @@ export function GuidedWorkflowStepper({
               onClick={onStartDemoClick}
               style={{ fontSize: '0.8125rem', padding: '0.4rem 0.85rem' }}
             >
-              🚀 Start Procure-to-Pay Demo
+              Start Procure-to-Pay Demo
             </button>
           )}
         </aside>

@@ -248,7 +248,7 @@ export const INTELLIGENCE_ENGINES: readonly IntelligenceEngineSpec[] = [
     inputs: ['Baseline case durations', 'Target activity', 'Intervention parameters (e.g., -20% wait)'],
     outputs: ['Projected cycle-time distribution', 'Net hours/days saved', 'Projected SLA compliance rate'],
     keyMetrics: ['Total Hours Saved', 'Projected Median Reduction (min)', 'Affected Case Count'],
-    relatedRoute: '/simulator',
+    relatedRoute: '/impact-lab',
   },
   {
     id: 'safe-benchmark-export',
@@ -360,12 +360,12 @@ export const GUIDED_WORKFLOW_STEPS: readonly GuidedWorkflowStep[] = [
   {
     stepNumber: 7,
     id: 'simulate-export',
-    title: 'Simulate Interventions & Export Benchmark',
-    shortLabel: '7. Simulate',
+    title: 'Model Interventions & Export Benchmark',
+    shortLabel: '7. Impact Lab',
     stage: 'Prescriptive Simulation & Export',
-    route: '/simulator',
+    route: '/impact-lab',
     objective: 'Model proposed process improvements and export audit-ready benchmark results securely.',
-    keyAction: 'Apply a simulated 20% wait reduction to the PO Approval queue and inspect projected cycle-time savings.',
+    keyAction: 'Apply a simulated 20% wait reduction to the Payment Approval queue and inspect projected cycle-time savings.',
     whatToLookFor:
       'Observe projected median cycle time reduction and total hours saved across the cohort. Then visit /benchmark to download the sanitized CSV.',
     expectedOutcome: 'Quantified ROI for process optimization and secure formula-safe benchmark export.',

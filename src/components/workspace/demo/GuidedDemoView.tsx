@@ -80,14 +80,13 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
   };
 
   return (
-    <main className={styles.container} aria-label="Guided Product Experience">
+    <main className={styles.container} aria-label="Product Demo">
       <header className={styles.hero}>
         <p className={styles.eyebrow}>ProcessLens Product Intelligence</p>
-        <h1 className={styles.heroTitle}>Guided Product Experience & Demo</h1>
+        <h1 className={styles.heroTitle}>Product Demo</h1>
         <p className={styles.heroSubtitle}>
-          Explore how ProcessLens transforms raw enterprise event logs into actionable process optimization.
-          Follow the step-by-step journey, explore the approved fictional procurement sample, and inspect the
-          underlying mathematical algorithms.
+          Explore how ProcessLens transforms raw enterprise event logs into verifiable process insights.
+          Follow the step-by-step walkthrough using the procurement sample dataset.
         </p>
 
         <div className={styles.heroActions}>
@@ -103,13 +102,10 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
               {isLoadingDemo ? (
                 <>
                   <span className={styles.spinner} aria-hidden="true" />
-                  <span>Preparing the approved procurement sample…</span>
+                  <span>Loading sample dataset…</span>
                 </>
               ) : (
-                <>
-                  <span aria-hidden="true">🚀</span>
-                  <span>Start Demo (Procure-to-Pay)</span>
-                </>
+                <span>Start Demo (Procure-to-Pay)</span>
               )}
             </button>
           ) : (
@@ -256,23 +252,23 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
           className={styles.tabPanel}
         >
           <article className={styles.judgeGuideCard}>
-            <h3>Enterprise Audit & Architecture Verification</h3>
+            <h3>Methodology & Technical Standards</h3>
             <p>
-              ProcessLens is engineered to strict enterprise standards: zero-shortcut data processing, verifiable
-              mathematical rigor, and hermetic offline execution. Review the verified technical guarantees below:
+              ProcessLens is engineered to strict enterprise standards: verified mathematical algorithms,
+              reconstructed event pairing, and hermetic offline execution:
             </p>
 
             <div className={styles.criteriaList}>
               <div className={criterionBoxStyle()}>
-                <h4>✓ Zero Synthetic Shortcuts</h4>
+                <h4>Calculated from Event Logs</h4>
                 <p>
                   Every metric, graph node, bottleneck calculation, and simulation result is computed on-the-fly from the
-                  raw event logs using real relational reconstruction. No hardcoded or fabricated values are ever used.
+                  raw event logs using real relational reconstruction.
                 </p>
               </div>
 
               <div className={criterionBoxStyle()}>
-                <h4>✓ Formula Injection Defense</h4>
+                <h4>Formula Injection Defense</h4>
                 <p>
                   Exported CSV files automatically sanitize formula-leading strings (=, +, -, @) to protect spreadsheet
                   operators while preserving genuine numeric values.
@@ -280,7 +276,7 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
               </div>
 
               <div className={criterionBoxStyle()}>
-                <h4>✓ Deterministic Lifecycle Pairing</h4>
+                <h4>Deterministic Lifecycle Pairing</h4>
                 <p>
                   Activity durations are paired by event_id, step_instance, and timestamp. Wait time is strictly measured
                   as idle queue time between preceding completions and subsequent starts.
@@ -288,7 +284,7 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
               </div>
 
               <div className={criterionBoxStyle()}>
-                <h4>✓ Offline Resilience</h4>
+                <h4>Offline Resilience</h4>
                 <p>
                   The entire application runs hermetically offline using SQLite and local compute without external network
                   calls, third-party trackers, or cloud dependency leaks.
@@ -296,7 +292,7 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
               </div>
 
               <div className={criterionBoxStyle()}>
-                <h4>✓ Sub-Second Processing Budget</h4>
+                <h4>Sub-Second Processing Budget</h4>
                 <p>
                   The approved sample and your authorized private workbooks ingest, reconstruct, evaluate conformance,
                   and persist in under 150 ms—far below the 3.0-second budget requirement.
@@ -304,7 +300,7 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
               </div>
 
               <div className={criterionBoxStyle()}>
-                <h4>✓ Universal Keyboard Accessibility</h4>
+                <h4>Universal Keyboard Accessibility</h4>
                 <p>
                   Fully navigable with screen readers, Tab/Shift+Tab focus outlines, Arrow key step transitions, and responsive
                   reflow down to 375px mobile viewports.

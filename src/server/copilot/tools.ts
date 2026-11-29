@@ -885,13 +885,13 @@ I am **ProcessLens Copilot**, an intelligence assistant dedicated exclusively to
 I cannot answer general-knowledge questions, create unrelated content, or execute arbitrary code.
 
 #### Verified Demonstration Questions Available for this Dataset:
-1. ⚡ **Bottlenecks**: *Where are our biggest bottlenecks?*
-2. ⏱️ **Approval Latency**: *Why might approvals be delayed?*
-3. 🛡️ **SOP Violations**: *Which cases violate SOP?*
-4. 🛣️ **Route Efficiency**: *Which compliant route is more efficient?*
-5. 🔮 **Wait Simulation**: *What happens if waiting time is reduced by 20%?*
-6. ⚠️ **Early Risk**: *Which historical cases showed early risk?*
-7. 🎯 **Management Priorities**: *What should management investigate first?*`;
+1. **Bottlenecks**: *Where are our biggest bottlenecks?*
+2. **Approval Latency**: *Why might approvals be delayed?*
+3. **SOP Violations**: *Which cases violate SOP?*
+4. **Route Efficiency**: *Which compliant route is more efficient?*
+5. **Wait Simulation**: *What happens if waiting time is reduced by 20%?*
+6. **Early Risk**: *Which historical cases showed early risk?*
+7. **Management Priorities**: *What should management investigate first?*`;
 
   return {
     title: 'Out of Scope Query',

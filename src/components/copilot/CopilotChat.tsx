@@ -173,28 +173,16 @@ export function CopilotChat({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '1rem',
+              fontSize: '0.85rem',
+              fontWeight: 700,
             }}
           >
-            <span>🤖</span>
+            <span>PL</span>
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>
                 ProcessLens Intelligence Copilot
-              </span>
-              <span
-                style={{
-                  fontSize: '0.675rem',
-                  fontWeight: 700,
-                  backgroundColor: '#dbeafe',
-                  color: '#1e40af',
-                  padding: '2px 7px',
-                  borderRadius: '10px',
-                  letterSpacing: '0.04em',
-                }}
-              >
-                100% EVIDENCE-BACKED
               </span>
             </div>
             <span style={{ fontSize: '0.775rem', color: '#64748b' }}>
@@ -266,14 +254,13 @@ export function CopilotChat({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '1.25rem' }}>🎯</span>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>
                   Auditable Process Intelligence
                 </h3>
               </div>
               <p style={{ margin: 0, fontSize: '0.875rem', color: '#475569', lineHeight: 1.5 }}>
-                Every metric, cycle time, and rule deviation cited by this Copilot is computed directly
-                from raw timestamps and deterministic graph algorithms. Click any of the verified prompts below to begin.
+                Every metric, cycle time, and rule deviation cited by this assistant is computed directly
+                from raw event timestamps and deterministic graph algorithms. Select a suggested question below to begin.
               </p>
             </div>
 
@@ -440,8 +427,7 @@ export function CopilotChat({
               gap: '6px',
             }}
           >
-            <span>🛡️</span>
-            <span>Security Guard: Unsafe control sequences in your query were sanitized before processing.</span>
+            <span>Notice: Unsafe control sequences in your query were sanitized before processing.</span>
           </div>
         )}
 

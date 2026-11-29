@@ -46,7 +46,6 @@ export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
   { id: 'process', label: 'Process Discovery', href: '/process', group: 'intelligence', match: 'prefix', icon: 'process' },
   { id: 'intelligence', label: 'Intelligence', href: '/intelligence', group: 'intelligence', match: 'prefix', icon: 'intelligence' },
   { id: 'replay', label: 'Digital Twin', href: '/replay', group: 'intelligence', match: 'prefix', icon: 'replay' },
-  { id: 'simulator', label: 'Simulator', href: '/simulator', group: 'intelligence', match: 'prefix', icon: 'simulator' },
   { id: 'impact', label: 'Impact Lab', href: '/impact-lab', group: 'intelligence', match: 'prefix', icon: 'impact' },
   { id: 'copilot', label: 'AI Copilot', href: '/copilot', group: 'assist', match: 'prefix', icon: 'copilot' },
   { id: 'reports', label: 'Audit Reports', href: '/reports', group: 'assist', match: 'prefix', icon: 'reports' },

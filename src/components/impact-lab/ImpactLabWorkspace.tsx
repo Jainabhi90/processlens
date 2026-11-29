@@ -284,7 +284,7 @@ export function ImpactLabWorkspace({
     const demoScenarioId = 'demo-20-pct-reduction';
     const demoScenario: ImpactScenario = {
       id: demoScenarioId,
-      name: '⚡ 20% Queue Relief Demo',
+      name: '20% Queue Relief Scenario',
       description: `Targeted 20% waiting time reduction applied directly to ${targetActivity}.`,
       isPreset: false,
       createdAt: Date.now(),
