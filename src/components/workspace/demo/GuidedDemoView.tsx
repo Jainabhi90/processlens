@@ -180,7 +180,7 @@ export function GuidedDemoView({ initialTab = 'journey' }: GuidedDemoViewProps) 
           onClick={() => setActiveTab('samples')}
         >
           <span>Sample Library</span>
-          <span className={styles.tabBadge}>5 Datasets</span>
+          <span className={styles.tabBadge}>{PUBLIC_DEMO_SAMPLES.length} Dataset</span>
         </button>
 
         <button

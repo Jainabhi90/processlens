@@ -233,9 +233,8 @@ export function SampleWorkbookLoader({ onDatasetLoaded, className }: SampleWorkb
       </div>
 
       <aside className={styles.provenanceNotice} aria-label="Data provenance disclosure">
-        <strong>Data Redistribution & Provenance Notice:</strong> All downloadable sample workbooks are authorized,
-        synthetic non-confidential participant benchmark datasets (INNOVEDAM 2026 PS03 Public Synthetic Pack). No jury
-        or proprietary records are included.
+        <strong>Data Redistribution & Provenance Notice:</strong> Public downloads contain ProcessLens-authored fictional teaching data.
+        Official participant files are excluded until redistribution permission is established. No private account records are included.
       </aside>
     </section>
   );

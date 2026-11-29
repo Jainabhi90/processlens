@@ -102,11 +102,11 @@ export const OFFICIAL_DEMO_SAMPLES: readonly DemoSampleSpec[] = [
     description:
       'Lightweight built-in demonstration dataset designed for instant, zero-upload walkthroughs with full conformance and analytics support.',
     highlights: [
-      'Instant load without network or file processing wait',
+      'Precomputed teaching sample with no upload required',
       'Curated teaching data with known bottlenecks',
-      'Zero-risk exploration environment',
+      'Public sample isolated from private account datasets',
     ],
-    recommendedFor: 'Instant zero-wait product evaluation',
+    recommendedFor: 'Guided product evaluation',
     isFeatured: false,
     isBuiltIn: true,
   },
@@ -286,7 +286,7 @@ export const GUIDED_WORKFLOW_STEPS: readonly GuidedWorkflowStep[] = [
     shortLabel: '1. Ingest',
     stage: 'Data Ingestion & Integrity',
     route: '/imports',
-    objective: 'Load the Procure-to-Pay benchmark dataset and verify relational integrity.',
+    objective: 'Load the fictional procurement teaching dataset and verify relational integrity.',
     keyAction: 'Start with the approved fictional procurement sample, then inspect the computed analysis.',
     whatToLookFor:
       'Inspect actual case and event counts, validation issues, lifecycle pairing and timestamp provenance.',

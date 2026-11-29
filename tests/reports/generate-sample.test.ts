@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { executeProductionPipeline } from '../../src/server/datasets/pipeline';
 import { defaultDatasetService } from '../../src/server/datasets';
 import { generateAuditReportData } from '../../src/server/reports/service';
@@ -65,12 +66,12 @@ describe('Official Procurement Workbook Real PDF Generation', () => {
     expect(pdfBuffer.length).toBeGreaterThan(5000);
 
     // Save presentation sample report
-    const outDir = path.resolve('reports/presentation');
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'processlens-report-')); 
     fs.mkdirSync(outDir, { recursive: true });
     const outPath = path.join(outDir, 'ProcessLens_Procurement_Audit_Report.pdf');
     fs.writeFileSync(outPath, pdfBuffer);
 
     expect(fs.existsSync(outPath)).toBe(true);
-    console.log(`Saved official sample PDF to ${outPath} (${pdfBuffer.length} bytes)`);
+    fs.rmSync(outDir, { recursive: true, force: true });
   });
 });

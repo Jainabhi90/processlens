@@ -3,18 +3,18 @@ import styles from './Onboarding.module.css';
 import actions from '../ActionControl.module.css';
 import { SampleButton } from './SampleButton';
 
-export function WorkbookGuide() {
+export function WorkbookGuide({ accountMode = false }: { accountMode?: boolean }) {
   return (
     <section className={styles.guide} aria-label="Workbook preparation guide">
       <h2>Need a workbook to start?</h2>
-      <p>Use this format for your own data, or try the fictional sample or official benchmarks.</p>
+      <p>Use this format for your own data, or try the fictional teaching sample.</p>
       <div className={styles.actions}>
         <a className={actions.actionSecondary} href="/api/v1/examples/template" download>
           Download template
         </a>
         <SampleButton />
         <Link className={actions.actionSecondary} href="/demo">
-          Guided Demo & Benchmarks
+          Start guided demo
         </Link>
         <a className={actions.actionSecondary} href="/api/v1/examples/sample" download>
           Download sample (.xlsx)
@@ -62,7 +62,7 @@ export function WorkbookGuide() {
           rejected.
         </p>
       </details>
-      <p className={styles.note}>Uploads are private to this browser’s workspace. Keep its cookies to retain access.</p>
+      <p className={styles.note}>{accountMode ? 'Private uploads follow your signed-in account across sessions.' : 'Uploads are private to this browser’s workspace. Keep its cookies to retain access.'}</p>
     </section>
   );
 }

@@ -568,7 +568,7 @@ function renderOptimizationAndRisksPage(
     const rationale = opp
       ? opp.description
       : c.route.toLowerCase().includes('approved')
-        ? 'Approved fast-track route demonstrates significant cycle-time reduction over standard baseline.'
+        ? 'Approved route observed in this dataset. Compare the displayed cohort durations before choosing a route.'
         : 'Baseline SOP route representing standard compliance flow across general cohort.';
     return [
       c.route,
@@ -651,7 +651,7 @@ function renderOptimizationAndRisksPage(
       r.state.toUpperCase(),
       r.elapsedMin !== null ? `${r.elapsedMin} min` : '-',
       r.p90 !== null ? `${r.p90} min` : '-',
-      'Critical queue delay exceeds historical P90 benchmark threshold',
+      r.p90 !== null && r.elapsedMin !== null && r.elapsedMin > r.p90 ? 'Observed duration exceeds the peer P90 threshold' : 'Review the reported risk and peer sample before acting',
     ]);
 
     drawTable(page, riskColumns, riskRows, { rowHeight: 18, fontSize: 7.5 });

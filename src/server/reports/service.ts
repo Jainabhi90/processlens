@@ -413,7 +413,7 @@ export async function generateAuditReportData(
         label: n.activity,
         occurrenceCount: n.totalOccurrences,
         distinctCaseCount: n.caseCount,
-        medianWaitMin: actPerf?.wait.median || null,
+        medianWaitMin: actPerf?.wait.median ?? null,
       };
     })
     .sort((a, b) => {

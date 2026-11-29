@@ -1,8 +1,10 @@
+import { boundedJson } from '@/server/cloud-body';
+import { CloudRequestError } from '@/server/auth';
 import type { NextRequest } from 'next/server';
 import type { CaseResult, CaseInput, ConformanceResult, SOPStep } from '@/contracts';
 import { selectCaseCohort } from '@/contracts/filters';
 import { simulationRequestSchema } from '@/contracts/handoff';
-import { ok, failure, internalFailure } from '@/server/http';
+import { ok, failure, internalFailure, isSameOriginRequest } from '@/server/http';
 import { defaultDatasetService } from '@/server/datasets';
 import { executeSimulation, simulateReduceWait } from '@/intelligence/simulation';
 
@@ -16,12 +18,8 @@ export async function POST(
       return failure(400, 'BAD_REQUEST', 'Dataset ID is required.');
     }
 
-    let rawBody: unknown;
-    try {
-      rawBody = await request.json();
-    } catch {
-      return failure(400, 'BAD_REQUEST', 'Request body must be valid JSON.');
-    }
+    if (!isSameOriginRequest(request)) return failure(403, 'ORIGIN_MISMATCH', 'Use the same workspace origin.');
+    const rawBody = await boundedJson(request, 65536);
 
     let simPayload = rawBody;
     if (
@@ -81,7 +79,7 @@ export async function POST(
     const { snapshot, dataset, metadata } = data;
     const cases = structuredClone(snapshot.cases) as CaseResult[];
     const inputs = structuredClone(dataset.cases) as CaseInput[];
-    const conformanceResults = (snapshot as unknown as { conformance?: ConformanceResult[] }).conformance || [];
+    const conformanceResults = structuredClone(data.conformance) as ConformanceResult[];
 
     // Apply canonical cohort filter before simulation projection using selectCaseCohort
     const filteredCases = simRequest.filter
@@ -134,6 +132,7 @@ export async function POST(
     if (process.env.NODE_ENV !== 'production') {
       console.error('Unexpected failure in POST /api/v1/datasets/[id]/simulate:', error);
     }
-    return internalFailure();
+    if (error instanceof CloudRequestError && error.status === 400) return failure(400, 'BAD_REQUEST', 'Request body must be valid JSON.');
+    return internalFailure(error);
   }
 }

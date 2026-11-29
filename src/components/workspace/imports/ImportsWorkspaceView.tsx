@@ -186,7 +186,7 @@ export function ImportsWorkspaceView({
         <a className={actions.actionSecondary} href="/api/v1/examples/template" download>Download the correct template</a>
         {report ? <details className={styles.details}><summary>Full validation report</summary><ImportValidationReport report={report} /></details> : null}
       </section> : null}
-      <WorkbookGuide />
+      <WorkbookGuide accountMode={directUpload} />
       {report && report.status !== 'rejected' ? <details className={styles.details}><summary>View import quality report</summary><ImportValidationReport report={report} /></details> : null}
     </div>
   );
