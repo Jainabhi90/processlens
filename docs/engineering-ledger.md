@@ -1,5 +1,11 @@
 # Engineering ledger
 
+## Production infrastructure preview, 29 November 2026 IST
+
+Isolated feat/production-infrastructure starts from be7550047adfe54634753cc6bea9820094090df3. Draft PR #34 adds account-owned PostgreSQL/Auth/private Storage by extending the existing ProcessLens Supabase project. Legacy Blob workspaces, local SQLite, engines, accepted tests and production alias are preserved. Two additive versioned migrations applied; no production code promotion. Branch-scoped account environment only; service-role credentials are not required or exposed.
+
+Initial 3bfa25d: 579 tests/typecheck/lint/build/CI pass. Follow-up 97bfdbf adds complete history pagination and a twelfth focused test; all 12 pass and cloud-mode build passes. Deployed browser verified public demo, direct-upload health, anonymous private-history denial and account-page redirect. Signup confirmation delivery verified by the test email owner; confirmation/login/private cloud journeys remain pending. Real PostgreSQL transactional policy tests pass and roll back fixtures, including isolation, revoked sessions, idempotence, rollback, rate limit and file policy behavior. Auth advisor now flags disabled leaked-password protection. Preview acceptance and independent review remain incomplete; no release or production promotion.
+
 ## Master Engineering Takeover Final Release Sign-Off, 29 November 2026 IST
 
 Final Master Integration & Release executed by Abhi (sole remaining production owner). Sarief involvement completely cancelled. All contributions from Arya and Goral reconciled and preserved.
