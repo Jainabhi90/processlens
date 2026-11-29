@@ -54,6 +54,7 @@ export function ImpactLabWorkspace({
   const [error, setError] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const reqSeqRef = useRef<number>(0);
 
   // Sync scenarios to sessionStorage
   useEffect(() => {
@@ -121,8 +122,12 @@ export function ImpactLabWorkspace({
     async (scenario: ImpactScenario): Promise<SimulationResult | null> => {
       if (!activeDatasetId || scenario.interventions.length === 0) return null;
 
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
       const controller = new AbortController();
       abortControllerRef.current = controller;
+      const currentSeq = ++reqSeqRef.current;
 
       try {
         const response = await fetch(`/api/v1/datasets/${activeDatasetId}/simulate`, {
@@ -146,13 +151,14 @@ export function ImpactLabWorkspace({
         }
 
         const body = (await response.json()) as { data: SimulationResult };
-        if (!controller.signal.aborted) {
+        // Guard against stale responses
+        if (!controller.signal.aborted && currentSeq === reqSeqRef.current) {
           setResults((prev) => ({ ...prev, [scenario.id]: body.data }));
           return body.data;
         }
         return null;
       } catch (err: unknown) {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && currentSeq === reqSeqRef.current) {
           setError(err instanceof Error ? err.message : 'Simulation failed unexpectedly.');
         }
         return null;
@@ -267,6 +273,43 @@ export function ImpactLabWorkspace({
       }
     }
   };
+
+  // Handler: 1-Click 20% Wait-Reduction Demonstration
+  const handleOneClick20Demo = useCallback(async () => {
+    const targetActivity =
+      activities.find((a) => /approval|review|check|processing/i.test(a)) ??
+      activities[0] ??
+      'Approval';
+
+    const demoScenarioId = 'demo-20-pct-reduction';
+    const demoScenario: ImpactScenario = {
+      id: demoScenarioId,
+      name: '⚡ 20% Queue Relief Demo',
+      description: `Targeted 20% waiting time reduction applied directly to ${targetActivity}.`,
+      isPreset: false,
+      createdAt: Date.now(),
+      interventions: [
+        {
+          id: `int-demo-${Date.now()}`,
+          activity: targetActivity,
+          fraction: 0.2,
+        },
+      ],
+    };
+
+    setScenarios((prev) => {
+      const filtered = prev.filter((s) => s.id !== demoScenarioId);
+      return [demoScenario, ...filtered];
+    });
+    setActiveScenarioId(demoScenarioId);
+    setSimulating(true);
+    setError(null);
+    try {
+      await executeScenarioSimulation(demoScenario);
+    } finally {
+      setSimulating(false);
+    }
+  }, [activities, executeScenarioSimulation]);
 
   // Active Scenario and Result
   const activeScenario = scenarios.find((s) => s.id === activeScenarioId) ?? scenarios[0];
@@ -388,6 +431,7 @@ export function ImpactLabWorkspace({
             onResetScenario={handleResetScenario}
             onRunSimulation={handleRunActive}
             onLoadPreset={handleLoadPreset}
+            onOneClick20Demo={handleOneClick20Demo}
           />
 
           {simulating && (

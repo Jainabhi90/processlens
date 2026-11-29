@@ -16,6 +16,7 @@ interface ScenarioControlsProps {
   onResetScenario: (scenarioId: string) => void;
   onRunSimulation: () => void;
   onLoadPreset: (presetId: string) => void;
+  onOneClick20Demo?: () => void;
 }
 
 export function ScenarioControls({
@@ -31,6 +32,7 @@ export function ScenarioControls({
   onResetScenario,
   onRunSimulation,
   onLoadPreset,
+  onOneClick20Demo,
 }: ScenarioControlsProps) {
   const activeScenario = scenarios.find((s) => s.id === activeScenarioId) ?? scenarios[0];
   const [showNewModal, setShowNewModal] = useState(false);
@@ -107,6 +109,70 @@ export function ScenarioControls({
         gap: '1.25rem',
       }}
     >
+      {/* 1-Click 20% Wait-Reduction Demonstration Banner */}
+      {onOneClick20Demo && (
+        <div
+          style={{
+            background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
+            border: '1px solid #bbf7d0',
+            borderRadius: 8,
+            padding: '0.875rem 1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ fontSize: '1rem' }}>⚡</span>
+              <strong style={{ fontSize: '0.9rem', color: '#166534', fontWeight: 700 }}>
+                Jury Demonstration: 1-Click 20% Wait-Reduction
+              </strong>
+              <span
+                style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 9999,
+                  background: '#166534',
+                  color: '#ffffff',
+                }}
+              >
+                Instant Model
+              </span>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.8rem', color: '#15803d' }}>
+              Immediately simulates a targeted 20% waiting time reduction on the primary workflow queue.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            data-testid="one-click-20-demo-btn"
+            onClick={onOneClick20Demo}
+            disabled={simulating || activitiesLoading}
+            style={{
+              padding: '8px 16px',
+              fontSize: '0.85rem',
+              fontWeight: 700,
+              borderRadius: 6,
+              border: 'none',
+              background: '#15803d',
+              color: '#ffffff',
+              cursor: simulating || activitiesLoading ? 'not-allowed' : 'pointer',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
+            {simulating ? 'Simulating...' : '⚡ Apply 20% Wait-Reduction Demo'}
+          </button>
+        </div>
+      )}
+
       {/* Top Scenario Switcher Bar */}
       <div
         style={{

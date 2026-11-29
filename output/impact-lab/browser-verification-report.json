@@ -1,9 +1,10 @@
 {
-  "timestamp": "2026-11-29T07:55:50.913Z",
-  "datasetId": "ds_feeb6269-3be5-4667-9dc1-e56a719f9d48",
+  "timestamp": "2026-11-29T08:07:08.428Z",
+  "datasetId": "ds_31348256-a9b6-4018-9218-b44c33a2a554",
   "auditPassed": true,
   "featuresVerified": [
     "Baseline vs Projected performance dashboard",
+    "1-Click 20% Wait-Reduction Demonstration instant model",
     "Median and mean elapsed-time comparison with signed deltas",
     "Projected queue time savings and percentage reduction",
     "Multiple what-if scenarios (creation, switching, presets, reset)",
@@ -11,13 +12,14 @@
     "Side-by-side intervention comparison matrix",
     "Eligible versus excluded case breakdown with compliance constraints",
     "Visual intervention comparison charts",
-    "Downloadable comparison summary (CSV and JSON export handlers)",
+    "Downloadable comparison summary (CSV with formula injection sanitization and JSON export handlers)",
     "Strict estimates disclaimer and source immutability notice",
-    "Responsive layout across desktop (1280x900) and mobile (390x844)"
+    "Responsive layout across 1440px desktop presentation and 390px mobile"
   ],
   "screenshots": [
-    "impact-lab-desktop.png",
-    "impact-lab-side-by-side.png",
-    "impact-lab-mobile.png"
+    "impact-lab-dashboard-1440px.png",
+    "impact-lab-side-by-side-1440px.png",
+    "impact-lab-cases-1440px.png",
+    "impact-lab-mobile-390px.png"
   ]
 }

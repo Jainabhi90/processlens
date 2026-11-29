@@ -7,6 +7,7 @@ import {
   generateComparisonCsv,
   generateComparisonJson,
   createDefaultPresets,
+  sanitizeCsvCell,
 } from '@/components/impact-lab/adapters';
 import type { SimulationResult } from '@/contracts/handoff';
 import type { ImpactScenario } from '@/components/impact-lab/types';
@@ -180,6 +181,23 @@ describe('Impact Lab Adapters & Utilities', () => {
       expect(csv).toContain('Approval (-20%)');
       expect(csv).toContain('NOTE: All projections are mathematical estimates');
       expect(csv).toContain('Dataset ID: ds-test-123');
+    });
+
+    it('sanitizes formula-injection attempts in CSV export', () => {
+      expect(sanitizeCsvCell('=SUM(A1:A10)')).toBe("'=SUM(A1:A10)");
+      expect(sanitizeCsvCell('+cmd|')).toBe("'+cmd|");
+      expect(sanitizeCsvCell('-123')).toBe("'-123");
+      expect(sanitizeCsvCell('@alert')).toBe("'@alert");
+      expect(sanitizeCsvCell('Normal Text')).toBe('Normal Text');
+
+      const injectionRow = {
+        ...mockRow,
+        scenarioName: '=cmd|"/c calc"!A1',
+        description: '+12345',
+      };
+      const csv = generateComparisonCsv([injectionRow], 'ds-test-123');
+      expect(csv).toContain('"\'=cmd|""/c calc""!A1"');
+      expect(csv).toContain('"\' +12345"'.replace(' ', ''));
     });
 
     it('generates valid JSON export with metadata and scenarios', () => {

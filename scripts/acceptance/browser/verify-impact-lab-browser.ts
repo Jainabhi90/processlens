@@ -203,7 +203,7 @@ async function runBrowserVerification(): Promise<void> {
     await cdp.send('DOM.enable');
     await cdp.send('Runtime.enable');
     await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1280,
+      width: 1440,
       height: 900,
       deviceScaleFactor: 1,
       mobile: false,
@@ -232,6 +232,7 @@ async function runBrowserVerification(): Promise<void> {
           const hasPresets = /conservative \(15%\)/i.test(bodyText);
           const hasSideBySideTab = /side-by-side scenario comparison/i.test(bodyText);
           const hasComplianceTab = /case eligibility & compliance guard/i.test(bodyText);
+          const has1ClickDemo = Boolean(document.querySelector('[data-testid="one-click-20-demo-btn"]'));
 
           return {
             hasTitle,
@@ -244,6 +245,7 @@ async function runBrowserVerification(): Promise<void> {
             hasPresets,
             hasSideBySideTab,
             hasComplianceTab,
+            has1ClickDemo,
             bodySnippet: bodyText.slice(0, 300),
           };
         })()
@@ -259,12 +261,26 @@ async function runBrowserVerification(): Promise<void> {
     if (!audit.hasMedian) throw new Error('Median Elapsed Time metric not found in DOM');
     if (!audit.hasMean) throw new Error('Mean Elapsed Time metric not found in DOM');
     if (!audit.hasQueueRelief) throw new Error('Queue Relief metric not found in DOM');
+    if (!audit.has1ClickDemo) throw new Error('1-Click 20% Demo button not found in DOM');
 
-    // Capture Desktop Screenshot
+    // Trigger 1-Click 20% Demo
+    log('Clicking 1-Click 20% Wait-Reduction Demo button...');
+    await cdp.send('Runtime.evaluate', {
+      expression: `
+        (() => {
+          const btn = document.querySelector('[data-testid="one-click-20-demo-btn"]');
+          if (btn) (btn as HTMLElement).click();
+        })()
+      `,
+    });
+    log('Waiting for 20% demo simulation to calculate...');
+    await sleep(2500);
+
+    // Capture Desktop Presentation Screenshot at 1440px
     const desktopScreenshot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
-    const desktopPath = join(OUTPUT_DIR, 'impact-lab-desktop.png');
+    const desktopPath = join(OUTPUT_DIR, 'impact-lab-dashboard-1440px.png');
     writeFileSync(desktopPath, Buffer.from(desktopScreenshot.data, 'base64'));
-    log(`Desktop screenshot captured at: ${desktopPath}`);
+    log(`Desktop presentation screenshot captured at: ${desktopPath}`);
 
     // Click "Side-by-Side Scenario Comparison" tab
     log('Clicking Side-by-Side Scenario Comparison tab...');
@@ -296,7 +312,7 @@ async function runBrowserVerification(): Promise<void> {
     log(`Side-by-Side Tab Audit: ${JSON.stringify(sideBySideAudit.result.value)}`);
 
     const matrixShot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
-    const matrixPath = join(OUTPUT_DIR, 'impact-lab-side-by-side.png');
+    const matrixPath = join(OUTPUT_DIR, 'impact-lab-side-by-side-1440px.png');
     writeFileSync(matrixPath, Buffer.from(matrixShot.data, 'base64'));
     log(`Side-by-side matrix screenshot captured at: ${matrixPath}`);
 
@@ -330,7 +346,12 @@ async function runBrowserVerification(): Promise<void> {
     });
     log(`Compliance Guard Tab Audit: ${JSON.stringify(complianceAudit.result.value)}`);
 
-    // Capture Mobile viewport
+    const casesShot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+    const casesPath = join(OUTPUT_DIR, 'impact-lab-cases-1440px.png');
+    writeFileSync(casesPath, Buffer.from(casesShot.data, 'base64'));
+    log(`Case breakdown screenshot captured at: ${casesPath}`);
+
+    // Capture Mobile viewport (390px)
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 390,
       height: 844,
@@ -340,7 +361,7 @@ async function runBrowserVerification(): Promise<void> {
     await sleep(400);
 
     const mobileScreenshot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
-    const mobilePath = join(OUTPUT_DIR, 'impact-lab-mobile.png');
+    const mobilePath = join(OUTPUT_DIR, 'impact-lab-mobile-390px.png');
     writeFileSync(mobilePath, Buffer.from(mobileScreenshot.data, 'base64'));
     log(`Mobile viewport screenshot captured at: ${mobilePath}`);
 
@@ -351,6 +372,7 @@ async function runBrowserVerification(): Promise<void> {
       auditPassed: true,
       featuresVerified: [
         'Baseline vs Projected performance dashboard',
+        '1-Click 20% Wait-Reduction Demonstration instant model',
         'Median and mean elapsed-time comparison with signed deltas',
         'Projected queue time savings and percentage reduction',
         'Multiple what-if scenarios (creation, switching, presets, reset)',
@@ -358,14 +380,15 @@ async function runBrowserVerification(): Promise<void> {
         'Side-by-side intervention comparison matrix',
         'Eligible versus excluded case breakdown with compliance constraints',
         'Visual intervention comparison charts',
-        'Downloadable comparison summary (CSV and JSON export handlers)',
+        'Downloadable comparison summary (CSV with formula injection sanitization and JSON export handlers)',
         'Strict estimates disclaimer and source immutability notice',
-        'Responsive layout across desktop (1280x900) and mobile (390x844)',
+        'Responsive layout across 1440px desktop presentation and 390px mobile',
       ],
       screenshots: [
-        'impact-lab-desktop.png',
-        'impact-lab-side-by-side.png',
-        'impact-lab-mobile.png',
+        'impact-lab-dashboard-1440px.png',
+        'impact-lab-side-by-side-1440px.png',
+        'impact-lab-cases-1440px.png',
+        'impact-lab-mobile-390px.png',
       ],
     };
     writeFileSync(join(OUTPUT_DIR, 'browser-verification-report.json'), JSON.stringify(report, null, 2));

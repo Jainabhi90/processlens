@@ -165,6 +165,22 @@ export function toScenarioComparisonRow(
   };
 }
 
+/**
+ * Sanitizes a string for CSV export to protect against CSV Formula Injection.
+ * Prefixes strings starting with =, +, -, @, tab, or carriage return with a single quote.
+ */
+export function sanitizeCsvCell(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  const str = String(value);
+  // Excel / Google Sheets formula trigger characters
+  if (/^[=+\-@\t\r]/.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
+
 export function generateComparisonCsv(
   rows: ScenarioComparisonRow[],
   datasetId: string
@@ -196,10 +212,14 @@ export function generateComparisonCsv(
   const lines = [headers.join(',')];
 
   for (const r of rows) {
+    const safeName = sanitizeCsvCell(r.scenarioName).replace(/"/g, '""');
+    const safeDesc = sanitizeCsvCell(r.description).replace(/"/g, '""');
+    const safeSummary = sanitizeCsvCell(r.interventionsSummary).replace(/"/g, '""');
+
     const rowValues = [
-      `"${r.scenarioName.replace(/"/g, '""')}"`,
-      `"${r.description.replace(/"/g, '""')}"`,
-      `"${r.interventionsSummary.replace(/"/g, '""')}"`,
+      `"${safeName}"`,
+      `"${safeDesc}"`,
+      `"${safeSummary}"`,
       r.eligibleCaseCount,
       r.rejectedCaseCount,
       r.totalCases,
@@ -226,7 +246,7 @@ export function generateComparisonCsv(
   lines.push(
     '"NOTE: All projections are mathematical estimates derived from recorded historical queue durations and simulated wait-reduction fractions. They do not constitute actual achieved outcomes, operational guarantees, or causal certainty. Source dataset records remain immutable."'
   );
-  lines.push(`"Dataset ID: ${datasetId}"`);
+  lines.push(`"Dataset ID: ${sanitizeCsvCell(datasetId)}"`);
   lines.push(`"Export Timestamp: ${new Date().toISOString()}"`);
 
   return lines.join('\n');

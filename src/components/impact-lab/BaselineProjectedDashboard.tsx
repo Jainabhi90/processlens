@@ -106,14 +106,22 @@ export function BaselineProjectedDashboard({
             background: '#ffffff',
             border: '1px solid #e2e8f0',
             borderRadius: 8,
-            padding: '1.25rem',
+            overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.5rem',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+          <div
+            style={{
+              background: '#f8fafc',
+              borderBottom: '1px solid #e2e8f0',
+              padding: '8px 14px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
               Median Elapsed Time
             </span>
             <span
@@ -129,16 +137,26 @@ export function BaselineProjectedDashboard({
               {medianReductionPct > 0 ? `-${formatPercent(medianReductionPct)}` : medianDelta.text}
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-            <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>
-              {formatMinutes(projected.elapsed.median)}
-            </span>
-            <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-              from {formatMinutes(baseline.elapsed.median)}
-            </span>
-          </div>
-          <div style={{ fontSize: '0.8rem', color: medianDelta.color, fontWeight: 600 }}>
-            Delta: {medianDelta.text}
+          <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
+              <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>
+                {formatMinutes(projected.elapsed.median)}
+              </span>
+              <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                from {formatMinutes(baseline.elapsed.median)}
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.7rem', padding: '1px 6px', borderRadius: 4, background: '#f1f5f9', color: '#475569', fontWeight: 650 }}>
+                BASELINE: {formatMinutes(baseline.elapsed.median)}
+              </span>
+              <span style={{ fontSize: '0.7rem', padding: '1px 6px', borderRadius: 4, background: '#dcfce7', color: '#166534', fontWeight: 650 }}>
+                PROJECTED: {formatMinutes(projected.elapsed.median)}
+              </span>
+            </div>
+            <div style={{ fontSize: '0.8rem', color: medianDelta.color, fontWeight: 600 }}>
+              Delta: {medianDelta.text}
+            </div>
           </div>
         </div>
 
@@ -148,14 +166,22 @@ export function BaselineProjectedDashboard({
             background: '#ffffff',
             border: '1px solid #e2e8f0',
             borderRadius: 8,
-            padding: '1.25rem',
+            overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.5rem',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+          <div
+            style={{
+              background: '#f8fafc',
+              borderBottom: '1px solid #e2e8f0',
+              padding: '8px 14px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
               Mean Elapsed Time
             </span>
             <span
@@ -171,16 +197,26 @@ export function BaselineProjectedDashboard({
               {meanReductionPct > 0 ? `-${formatPercent(meanReductionPct)}` : meanDelta.text}
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-            <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>
-              {formatMinutes(projected.elapsed.mean)}
-            </span>
-            <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-              from {formatMinutes(baseline.elapsed.mean)}
-            </span>
-          </div>
-          <div style={{ fontSize: '0.8rem', color: meanDelta.color, fontWeight: 600 }}>
-            Delta: {meanDelta.text}
+          <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
+              <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>
+                {formatMinutes(projected.elapsed.mean)}
+              </span>
+              <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                from {formatMinutes(baseline.elapsed.mean)}
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.7rem', padding: '1px 6px', borderRadius: 4, background: '#f1f5f9', color: '#475569', fontWeight: 650 }}>
+                BASELINE: {formatMinutes(baseline.elapsed.mean)}
+              </span>
+              <span style={{ fontSize: '0.7rem', padding: '1px 6px', borderRadius: 4, background: '#dcfce7', color: '#166534', fontWeight: 650 }}>
+                PROJECTED: {formatMinutes(projected.elapsed.mean)}
+              </span>
+            </div>
+            <div style={{ fontSize: '0.8rem', color: meanDelta.color, fontWeight: 600 }}>
+              Delta: {meanDelta.text}
+            </div>
           </div>
         </div>
 
@@ -190,14 +226,22 @@ export function BaselineProjectedDashboard({
             background: '#ffffff',
             border: '1px solid #e2e8f0',
             borderRadius: 8,
-            padding: '1.25rem',
+            overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.5rem',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+          <div
+            style={{
+              background: '#f0fdf4',
+              borderBottom: '1px solid #bbf7d0',
+              padding: '8px 14px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#166534', textTransform: 'uppercase' }}>
               Projected Queue Relief
             </span>
             <span
@@ -213,16 +257,18 @@ export function BaselineProjectedDashboard({
               {formatPercent(queueReductionPct)} saved
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-            <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#15803d' }}>
-              {formatMinutes(queueSaved)}
-            </span>
-            <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-              gross wait time
-            </span>
-          </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-            Remaining queue: {formatMinutes(projected.totalQueueMin)} (of {formatMinutes(baseline.totalQueueMin)})
+          <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
+              <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#15803d' }}>
+                {formatMinutes(queueSaved)}
+              </span>
+              <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                gross wait time
+              </span>
+            </div>
+            <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+              Remaining queue: {formatMinutes(projected.totalQueueMin)} (of {formatMinutes(baseline.totalQueueMin)})
+            </div>
           </div>
         </div>
 
@@ -232,14 +278,22 @@ export function BaselineProjectedDashboard({
             background: '#ffffff',
             border: '1px solid #e2e8f0',
             borderRadius: 8,
-            padding: '1.25rem',
+            overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.5rem',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+          <div
+            style={{
+              background: '#f8fafc',
+              borderBottom: '1px solid #e2e8f0',
+              padding: '8px 14px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
               Eligible Cases
             </span>
             <span
@@ -255,18 +309,20 @@ export function BaselineProjectedDashboard({
               {formatPercent(eligiblePct)}
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-            <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>
-              {eligibleCount} / {totalCount}
-            </span>
-            <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-              cases
-            </span>
-          </div>
-          <div style={{ fontSize: '0.8rem', color: rejectedCount > 0 ? '#b45309' : '#15803d', fontWeight: 500 }}>
-            {rejectedCount > 0
-              ? `${rejectedCount} excluded via compliance guard`
-              : '100% conforming & complete'}
+          <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
+              <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>
+                {eligibleCount} / {totalCount}
+              </span>
+              <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                cases
+              </span>
+            </div>
+            <div style={{ fontSize: '0.8rem', color: rejectedCount > 0 ? '#b45309' : '#15803d', fontWeight: 500 }}>
+              {rejectedCount > 0
+                ? `${rejectedCount} excluded via compliance guard`
+                : '100% conforming & complete'}
+            </div>
           </div>
         </div>
       </div>
