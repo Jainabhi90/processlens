@@ -156,4 +156,64 @@ describe('PDF Builder & Vector Layout Engine', () => {
     expect(stream).toContain('(Intake)');
     expect(stream).toContain('(Resolution)');
   });
+
+  it('guarantees 100% exact byte offsets in cross-reference (xref) table', () => {
+    const doc = new PdfDocument();
+    const p1 = doc.currentPage;
+    p1.drawText('Sample Page 1 Content', 50, 50);
+
+    const p2 = doc.addPage();
+    p2.drawText('Sample Page 2 Content', 50, 50);
+
+    const buffer = doc.toBuffer();
+    const rawString = buffer.toString('utf-8');
+
+    const startXrefIdx = rawString.lastIndexOf('startxref');
+    expect(startXrefIdx).toBeGreaterThan(0);
+
+    const linesAfterStartXref = rawString.slice(startXrefIdx).split('\n');
+    const reportedXrefOffset = parseInt(linesAfterStartXref[1], 10);
+    expect(Number.isFinite(reportedXrefOffset)).toBe(true);
+
+    // Verify xref table is located at reported byte offset
+    const xrefHeader = buffer.subarray(reportedXrefOffset, reportedXrefOffset + 4).toString('utf-8');
+    expect(xrefHeader).toBe('xref');
+
+    const xrefSection = buffer.subarray(reportedXrefOffset).toString('utf-8');
+    const xrefLines = xrefSection.split('\n');
+    const [startObj, totalCount] = xrefLines[1].split(' ').map(Number);
+    expect(startObj).toBe(0);
+    expect(totalCount).toBeGreaterThan(1);
+
+    // Verify every object offset in the xref table points directly to "X 0 obj"
+    // xrefLines[0] is 'xref', xrefLines[1] is '0 N', xrefLines[2] is entry for obj 0
+    // so entry for obj i is at index 2 + i
+    for (let i = 1; i < totalCount; i++) {
+      const entryLine = xrefLines[2 + i];
+      const offset = parseInt(entryLine.split(' ')[0], 10);
+      const targetStr = `${i} 0 obj`;
+      const actualBytes = buffer.subarray(offset, offset + targetStr.length).toString('utf-8');
+      expect(actualBytes).toBe(targetStr);
+    }
+  });
+
+  it('protects against cell overflow with long activity names and descriptions', () => {
+    const doc = new PdfDocument();
+    const page = doc.currentPage;
+
+    const longActivityName = 'Very_Long_Activity_Name_Exceeding_Column_Width_Significantly_To_Ensure_No_Text_Overlap_Across_Columns_In_Audit_Tables';
+    const columns = [
+      { header: 'Step', width: 80 },
+      { header: 'Name', width: 100 },
+      { header: 'Count', width: 50 },
+    ];
+    const rows = [['1', longActivityName, '10']];
+
+    drawTable(page, columns, rows);
+    const content = page.content.join('\n');
+
+    // Confirm long text was cleanly truncated with ellipsis and did not bleed
+    expect(content).toContain('...');
+    expect(content).not.toContain(longActivityName); // Full uncut text must not be rendered
+  });
 });
