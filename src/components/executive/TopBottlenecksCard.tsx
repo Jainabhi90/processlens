@@ -74,7 +74,7 @@ export function TopBottlenecksCard({
                           fontWeight: 500,
                         }}
                       >
-                        ⚡ Root Cause Factor: {b.rootCauseHighlight}
+                        ⚡ Investigate: {b.rootCauseHighlight}
                       </div>
                     ) : null}
                   </div>

@@ -169,13 +169,13 @@ export function calculateProcessHealth(
         description: `${conformantCount} of ${totalCases} cases strictly conformant; ${totalCases - mandatoryGapsCount} free of mandatory control gaps.`,
       },
       {
-        name: 'SLA Adherence / Velocity',
+        name: 'Cohort Pacing (not a contractual SLA)',
         weightPercent: 35,
         score: slaScore,
         formula: '(Completed Cases <= DelayThreshold) / Total Completed Cases',
         numerator: onTimeCount,
         denominator: finalDurations.length || 1,
-        unit: '% on-time',
+        unit: '% within cohort threshold',
         description: finalDurations.length > 0
           ? `${onTimeCount} of ${finalDurations.length} completed cases finished within target threshold (${delayThresholdMin ?? 'N/A'} min).`
           : 'No completed cases in cohort to calculate final elapsed durations.',
@@ -494,7 +494,7 @@ export function extractHistoricalRiskWarnings(
         recommendedIntervention:
           severity === 'critical'
             ? 'Immediate supervisor expediting: override pending queue handoffs and assign dedicated handler.'
-            : 'Proactive queue alert: monitor pending approvals before SLA threshold is crossed.',
+            : 'Proactive queue alert: monitor pending approvals against the observed cohort durations.',
       });
     }
   }
@@ -574,30 +574,16 @@ export function derivePrioritizedOpportunities(
   // 3. Mandatory Control Remediation
   const mandatoryFinding = compliance.find((c) => c.category === 'mandatory_gaps');
   if (mandatoryFinding && mandatoryFinding.affectedCasesCount > 0) {
-    const affectedCaseSet = new Set(mandatoryFinding.caseIds);
-    const affectedDurations = cases
-      .filter((c) => affectedCaseSet.has(c.caseId) && c.elapsedMin !== null && c.elapsedMin > 0)
-      .map((c) => c.elapsedMin!);
-    const cleanDurations = cases
-      .filter((c) => !affectedCaseSet.has(c.caseId) && c.elapsedMin !== null && c.elapsedMin > 0)
-      .map((c) => c.elapsedMin!);
-
-    const avgAffected = affectedDurations.length > 0
-      ? affectedDurations.reduce((a, b) => a + b, 0) / affectedDurations.length
-      : 0;
-    const avgClean = cleanDurations.length > 0
-      ? cleanDurations.reduce((a, b) => a + b, 0) / cleanDurations.length
-      : 0;
-    const empiricalGap = Math.max(0, Math.round((avgAffected - avgClean) * 10) / 10);
-    const estimatedSavedPerCase = empiricalGap > 0 ? empiricalGap : Math.round((medianBaseline * 0.05) * 10) / 10;
-    const pct = medianBaseline > 0 ? Math.round((estimatedSavedPerCase / medianBaseline) * 1000) / 10 : 4.5;
+    // Control remediation has no demonstrated causal cycle-time saving.
+    const estimatedSavedPerCase = 0;
+    const pct = 0;
 
     opportunities.push({
       id: `OPT-${optIndex++}`,
       priorityRank: 'P2',
       title: 'Automate Pre-Transition Mandatory Verification',
       category: 'Rework Prevention',
-      description: `Integrate validation hook into core system to eliminate ${mandatoryFinding.affectedCasesCount} non-conformant bypasses and eliminate post-hoc audit rework.`,
+      description: `Integrate validation hook into core system to eliminate ${mandatoryFinding.affectedCasesCount} non-conformant bypasses and investigate post-hoc audit rework. Cycle-time savings are not established.`,
       estimatedCycleTimeReductionMin: estimatedSavedPerCase,
       percentageReduction: pct,
       affectedCasesCount: mandatoryFinding.affectedCasesCount,
@@ -657,7 +643,7 @@ export function deriveRecommendedActions(
     actions.push({
       id: `ACT-${actIndex++}`,
       actionTitle: `Lock Workflow Transitions on Mandatory '${mandatory.ruleId}'`,
-      executiveRationale: `Audit identified ${mandatory.affectedCasesCount} cases bypassing mandatory verification. Implementing a hard system gate eliminates regulatory non-compliance exposure without impacting overall flow velocity.`,
+      executiveRationale: `Audit identified ${mandatory.affectedCasesCount} cases bypassing mandatory verification. Evaluate a system gate for required verification, then measure its effects on control coverage and flow.`,
       operationalOwner: owner,
       urgency: 'Immediate',
       evidenceAnchors: [
@@ -665,7 +651,7 @@ export function deriveRecommendedActions(
         { label: 'Non-Conformant Volume', value: `${mandatory.affectedCasesCount} cases` },
         { label: 'Finding Reference', value: mandatory.title },
       ],
-      expectedImpact: '100% mandatory control compliance; zero audit findings on control verification.',
+      expectedImpact: 'Target improved mandatory-control coverage. Validate the result with subsequent event logs.',
     });
   }
 
@@ -739,7 +725,7 @@ export function runExecutiveSimulations(
 
       const baselineMedian = res.baseline.elapsed.median;
       const projectedMedian = res.projected.elapsed.median;
-      const medianSaved = res.delta.medianElapsedMin;
+      const medianSaved = res.delta.medianElapsedMin === null ? null : -res.delta.medianElapsedMin;
       const pct =
         baselineMedian && baselineMedian > 0 && medianSaved !== null
           ? Math.round((medianSaved / baselineMedian) * 1000) / 10

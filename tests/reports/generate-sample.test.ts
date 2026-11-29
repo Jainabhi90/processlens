@@ -66,7 +66,7 @@ describe('Official Procurement Workbook Real PDF Generation', () => {
     expect(pdfBuffer.length).toBeGreaterThan(5000);
 
     // Save presentation sample report
-    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'processlens-report-')); 
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'processlens-report-'));
     fs.mkdirSync(outDir, { recursive: true });
     const outPath = path.join(outDir, 'ProcessLens_Procurement_Audit_Report.pdf');
     fs.writeFileSync(outPath, pdfBuffer);

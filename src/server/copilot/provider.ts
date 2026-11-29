@@ -59,7 +59,7 @@ export function sanitizeUserPrompt(rawInput: string): string {
 /**
  * Deterministic evidence-backed Copilot provider.
  * Runs 100% offline without external network or LLM dependencies.
- * Guaranteed zero hallucination, citing actual verified dataset metrics and IDs.
+ * Cites actual verified dataset metrics and IDs directly from analytical engines.
  */
 export class DeterministicCopilotProvider implements CopilotProvider {
   name = 'deterministic-engine';

@@ -19,7 +19,7 @@ export function OpportunitiesCard({
         <div>
           <h2 className={styles.cardTitle}>Prioritized Improvement Opportunities</h2>
           <p className={styles.cardSubtitle}>
-            Quantified operational enhancements ranked by cycle time reduction and compliance impact
+            Investigative priorities with assumed queue-reduction scenarios. Estimates are not measured outcomes.
           </p>
         </div>
       </div>
@@ -71,10 +71,10 @@ export function OpportunitiesCard({
 
                 <div className={styles.itemActionArea}>
                   <span style={{ fontSize: '1rem', fontWeight: 800, color: '#0d9488' }}>
-                    -{opp.estimatedCycleTimeReductionMin} min
+                    {opp.estimatedCycleTimeReductionMin > 0 ? `-${opp.estimatedCycleTimeReductionMin} min` : 'Not quantified'}
                   </span>
                   <span style={{ fontSize: '0.7rem', color: 'var(--pl-cobalt-500, #42678d)' }}>
-                    ({opp.percentageReduction}% reduction)
+                    {opp.estimatedCycleTimeReductionMin > 0 ? `${opp.percentageReduction}% scenario estimate` : 'No causal saving established'}
                   </span>
                   {opp.eligibleCaseIds.length > 0 ? (
                     <button

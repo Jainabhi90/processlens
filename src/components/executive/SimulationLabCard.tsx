@@ -38,7 +38,7 @@ export function SimulationLabCard({
         <div>
           <h2 className={styles.cardTitle}>Potential Improvement Estimates (What-If Simulation)</h2>
           <p className={styles.cardSubtitle}>
-            Discrete-event simulation projecting organizational cycle time gains without violating SOP dependencies
+            Historical queue-reduction sensitivity estimate for eligible cases; not an operational guarantee.
           </p>
         </div>
       </div>
@@ -105,7 +105,7 @@ export function SimulationLabCard({
                   <div>
                     <div className={styles.simMetricLabel}>Median Time Saved</div>
                     <div className={styles.simMetricValue}>
-                      -{formatExecutiveMinutes(activeScenario.medianSavedMin)}
+                      {formatExecutiveMinutes(activeScenario.medianSavedMin)}
                     </div>
                   </div>
 

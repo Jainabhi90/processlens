@@ -18,3 +18,22 @@ describe('Report trust boundary', () => {
     expect((await POST(request('',{},'https://external.example'),context)).status).toBe(403);
   });
 });
+
+it('reports completed variant duration from canonical cases even when discovery omits optional timing', async () => {
+  const { EXAMPLE_DATASET_ID } = await import('../../src/lib/example');
+  const { createDatabase, setDatabase } = await import('../../src/server/database');
+  const { defaultDatasetService } = await import('../../src/server/datasets');
+  const { getExampleDataset } = await import('../../src/server/examples/dataset');
+  const db = createDatabase(':memory:');
+  setDatabase(db);
+  try {
+  const sample = await getExampleDataset();
+  await defaultDatasetService.saveDatasetAtomic(sample.dataset,sample.snapshot,sample.conformance,sample.metadata.health,sample.metadata.name);
+  const req = new Request(`http://localhost/api/v1/datasets/${EXAMPLE_DATASET_ID}/report`) as NextRequest;
+  const response = await GET(req,{params:Promise.resolve({id:EXAMPLE_DATASET_ID})});
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body.data.workflow.topVariants[0].medianElapsedMin).toBe(145);
+  expect(body.data.workflow.topVariants[1].medianElapsedMin).toBeNull();
+  } finally { setDatabase(undefined); db.close(); }
+});

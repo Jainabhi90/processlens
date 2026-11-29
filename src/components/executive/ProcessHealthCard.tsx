@@ -26,7 +26,7 @@ export function ProcessHealthCard({ health }: ProcessHealthCardProps) {
             <span className={styles.heuristicBadge}>Custom Composite Heuristic</span>
           </div>
           <p className={styles.cardSubtitle}>
-            Empirical weighted index: 40% Conformance + 35% SLA Velocity + 25% Flow Efficiency
+            Custom weighted index: 40% Compliance + 35% Cohort Pacing + 25% Flow Efficiency. Weights are chosen heuristics.
           </p>
         </div>
         <StatusLabel tone={health.statusTone} label={health.statusLabel} />
@@ -45,7 +45,7 @@ export function ProcessHealthCard({ health }: ProcessHealthCardProps) {
                   {health.statusLabel} Health Index
                 </span>
                 <span className={styles.scoreFormulaBadge}>
-                  round(0.40 × Conf + 0.35 × SLA + 0.25 × Flow)
+                  round(0.40 × Conf + 0.35 × Pace + 0.25 × Flow)
                 </span>
               </div>
               <span className={styles.scoreExplanation}>
@@ -89,7 +89,7 @@ export function ProcessHealthCard({ health }: ProcessHealthCardProps) {
             </div>
 
             <div className={styles.metricItem}>
-              <span className={styles.metricLabel}>SLA On-Time Rate</span>
+              <span className={styles.metricLabel}>Within Cohort Delay Threshold</span>
               <span className={styles.metricValue}>
                 {formatExecutivePercent(health.onTimeCompletionRatePercent)}
               </span>

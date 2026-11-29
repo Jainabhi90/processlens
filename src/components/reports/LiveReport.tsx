@@ -169,7 +169,7 @@ export function LiveReport() {
               onClick={handleDownloadPdf}
               disabled={downloading || loading || !reportData}
             >
-              {downloading ? 'Compiling PDF...' : 'Download Official PDF Report'}
+              {downloading ? 'Compiling PDF...' : 'Download PDF Report'}
             </button>
           </div>
         </header>
@@ -358,7 +358,7 @@ export function LiveReport() {
                   <div className={styles.metricCard}>
                     <span className={styles.metricLabel}>Conformance Rate</span>
                     <span className={styles.metricVal}>{reportData.executiveSummary.conformanceRatePct}%</span>
-                    <span className={styles.metricSub}>{reportData.executiveSummary.completedCases} completed cases</span>
+                    <span className={styles.metricSub}>{reportData.executiveSummary.totalCases} total cases</span>
                   </div>
                   <div className={styles.metricCard}>
                     <span className={styles.metricLabel}>Median Cycle Time</span>

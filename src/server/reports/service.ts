@@ -272,7 +272,7 @@ export async function generateAuditReportData(
       title: 'Mandatory Control Enforcement & Signoff Hardening',
       description: `Immediately introduce system-enforced blocking gates to prevent progression when mandatory controls are skipped. ${missingMandatoryFinding.caseIds.size} case(s) completed without verified control execution.`,
       operationalArea: 'Process Governance & Compliance',
-      expectedImpact: 'Eliminate regulatory violation liability and audit non-conformance.',
+      expectedImpact: 'Target stronger mandatory-control coverage; verify implementation with later event logs.',
       evidenceCount: missingMandatoryFinding.caseIds.size,
     });
   }
@@ -301,7 +301,7 @@ export async function generateAuditReportData(
       title: `Queue Optimization at ${topBottleneckRanking.activity}`,
       description: `Observed average waiting duration before '${topBottleneckRanking.activity}' reaches ${Math.round(topBottleneckRanking.meanWait * 10) / 10} minutes across ${topBottleneckRanking.sampleCount} cases. Implement workload rebalancing or automated pre-triaging.`,
       operationalArea: `${topBottleneckRanking.activity} Stage`,
-      expectedImpact: `Potential reduction of up to ${Math.round(topBottleneckRanking.meanWait * 0.3 * 10) / 10} min per affected case.`,
+      expectedImpact: `Assuming a 30% reduction in the observed queue: ${Math.round(topBottleneckRanking.meanWait * 0.3 * 10) / 10} min less queue time per affected case; not a measured outcome.`,
       evidenceCount: topBottleneckRanking.sampleCount,
     });
   }
@@ -514,7 +514,7 @@ export async function generateAuditReportData(
         pathString: v.path.join(' -> '),
         caseCount: v.caseCount,
         casePercentage: v.percentage,
-        medianElapsedMin: v.medianElapsedMin || null,
+        medianElapsedMin: calculateDurationStats(filteredCases.filter(c => v.caseIds.includes(c.caseId) && c.status === 'Completed' && c.elapsedKind === 'final').map(c => c.elapsedMin)).median,
         flags: [],
       })),
       flowNodes,
