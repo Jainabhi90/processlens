@@ -35,6 +35,7 @@ export function ImportsWorkspaceView({
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [serviceReady, setServiceReady] = useState<boolean | null>(null);
   const [maxUploadBytes, setMaxUploadBytes] = useState(DEFAULT_MAX_UPLOAD_BYTES);
+  const [directUpload, setDirectUpload] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [report, setReport] = useState<ImportValidationReportData | null>(
     initialReport,
@@ -58,6 +59,7 @@ export function ImportsWorkspaceView({
         if (!controller.signal.aborted) {
           setServiceReady(res.ok);
           if (typeof body.data?.maxUploadBytes === 'number') setMaxUploadBytes(body.data.maxUploadBytes);
+          setDirectUpload(body.data?.directUpload === true);
         }
       })
       .catch(() => {
@@ -100,6 +102,7 @@ export function ImportsWorkspaceView({
           payload,
           fetch,
           controller.signal,
+          directUpload,
         );
         if (controller.signal.aborted) {
           return;
@@ -145,7 +148,7 @@ export function ImportsWorkspaceView({
         }
       }
     },
-    [workspace],
+    [workspace, directUpload],
   );
 
   return (

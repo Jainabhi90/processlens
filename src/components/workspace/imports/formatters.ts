@@ -217,6 +217,7 @@ export async function uploadWorkbookToApi(
   payload: { scenario: string; file: File },
   fetchImpl: typeof fetch = fetch,
   signal?: AbortSignal,
+  directUpload = false,
 ): Promise<UploadWorkbookOutcome> {
   const formData = new FormData();
   formData.append('scenario', payload.scenario);
@@ -224,7 +225,19 @@ export async function uploadWorkbookToApi(
 
   let response: Response;
   try {
-    response = await fetchImpl('/api/v1/datasets', {
+    if (directUpload) {
+      const ticket = await fetchImpl('/api/v1/uploads', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: payload.file.name, size: payload.file.size, scenario: payload.scenario }) });
+      if (!ticket.ok) response = ticket;
+      else {
+        const { data } = await ticket.json();
+        const target = new URL(data.signedUrl);
+        // Only send file bytes to the configured storage origin returned by our server.
+        if (target.protocol !== 'https:' || !target.hostname.endsWith('.supabase.co')) throw new Error('Invalid storage destination.');
+        const stored = await fetchImpl(target.toString(), { method: 'PUT', signal, body: payload.file, headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }, credentials: 'omit' });
+        if (!stored.ok) response = new Response(JSON.stringify({ error: { code: 'UPLOAD_FAILED', message: 'Workbook transfer failed. Please retry.' } }), { status: 503 });
+        else response = await fetchImpl(`/api/v1/uploads/${encodeURIComponent(data.uploadId)}`, { method: 'POST', signal });
+      }
+    } else response = await fetchImpl('/api/v1/datasets', {
       method: 'POST',
       body: formData,
       signal,
