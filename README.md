@@ -28,3 +28,7 @@ Five-agent execution uses [isolated handoffs](docs/agent-handoffs.md), [frozen c
 ## Hosted workspace
 
 Hosted workspace storage uses a connected **private Vercel Blob store** (server-only `BLOB_READ_WRITE_TOKEN`, or `BLOB_STORE_ID` plus OIDC). Supabase is an optional adapter using `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and [the private schema](docs/durable-storage.sql). Local development uses SQLite when neither remote adapter is configured. See [durable storage, import behavior and acceptance checks](docs/product-experience.md).
+
+### GrowthX Off Campus 2026
+
+Off Campus Verification Code: 26ZYCN
